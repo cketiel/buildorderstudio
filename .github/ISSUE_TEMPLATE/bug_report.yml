@@ -1,0 +1,37 @@
+name: Bug report
+description: Something is wrong, or a replay is read incorrectly.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a problem. You can write in English or Spanish.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: replay
+    attributes:
+      label: Replay
+      description: |
+        If the problem involves a replay, attach the `.rep` file (zip it first if GitHub refuses it)
+        and say which player and moment look wrong.
+  - type: input
+    id: version
+    attributes:
+      label: BuildBase version
+      description: Shown in the executable's properties (Details tab), or the commit you built from.
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 23H2
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Screenshots, error messages or other context.

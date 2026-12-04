@@ -1,0 +1,20 @@
+name: Translation
+description: Offer a new language, or report a wrong or missing translation.
+labels: [translation]
+body:
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      placeholder: Korean (ko)
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: |
+        For a new language, say whether you would like to translate it yourself (see
+        "Adding a language" in CONTRIBUTING.md). For a wrong text, quote it and suggest a better one.
+    validations:
+      required: true

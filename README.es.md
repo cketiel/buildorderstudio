@@ -1,0 +1,317 @@
+<div align="center">
+
+<img src="assets/app-icon-preview.png" width="96" alt="Icono de BuildBase">
+
+# BuildBase
+
+**Una herramienta rápida y ligera para los build orders de StarCraft: Brood War y StarCraft: Remastered.**
+
+[![CI](https://github.com/cketiel/buildbase/actions/workflows/ci.yml/badge.svg)](https://github.com/cketiel/buildbase/actions/workflows/ci.yml)
+[![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE)
+![Plataforma: Windows 10/11](https://img.shields.io/badge/plataforma-Windows%2010%20%7C%2011-0078D6)
+![Rust 1.88+](https://img.shields.io/badge/rust-1.88%2B-orange)
+
+[English](README.md) · **Español**
+
+<img src="docs/images/screenshot-es.png" width="820" alt="BuildBase mostrando un replay PvP en la vista común">
+
+</div>
+
+## Contenido
+
+- [Qué es](#qué-es)
+- [Características](#características)
+- [Primeros pasos](#primeros-pasos)
+- [Uso](#uso)
+- [Cómo funciona](#cómo-funciona)
+- [Compilar desde el código fuente](#compilar-desde-el-código-fuente)
+- [Herramientas de desarrollo](#herramientas-de-desarrollo)
+- [Estructura del proyecto](#estructura-del-proyecto)
+- [Pruebas](#pruebas)
+- [Hoja de ruta](#hoja-de-ruta)
+- [Cómo contribuir](#cómo-contribuir)
+- [Agradecimientos](#agradecimientos)
+- [Licencia](#licencia)
+
+## Qué es
+
+BuildBase abre un replay de StarCraft (`.rep`) y dibuja sobre una línea de tiempo lo que construyó
+cada jugador. Está pensado sobre todo para comparar los dos lados de un 1v1: cuándo se levantó cada
+edificio, qué unidades salieron primero y cuándo empezó cada mejora.
+
+Es una aplicación nativa de Windows escrita en Rust. El lector de replays, la extracción del build order
+y la interfaz son código propio de este repositorio.
+
+Hoy BuildBase es un visor de replays. El objetivo es un banco de trabajo completo para los build orders,
+como las bases de aperturas que usan los ajedrecistas: guardar y editar build orders, organizarlos en
+estudios por raza y relacionar cada línea con las partidas profesionales que la jugaron. Lo que viene
+está en la [hoja de ruta](#hoja-de-ruta).
+
+## Características
+
+- **Todas las versiones de replay**: clásicas hasta 1.16 (PKWARE DCL), Remastered 1.18–1.20 (zlib) y
+  1.21 o posteriores (`seRS`).
+- **Dos vistas**: una línea de tiempo común, con un jugador a cada lado del eje, y columnas separadas
+  (también para partidas de más de dos jugadores).
+- **Filtros** de trabajadores, unidades, edificios, investigación y órdenes canceladas, y límite de
+  tiempo.
+- **Detalle de cada orden** al pasar el ratón: momento y fotograma, fin estimado, suministro, coste y
+  comando de origen.
+- **Un solo ejecutable** de unos 750 KB: sin instalador, sin runtime y sin DLL propias.
+- **Rápido**: muestra un replay en menos de 100 ms, lo lee en alrededor de medio milisegundo y se
+  desplaza con fluidez en todos los replays probados. Las cifras están en
+  [docs/METRICS.md](docs/METRICS.md) (en inglés).
+- **Multilenguaje**: inglés y español, y pronto más idiomas.
+
+## Primeros pasos
+
+> [!NOTE]
+> Los ejecutables ya compilados se publicarán en la página de
+> [Releases](https://github.com/cketiel/buildbase/releases). Mientras tanto,
+> [compílalo desde el código fuente](#compilar-desde-el-código-fuente): son un par de minutos.
+
+Para usarlo basta con Windows 10 u 11 de 64 bits. No hay que instalar nada más.
+
+## Uso
+
+Arrastra un replay a la ventana, pulsa `Ctrl+O` o usa **Abrir con…** desde el Explorador de archivos.
+También se puede pasar el replay en la línea de comandos:
+
+```powershell
+buildbase.exe "C:\Replays\partida.rep"
+```
+
+### Teclado y ratón
+
+| Acción | Atajo |
+| --- | --- |
+| Cambiar entre la vista común y la separada | `V` |
+| Mostrar u ocultar trabajadores, unidades, edificios, investigación | `W`, `U`, `B`, `R` |
+| Mostrar las órdenes canceladas | `C` |
+| Límite de tiempo (4, 6, 8, 10 o 15 minutos) | `T` |
+| Mostrar u ocultar un jugador | `1`–`8` |
+| Dejar solo ese filtro o jugador | `Ctrl` + clic |
+| Zoom | `Ctrl` + rueda, `+`, `-`, `0` |
+| Desplazarse | Rueda, flechas, `RePág`, `AvPág`, `Inicio`, `Fin` |
+| Abrir un replay | `Ctrl+O` |
+
+### Idioma
+
+La interfaz usa el idioma de Windows si está disponible y, si no, el inglés. Para elegirlo a mano:
+
+```powershell
+buildbase.exe --lang es "C:\Replays\partida.rep"
+```
+
+| Código | Idioma |
+| --- | --- |
+| `en` | English (por defecto) |
+| `es` | Español |
+
+## Cómo funciona
+
+Un replay no guarda lo que pasó en la partida, solo los comandos que dio cada jugador. BuildBase lee
+esos comandos y descarta los que el juego habría rechazado, con heurísticas ligeras:
+
+- colas de producción llenas;
+- falta de larvas;
+- falta de suministro;
+- colocaciones repetidas;
+- órdenes canceladas después (se conservan, marcadas).
+
+No se simula la partida, así que el suministro y el fin de cada orden son **estimaciones**, exactas en
+el tramo temprano. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (en inglés) describe el lector, el
+dibujo y las decisiones de diseño.
+
+## Compilar desde el código fuente
+
+### Requisitos
+
+| Herramienta | Versión | Para qué |
+| --- | --- | --- |
+| Windows | 10 u 11, 64 bits | Plataforma de destino |
+| [Rust](https://rustup.rs) (con `rustup`) | 1.88 o posterior | Compilador, Cargo, Clippy y rustfmt |
+| [Build Tools de Visual Studio](https://visualstudio.microsoft.com/visual-cpp-build-tools/) | 2019 o posterior | Enlazador de MSVC y SDK de Windows (carga de trabajo **Desarrollo para el escritorio con C++**) |
+| [Git](https://git-scm.com) | Cualquiera reciente | Clonar el repositorio |
+
+Con [winget](https://learn.microsoft.com/windows/package-manager/winget/), desde una terminal:
+
+```powershell
+winget install Rustlang.Rustup
+winget install Microsoft.VisualStudio.2022.BuildTools --override "--passive --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+winget install Git.Git
+```
+
+### Compilar y ejecutar
+
+```powershell
+git clone https://github.com/cketiel/buildbase.git
+cd buildbase
+cargo build --release
+.\target\release\buildbase.exe
+```
+
+El perfil `release` está ajustado para tamaño y velocidad (LTO, una sola unidad de generación de código,
+`panic = "abort"` y símbolos eliminados). Para el trabajo diario, `cargo run` compila una versión de
+depuración con símbolos.
+
+### Comprobaciones
+
+Son las mismas que ejecuta la integración continua en cada push y pull request:
+
+```powershell
+cargo fmt --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
+
+## Herramientas de desarrollo
+
+Estas son las herramientas con las que se desarrolla BuildBase. Ninguna es obligatoria aparte de los
+requisitos de compilación, pero facilitan mucho leer, depurar y medir el código.
+
+| Para qué | Herramienta | Notas |
+| --- | --- | --- |
+| Editor | [Visual Studio Code](https://code.visualstudio.com) con [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer) | La configuración más habitual en Rust. El repositorio recomienda sus extensiones al abrirlo (`.vscode/extensions.json`). |
+| IDE alternativo | [RustRover](https://www.jetbrains.com/rust/) | El IDE de Rust de JetBrains, gratis para uso no comercial. |
+| Leer el código | rust-analyzer, `cargo doc --open` | Ir a la definición, ver los tipos inferidos, buscar referencias. `cargo doc` convierte los comentarios `///` en documentación HTML. |
+| Depurar | [CodeLLDB](https://marketplace.visualstudio.com/items?itemName=vadimcn.vscode-lldb) o [C/C++](https://marketplace.visualstudio.com/items?itemName=ms-vscode.cpptools) (`cppvsdbg`) en VS Code; [Visual Studio](https://visualstudio.microsoft.com); [WinDbg](https://learn.microsoft.com/windows-hardware/drivers/debugger/) | Con la cadena de herramientas de MSVC, el depurador de Visual Studio es el más cómodo para código Win32. Las compilaciones de depuración incluyen símbolos `.pdb`. |
+| Análisis y formato | Clippy, rustfmt | El estilo está fijado en `rustfmt.toml` y `.editorconfig`. |
+| Depurar gráficos | [PIX on Windows](https://devblogs.microsoft.com/pix/), capa de depuración de Direct3D | Capturas de fotogramas del trabajo de Direct2D y Direct3D. |
+| Medir el rendimiento | [Windows Performance Recorder/Analyzer](https://learn.microsoft.com/windows-hardware/test/wpt/), [Superluminal](https://superluminal.eu) | Tiempo de CPU por función y por fotograma. `scripts\bench-render.ps1` mide los tiempos de cada fotograma. |
+| Tamaño del ejecutable | [`cargo bloat`](https://github.com/RazrFalcon/cargo-bloat) | Qué ocupa espacio en el ejecutable. |
+| Ventanas y mensajes | Spy++ (viene con Visual Studio), [Process Explorer](https://learn.microsoft.com/sysinternals/downloads/process-explorer) | Inspeccionar la ventana, sus mensajes y sus recursos. |
+| Referencia de la API | [Microsoft Learn](https://learn.microsoft.com/windows/win32/), [docs.rs/windows](https://docs.rs/windows) | El crate `windows` usa los mismos nombres que la API en C. |
+| Inspeccionar replays | [screp](https://github.com/icza/screp) (opcional) | Solo para regenerar la salida de referencia de los tests. |
+
+## Estructura del proyecto
+
+```
+buildbase/
+├─ crates/rep-core/   Lector de replays y extracción del build order (sin dependencias de Windows)
+│  ├─ src/            container → header → commands → build_order, más data y text
+│  ├─ tests/          Comparación con la salida de screp sobre el corpus de prueba
+│  └─ examples/       Herramientas de línea de comandos: build, header y bench
+├─ app/               Aplicación de Windows: Win32 + Direct2D + DirectWrite
+│  ├─ build.rs        Icono, información de versión y manifiesto incrustados en el ejecutable
+│  └─ src/            app, window, layout, view, gfx, icons, i18n, strings y theme
+├─ assets/            Icono de la aplicación y atlas de iconos de las unidades
+├─ docs/              Arquitectura, corpus de prueba, mediciones y capturas
+├─ scripts/           Generación de recursos, mediciones y capturas (PowerShell)
+└─ tests/             Corpus de prueba, descargado en local (sin versionar)
+```
+
+El lector incluye herramientas de línea de comandos útiles para depurar:
+
+```powershell
+cargo run --release -p rep-core --example build -- tests\corpus\scr121_1v1_pvz_polypoid.rep --all
+cargo run --release -p rep-core --example header -- tests\corpus\scr121_1v1_pvz_polypoid.rep
+```
+
+### Scripts
+
+| Script | Qué hace |
+| --- | --- |
+| `scripts\fetch-corpus.ps1` | Descarga los replays de prueba de sus fuentes originales |
+| `scripts\measure.ps1` | Mide el tamaño, el arranque, la memoria y la lectura de replays |
+| `scripts\bench-render.ps1` | Mide los fotogramas por segundo recorriendo todo el corpus |
+| `scripts\capture-window.ps1` | Abre un replay y guarda una captura de la ventana |
+| `scripts\make-icons.ps1` | Regenera el atlas de iconos y `app/src/icon_map.rs` |
+| `scripts\make-app-icon.ps1` | Dibuja el icono de la aplicación |
+| `scripts\make-reference.ps1` | Regenera la salida de referencia de screp para los tests |
+
+## Pruebas
+
+`cargo test --workspace` ejecuta:
+
+- **tests diferenciales** que comparan la cabecera y cada comando con la salida de
+  [screp](https://github.com/icza/screp) en 31 replays de todos los formatos y con muchos casos límite;
+- **tests de invariantes** del build order y de la disposición de la línea de tiempo en todo el corpus;
+- **tests unitarios** de la descompresión, la decodificación de texto, las heurísticas y las
+  traducciones.
+
+Los replays de prueba no se guardan en el repositorio. Antes de ejecutar los tests hay que descargarlos
+de sus fuentes originales y generar la salida de referencia; sin ellos, los tests que los necesitan se
+saltan:
+
+```powershell
+scripts\fetch-corpus.ps1      # descarga los replays y comprueba su SHA-256
+scripts\make-reference.ps1    # necesita screp en el PATH
+cargo test --workspace
+```
+
+[docs/CORPUS.md](docs/CORPUS.md) (en inglés) detalla qué cubre cada replay y de dónde procede.
+
+## Hoja de ruta
+
+- [x] Lector de replays de todas las versiones, de 1.08 a Remastered 1.21+
+- [x] Vistas común y separada, filtros, zoom y detalle de las órdenes
+- [x] Interfaz en inglés y español
+- [ ] Interfaz y README en coreano
+- [ ] Selector de idioma en la interfaz, recordado entre sesiones
+- [ ] Nombres de unidades y mejoras traducidos
+- [ ] Versiones ya compiladas
+- [ ] Guardar y abrir build orders en el formato propio `.bo`
+- [ ] Editar build orders y crearlos desde cero
+- [ ] Vista de impresión
+- [ ] Estudios: repertorios de build orders organizados por raza y enfrentamiento
+- [ ] Búsqueda inteligente de replays para crear un repertorio a partir de un conjunto de replays
+- [ ] Búsqueda de jugadores en Battle.net, ShieldBattery y Liquipedia
+- [ ] Árboles de variantes de build orders con referencias a partidas profesionales
+- [ ] Guía de estrategias basada en build orders
+
+La hoja de ruta marca una dirección, no un compromiso: puede cambiar a medida que madure el diseño.
+
+Las ideas y peticiones son bienvenidas en los [issues](https://github.com/cketiel/buildbase/issues).
+
+## Cómo contribuir
+
+Se agradecen las contribuciones: errores, replays que se leen mal, traducciones y código. Lee antes
+[CONTRIBUTING.md](CONTRIBUTING.md) (en inglés), donde se explican el flujo de trabajo, las convenciones
+del código y cómo añadir un idioma.
+
+## Agradecimientos
+
+### Código propio, con pocas dependencias bien delimitadas
+
+Todo lo específico de StarCraft (leer el formato de replay, decodificar los comandos, extraer el build
+order, la línea de tiempo y toda la interfaz) está escrito desde cero en este repositorio. Solo se usan
+tres crates, para tareas que no tienen nada que ver con StarCraft:
+
+| Crate | Para qué |
+| --- | --- |
+| [`miniz_oxide`](https://crates.io/crates/miniz_oxide) | Descompresión zlib (replays de Remastered y atlas de iconos) |
+| [`explode`](https://crates.io/crates/explode) | Descompresión PKWARE DCL (replays clásicos) |
+| [`windows`](https://crates.io/crates/windows) | Enlaces oficiales de Microsoft a la API de Windows (Win32, Direct2D, DirectWrite) |
+
+### Referencias
+
+Estos proyectos se consultaron como **documentación**. BuildBase no contiene su código, sus
+librerías ni sus ejecutables:
+
+- **[BWAPI](https://github.com/bwapi/bwapi)**: referencia de los datos del juego, como el coste, el
+  tiempo de construcción, el suministro y los requisitos de unidades, edificios, tecnologías y mejoras.
+  Esos valores se transcribieron a tablas propias; BuildBase no usa las DLL de BWAPI ni se enlaza con
+  él de ninguna forma.
+- **[screp](https://github.com/icza/screp)**: referencia del formato de los replays y de la tabla de
+  comandos, que sirvió de guía para escribir nuestro propio lector. El ejecutable de screp solo se usa
+  durante el desarrollo, de forma opcional, para generar la salida de referencia con la que se comparan
+  nuestros tests. No forma parte de la aplicación.
+
+### Replays de prueba
+
+Los replays de prueba proceden de los repositorios públicos de
+[broodrep](https://github.com/ShieldBattery/broodrep), [jssuh](https://github.com/ShieldBattery/jssuh),
+[screp](https://github.com/icza/screp), [bw-engine](https://github.com/broodwar-live/bw-engine),
+[headless-bwsim](https://github.com/Gooseheaded/headless-bwsim) y
+[lmnst/starcraft-replays](https://github.com/lmnst/starcraft-replays), además de dos del autor.
+No se redistribuyen: `scripts\fetch-corpus.ps1` los descarga de esos repositorios, y
+[docs/CORPUS.md](docs/CORPUS.md) indica el origen exacto de cada archivo.
+
+## Licencia
+
+BuildBase se publica con la [licencia MIT](LICENSE).
+
+> [!IMPORTANT]
+> StarCraft, Brood War y los iconos de sus unidades son marcas y propiedad de Blizzard Entertainment.
+> Este proyecto no está afiliado a Blizzard Entertainment ni cuenta con su respaldo.

@@ -1,0 +1,42 @@
+name: Release
+
+# Pushing a version tag (for example `v0.2.0`) builds the executable and
+# publishes it as a draft GitHub release, to be reviewed before going public.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Test
+        run: cargo test --workspace
+
+      - name: Build release
+        run: cargo build --release
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $name = "buildbase-${{ github.ref_name }}-windows-x64"
+          New-Item -ItemType Directory $name | Out-Null
+          Copy-Item target/release/buildbase.exe, LICENSE, README.md, README.es.md $name
+          Compress-Archive $name "$name.zip"
+          (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower() + "  $name.zip" | Out-File -Encoding ascii "$name.zip.sha256"
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $name = "buildbase-${{ github.ref_name }}-windows-x64"
+          gh release create "${{ github.ref_name }}" "$name.zip" "$name.zip.sha256" --draft --title "BuildBase ${{ github.ref_name }}" --generate-notes

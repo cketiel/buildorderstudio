@@ -1,0 +1,40 @@
+# Build output
+/target/
+
+# Test corpus: replays are downloaded from their original sources and the
+# screp reference output is generated locally (see docs/CORPUS.md). Tests
+# that need them skip themselves when they are missing.
+/tests/corpus/
+/tests/reference/
+
+# Generated preview of the icon atlas (rebuilt by scripts/make-icons.ps1)
+/assets/icons/atlas-preview.png
+
+# Editors and IDEs
+.vs/
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.code-workspace
+*.swp
+*~
+
+# Operating system
+Thumbs.db
+Desktop.ini
+.DS_Store
+$RECYCLE.BIN/
+
+# Secrets and local configuration
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Debug artefacts, logs and benchmark reports
+*.pdb
+*.log
+*.tmp
+*.tsv

@@ -1,0 +1,71 @@
+//! Build order checks across the whole test corpus.
+
+use rep_core::build_order::{Item, Status};
+
+const CORPUS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/corpus");
+
+fn corpus() -> Vec<(String, Vec<u8>)> {
+    let mut v: Vec<_> = std::fs::read_dir(CORPUS)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            (name.ends_with(".rep") && !name.starts_with("invalid_")).then(|| (name, std::fs::read(e.path()).unwrap()))
+        })
+        .collect();
+    v.sort();
+    v
+}
+
+/// Invariants that must hold for any replay.
+#[test]
+fn invariants_hold_across_corpus() {
+    for (name, data) in corpus() {
+        let bo = rep_core::parse(&data).unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        // The game mode is the second field of the file name (docs/CORPUS.md).
+        if name.split('_').nth(1) == Some("1v1") {
+            assert!(bo.is_1v1(), "{name}: {} players with a build order", bo.players.len());
+        }
+        for pb in &bo.players {
+            let mut last = 0;
+            for e in &pb.events {
+                assert!(e.frame >= last, "{name}: events out of order");
+                last = e.frame;
+                assert!(e.done_frame >= e.frame, "{name}: completion before the order");
+                assert!(e.level <= 3, "{name}: level {}", e.level);
+                if e.status == Status::Ok && matches!(e.item, Item::Unit(_)) {
+                    assert!(e.supply_x2 <= e.supply_cap_x2 || e.supply_cap_x2 == 400, "{name}: {} without supply", e.name());
+                }
+            }
+        }
+    }
+}
+
+/// In games against the computer only the human player issues commands.
+#[test]
+fn computers_have_no_build_order() {
+    for (name, data) in corpus().into_iter().filter(|(n, _)| n.contains("_vs_computer_")) {
+        let bo = rep_core::parse(&data).unwrap();
+        assert!(bo.players.len() <= 1, "{name}: {} players", bo.players.len());
+    }
+}
+
+/// Known opening of the reference replay.
+#[test]
+fn krasnov_opening() {
+    let Ok(data) = std::fs::read(format!("{CORPUS}/scr121_1v1_pvp_reference_krasnov.rep")) else { return };
+    let bo = rep_core::parse(&data).unwrap();
+    assert!(bo.is_1v1());
+    for pb in &bo.players {
+        let ok: Vec<_> = pb.events.iter().filter(|e| e.status == Status::Ok).collect();
+        // First building: Pylon at 8 supply, around the 50 second mark.
+        let pylon = ok.iter().find(|e| matches!(e.item, Item::Building(_))).unwrap();
+        assert_eq!(pylon.name(), "Pylon", "{}", pb.player.name);
+        assert_eq!(pylon.supply(), 8, "{}", pb.player.name);
+        assert!((1150..1300).contains(&pylon.frame), "{}: {}", pb.player.name, pylon.frame);
+        // Gateway before Cybernetics Core.
+        let pos = |n: &str| ok.iter().position(|e| e.name() == n).unwrap();
+        assert!(pos("Gateway") < pos("Cybernetics Core"), "{}", pb.player.name);
+    }
+}

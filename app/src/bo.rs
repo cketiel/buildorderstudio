@@ -221,6 +221,12 @@ impl BoFile {
         out
     }
 
+    /// Values of a header key this version keeps as it is (database
+    /// fields such as `id`, `alias` or `counters`), in file order.
+    pub fn values<'a>(&'a self, key: &'a str) -> impl Iterator<Item = String> + 'a {
+        self.extra_keys.iter().filter(move |(k, _)| k == key).map(|(_, v)| unescape(v))
+    }
+
     /// Reads a file from its text.
     pub fn parse(text: &str) -> Result<BoFile, Error> {
         let mut lines = text.trim_start_matches('\u{feff}').lines().enumerate();
@@ -651,7 +657,7 @@ fn source_of(item: Item, race: Race) -> Source {
 }
 
 /// English name of a race, as written in the file.
-fn race_name(r: Race) -> &'static str {
+pub(crate) fn race_name(r: Race) -> &'static str {
     match r {
         Race::Zerg => "Zerg",
         Race::Terran => "Terran",
@@ -660,7 +666,7 @@ fn race_name(r: Race) -> &'static str {
     }
 }
 
-fn race_from_name(s: &str) -> Option<Race> {
+pub(crate) fn race_from_name(s: &str) -> Option<Race> {
     match s.to_ascii_lowercase().as_str() {
         "zerg" | "z" => Some(Race::Zerg),
         "terran" | "t" => Some(Race::Terran),
@@ -670,7 +676,7 @@ fn race_from_name(s: &str) -> Option<Race> {
 }
 
 /// A value on one line: line breaks become `\n` and a backslash `\\`.
-fn escape(v: &str) -> String {
+pub(crate) fn escape(v: &str) -> String {
     let mut out = String::with_capacity(v.len());
     for c in v.chars() {
         match c {
@@ -690,7 +696,7 @@ fn escape_note(v: &str) -> String {
 }
 
 /// Reads a value written by [`escape`] or [`escape_note`].
-fn unescape(v: &str) -> String {
+pub(crate) fn unescape(v: &str) -> String {
     let mut out = String::with_capacity(v.len());
     let mut chars = v.chars();
     while let Some(c) = chars.next() {

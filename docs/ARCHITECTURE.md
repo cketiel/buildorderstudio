@@ -95,6 +95,8 @@ always kept.
 | `shell.rs` | The window around the viewer: menu bar, activity bar, side bar with the details of the selected file, splitter, tabs, start page and status bar. |
 | `explorer.rs` | The folder tree of the side bar, with one or more roots (replays folder, library): folders read when expanded, refresh, keyboard movement. |
 | `bo.rs` | `.bo` build order files: reading, writing, conversion from a replay player and to a one-player build order for the viewer, and the supply worked out from the steps. |
+| `study.rs` | `.bos` studies: virtual folders, build orders copied into the study's folder or linked, reading and writing. Not shown in the window yet. |
+| `database.rs` | Build order databases (a folder with `database.txt` and `builds/`): loading, checks (ids, counter links), search, the reverse counter links, saving to a local database. Not shown in the window yet. |
 | `editor.rs` | The build order editor panel: layout, painting, the text field drawn by the application (caret, selection, clipboard) and the item palette. |
 | `editing.rs` | The changes the editor and the Edit menu make to a `.bo` document: undo and redo, new build orders, saving and closing with unsaved changes. |
 | `settings.rs` | Settings kept between sessions (`%APPDATA%\BuildBase\settings.ini`) and the folders used, found through `SHGetKnownFolderPath`. |

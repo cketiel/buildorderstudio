@@ -27,6 +27,7 @@
 mod app;
 mod bench;
 mod bo;
+mod database;
 mod editing;
 mod editor;
 mod explorer;
@@ -40,6 +41,7 @@ mod menu;
 mod settings;
 mod shell;
 mod strings;
+mod study;
 mod theme;
 mod view;
 mod window;

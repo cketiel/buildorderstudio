@@ -104,10 +104,13 @@ está en la [hoja de ruta](#hoja-de-ruta).
 
 ## Primeros pasos
 
+Descarga el último `buildbase-…-windows-x64.zip` de la página de
+[Releases](https://github.com/cketiel/buildbase/releases), descomprímelo y ejecuta `buildbase.exe`, o
+[compílalo desde el código fuente](#compilar-desde-el-código-fuente).
+
 > [!NOTE]
-> Los ejecutables ya compilados se publicarán en la página de
-> [Releases](https://github.com/cketiel/buildbase/releases). Mientras tanto,
-> [compílalo desde el código fuente](#compilar-desde-el-código-fuente): son un par de minutos.
+> El ejecutable todavía no está firmado, así que Windows SmartScreen puede avisar la primera vez:
+> elige **Más información → Ejecutar de todas formas**. Cada release indica su suma SHA-256.
 
 Para usarlo basta con Windows 10 u 11 de 64 bits. No hay que instalar nada más.
 
@@ -323,7 +326,7 @@ cargo test --workspace
 - [x] Recordar el idioma, la carpeta de replays y la barra lateral entre sesiones
 - [ ] Recordar la configuración de la vista entre sesiones
 - [ ] Nombres de unidades y mejoras traducidos
-- [ ] Versiones ya compiladas
+- [x] Versiones ya compiladas
 - [x] Guardar y abrir build orders en el formato propio `.bo`
 - [x] Editar build orders y crearlos desde cero
 - [ ] Vista de impresión

@@ -97,9 +97,13 @@ link each line to the professional games that played it. See the [roadmap](#road
 
 ## Getting started
 
+Download the latest `buildbase-…-windows-x64.zip` from the
+[Releases](https://github.com/cketiel/buildbase/releases) page, unzip it and run `buildbase.exe`, or
+[build it from source](#building-from-source).
+
 > [!NOTE]
-> Prebuilt binaries will be published on the [Releases](https://github.com/cketiel/buildbase/releases)
-> page. Until then, [build it from source](#building-from-source); it takes a couple of minutes.
+> The executable is not signed yet, so Windows SmartScreen may warn the first time: choose
+> **More info → Run anyway**. Each release lists its SHA-256 checksum.
 
 Requirements to run it: Windows 10 or 11, 64-bit. Nothing else needs to be installed.
 
@@ -313,7 +317,7 @@ cargo test --workspace
 - [x] Remember the language, the replays folder and the side bar between sessions
 - [ ] Remember the view settings between sessions
 - [ ] Translated unit and upgrade names
-- [ ] Prebuilt releases
+- [x] Prebuilt releases
 - [x] Save and open build orders in BuildBase's own `.bo` format
 - [x] Edit build orders, and create them from scratch
 - [ ] Print view

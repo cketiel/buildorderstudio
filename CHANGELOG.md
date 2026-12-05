@@ -7,8 +7,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-04
+
+First version.
+
 ### Added
 
+- Replay reader for every version: classic up to 1.16 (PKWARE DCL), Remastered 1.18–1.20 (zlib) and
+  1.21+ (`seRS`), checked against screp on a 31-replay corpus.
+- Build order extraction with heuristics for full queues, missing larvae or supply, repeated
+  placements and cancelled orders.
+- Shared timeline and separate column views, filters, time limit, zoom and order details on hover.
+- English and Spanish interface, chosen from the Windows display language or `--lang`.
+- Single executable of about 1.1 MB with its own icon and version information.
 - Menu bar with File, Study, View, Language and Help. New, Save, Print and the study commands have
   their place and show a notice until they are implemented. The language can be changed from the menu.
 - Horizontal orientation of the shared timeline (`O`), with several rows of cards per side.
@@ -64,7 +75,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Replays: buildings marked as cancelled that a later order needed (research at an Armory) are given
   back, and morphs repeated with nothing left to morph from are marked as turned down.
-
 - The timeline starts at 0:00 with a short dashed lead to the first order, instead of empty space.
 - Cards use their player's colour for the outline and stripe; the kind of item is a small shape.
 - Workers are hidden by default.
@@ -75,20 +85,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   drop-down buttons, so every control is always there.
 - Selecting a replay no longer opens it: it shows its details, and opens on request.
 - The toolbar buttons no longer show their shortcut letter; the menus do.
-
-## [0.1.0] - 2026-12-04
-
-First version.
-
-### Added
-
-- Replay reader for every version: classic up to 1.16 (PKWARE DCL), Remastered 1.18–1.20 (zlib) and
-  1.21+ (`seRS`), checked against screp on a 31-replay corpus.
-- Build order extraction with heuristics for full queues, missing larvae or supply, repeated
-  placements and cancelled orders.
-- Shared timeline and separate column views, filters, time limit, zoom and order details on hover.
-- English and Spanish interface, chosen from the Windows display language or `--lang`.
-- Single executable of about 750 KB with its own icon and version information.
 
 [Unreleased]: https://github.com/cketiel/buildbase/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/cketiel/buildbase/releases/tag/v0.1.0

@@ -2,7 +2,7 @@
 //! `docs/FILE-FORMATS.md`).
 //!
 //! ```text
-//! BuildBase build-order 1
+//! BuildOrderStudio build-order 1
 //! title = Krasnov - Apolo
 //! race = Protoss
 //! matchup = PvZ
@@ -24,7 +24,7 @@ use rep_core::data::{self, Kind};
 use rep_core::header::{Header, Player, Race, player_type};
 
 /// Signature on the first line.
-const MAGIC: &str = "BuildBase build-order";
+const MAGIC: &str = "BuildOrderStudio build-order";
 /// Version written by this application; it reads this one and older ones.
 pub const VERSION: u32 = 1;
 /// File extension.
@@ -62,12 +62,108 @@ pub struct Step {
     pub status: Status,
     /// When a cancelled or lost order stopped being there.
     pub end_frame: Option<u32>,
+    /// What the order waits for, when it is written that way ("when the
+    /// Spawning Pool finishes"): its moment can be worked out from it.
+    pub anchor: Option<Anchor>,
+}
+
+/// What a step waits for (see `docs/FILE-FORMATS.md`): written after the item
+/// as `@done(Spawning Pool)`, `@pct(50 Lair)`, `@gas(100)` or `@min(300)`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Anchor {
+    /// When an item ordered before finishes.
+    Done(Item, u8),
+    /// When an item ordered before is that far done (per cent).
+    Percent(u8, Item, u8),
+    /// When the player has that much gas.
+    Gas(u16),
+    /// When the player has that many minerals.
+    Minerals(u16),
+}
+
+impl Anchor {
+    /// The anchor as written in a step line.
+    pub fn text(self) -> String {
+        match self {
+            Anchor::Done(item, level) => format!("@done({})", item_name(item, level)),
+            Anchor::Percent(pct, item, level) => format!("@pct({pct} {})", item_name(item, level)),
+            Anchor::Gas(n) => format!("@gas({n})"),
+            Anchor::Minerals(n) => format!("@min({n})"),
+        }
+    }
+
+    /// Reads what [`Self::text`] writes.
+    pub fn parse(text: &str) -> Option<Anchor> {
+        let text = text.trim();
+        let (kind, rest) = text.strip_prefix('@')?.split_once('(')?;
+        let arg = rest.strip_suffix(')')?.trim();
+        match kind.trim() {
+            "done" => item_from_name(arg).map(|(i, l)| Anchor::Done(i, l)),
+            "pct" => {
+                let (pct, name) = arg.split_once(' ')?;
+                let (i, l) = item_from_name(name)?;
+                Some(Anchor::Percent(pct.trim().parse().ok().filter(|p| *p <= 100)?, i, l))
+            }
+            "gas" => arg.parse().ok().map(Anchor::Gas),
+            "min" => arg.parse().ok().map(Anchor::Minerals),
+            _ => None,
+        }
+    }
+}
+
+/// A variation: another line of steps that leaves the main line (or another
+/// variation) at one of its steps, usually as an answer to something the
+/// opponent does.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Variation {
+    /// "2", or "2.1" for a variation of variation 2.
+    pub id: String,
+    pub name: String,
+    /// Step of the line it leaves (from 1) where it starts: its own steps
+    /// replace that line's from there on.
+    pub from: usize,
+    /// What makes the player take it: "1:45 | Two Gateways and no Nexus".
+    pub trigger: String,
+    /// The opponent's steps that lead to it (what is seen), if written.
+    pub opponent_steps: Vec<Step>,
+    pub steps: Vec<Step>,
+}
+
+impl Variation {
+    /// Id of the line it leaves: `None` for the main line.
+    pub fn parent(&self) -> Option<&str> {
+        self.id.rsplit_once('.').map(|(p, _)| p)
+    }
+
+    /// Number shown on its badge: the last part of its id.
+    pub fn number(&self) -> &str {
+        self.id.rsplit_once('.').map_or(self.id.as_str(), |(_, n)| n)
+    }
+
+    /// Time and text of the trigger ("1:45", "Two Gateways"), either may be empty.
+    pub fn trigger_parts(&self) -> (&str, &str) {
+        match self.trigger.split_once('|') {
+            Some((t, x)) => (t.trim(), x.trim()),
+            None => ("", self.trigger.trim()),
+        }
+    }
 }
 
 impl Step {
     /// A new step, carried out, whose supply is worked out later.
     pub fn new(frame: u32, item: Item, level: u8) -> Step {
-        Step { frame, supply_x2: 0, cap_x2: 0, manual_supply: false, item, level, note: String::new(), status: Status::Ok, end_frame: None }
+        Step {
+            frame,
+            supply_x2: 0,
+            cap_x2: 0,
+            manual_supply: false,
+            item,
+            level,
+            note: String::new(),
+            status: Status::Ok,
+            end_frame: None,
+            anchor: None,
+        }
     }
 
     /// The order went through in the game: it counts for supply and for the
@@ -110,6 +206,38 @@ pub struct SupplyWarning {
     pub cap_x2: u16,
 }
 
+/// Someone credited on a build order: `contributor = name | what | date | link`.
+// The editor (stage 2 of docs/MAINTENANCE.md) is its first user.
+#[allow(dead_code)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Contributor {
+    /// The name they chose to be credited with.
+    pub name: String,
+    /// What they did, in a few words.
+    pub what: String,
+    /// When, as `YYYY-MM-DD`.
+    pub date: String,
+    /// Where to find them (a profile, a channel, a site); may be empty.
+    pub link: String,
+}
+
+#[allow(dead_code)]
+impl Contributor {
+    /// Reads a `contributor` value; `None` without a name.
+    pub fn parse(v: &str) -> Option<Contributor> {
+        let mut parts = v.splitn(4, '|').map(str::trim);
+        let name = parts.next().filter(|n| !n.is_empty())?.to_owned();
+        let mut next = || parts.next().unwrap_or("").to_owned();
+        Some(Contributor { name, what: next(), date: next(), link: next() })
+    }
+
+    /// The value as written in the file.
+    pub fn text(&self) -> String {
+        let base = format!("{} | {} | {}", self.name, self.what.replace('|', "/"), self.date);
+        if self.link.is_empty() { base } else { format!("{base} | {}", self.link) }
+    }
+}
+
 /// A build order file.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct BoFile {
@@ -132,6 +260,12 @@ pub struct BoFile {
     /// The other player of the game, if the file holds both: its name
     /// (`player`), race, colour and steps; its other fields stay empty.
     pub opponent: Option<Box<BoFile>>,
+    /// Other lines of steps, in file order (see [`Variation`]).
+    pub variations: Vec<Variation>,
+    /// The help that explains the build order, in Markdown, per language
+    /// code (`[help es]`), in file order. The official database keeps its
+    /// help in `help/<lang>/builds/<id>.md` instead.
+    pub help: Vec<(String, String)>,
     /// Header lines with keys this version does not know, kept as they are.
     extra_keys: Vec<(String, String)>,
     /// Sections this version does not know, kept as they are.
@@ -176,6 +310,7 @@ impl BoFile {
                     note: String::new(),
                     status: e.status,
                     end_frame: e.end_frame,
+                    anchor: None,
                 })
                 .collect(),
             ..Default::default()
@@ -230,6 +365,29 @@ impl BoFile {
             out += "\n[opponent-steps]\n";
             write_steps(&mut out, &o.steps);
         }
+        for v in &self.variations {
+            out += &format!("\n[variation {} \"{}\" from {}]\n", v.id, v.name.replace('"', "'"), v.from);
+            if !v.trigger.is_empty() {
+                out += &format!("trigger = {}\n", escape(&v.trigger));
+            }
+            write_steps(&mut out, &v.steps);
+            if !v.opponent_steps.is_empty() {
+                out += &format!("\n[variation-opponent {}]\n", v.id);
+                write_steps(&mut out, &v.opponent_steps);
+            }
+        }
+        for (lang, text) in &self.help {
+            out += &format!("\n[help {lang}]\n");
+            for line in text.trim_end().lines() {
+                let body = line.trim_start();
+                out += &line[..line.len() - body.len()];
+                if body.starts_with('[') {
+                    out.push('\\');
+                }
+                out += body;
+                out.push('\n');
+            }
+        }
         if !self.extra_sections.is_empty() {
             out.push('\n');
             out += &self.extra_sections;
@@ -252,6 +410,27 @@ impl BoFile {
         self.extra_keys.extend(values.iter().map(|v| (key.to_owned(), escape(v))));
     }
 
+    /// The people credited on the build order (`contributor` keys), in
+    /// file order: the original author first.
+    #[allow(dead_code)]
+    pub fn contributors(&self) -> Vec<Contributor> {
+        self.values("contributor").filter_map(|v| Contributor::parse(&v)).collect()
+    }
+
+    /// Credits someone, after the existing contributors.
+    #[allow(dead_code)]
+    pub fn add_contributor(&mut self, c: &Contributor) {
+        let mut all: Vec<String> = self.values("contributor").collect();
+        all.push(c.text());
+        self.set_values("contributor", &all.iter().map(String::as_str).collect::<Vec<_>>());
+    }
+
+    /// The help in a language, if the file has it.
+    #[allow(dead_code)]
+    pub fn help_in(&self, lang: &str) -> Option<&str> {
+        self.help.iter().find(|(l, _)| l == lang).map(|(_, t)| t.as_str())
+    }
+
     /// Reads a file from its text.
     pub fn parse(text: &str) -> Result<BoFile, Error> {
         let mut lines = text.trim_start_matches('\u{feff}').lines().enumerate();
@@ -268,6 +447,20 @@ impl BoFile {
             let line = raw.trim();
             if line.starts_with('[') && line.ends_with(']') {
                 let name = line[1..line.len() - 1].trim().to_owned();
+                if let Some(v) = parse_variation_head(&name, &f.variations) {
+                    section = Some(format!("variation {}", v.id));
+                    f.variations.push(v);
+                    continue;
+                }
+                if let Some(id) = name.strip_prefix("variation-opponent ") {
+                    section = Some(format!("variation-opponent {}", id.trim()));
+                    continue;
+                }
+                if let Some(lang) = name.strip_prefix("help ").map(str::trim).filter(|l| !l.is_empty()) {
+                    f.help.push((lang.to_owned(), String::new()));
+                    section = Some("help".to_owned());
+                    continue;
+                }
                 if name != "steps" && name != "opponent-steps" {
                     f.extra_sections += raw;
                     f.extra_sections.push('\n');
@@ -319,11 +512,51 @@ impl BoFile {
                     let st = parse_step(line, i + 1)?;
                     f.opponent_mut().steps.push(st);
                 }
+                Some(s) if s.starts_with("variation ") || s.starts_with("variation-opponent ") => {
+                    if line.is_empty() || line.starts_with('#') {
+                        continue;
+                    }
+                    let (opp, id) = match s.strip_prefix("variation-opponent ") {
+                        Some(id) => (true, id),
+                        None => (false, &s["variation ".len()..]),
+                    };
+                    let Some(v) = f.variations.iter_mut().find(|v| v.id == id) else { continue };
+                    if !opp && let Some((k, val)) = line.split_once('=')
+                        && k.trim() == "trigger"
+                    {
+                        v.trigger = unescape(val.trim());
+                        continue;
+                    }
+                    let st = parse_step(line, i + 1)?;
+                    if opp { v.opponent_steps.push(st) } else { v.steps.push(st) }
+                }
+                Some("help") => {
+                    let text = &mut f.help.last_mut().expect("a help section was opened").1;
+                    let raw = raw.trim_end_matches('\r');
+                    let indent = raw.len() - raw.trim_start().len();
+                    match raw.trim_start().strip_prefix("\\[") {
+                        Some(rest) => {
+                            text.push_str(&raw[..indent]);
+                            text.push('[');
+                            text.push_str(rest);
+                        }
+                        None => text.push_str(raw),
+                    }
+                    text.push('\n');
+                }
                 Some(_) => {
                     f.extra_sections += raw;
                     f.extra_sections.push('\n');
                 }
             }
+        }
+        for (_, text) in &mut f.help {
+            let trimmed = text.trim_matches('\n').to_owned();
+            *text = trimmed;
+        }
+        for v in &mut f.variations {
+            v.steps.sort_by_key(|s| s.frame);
+            v.opponent_steps.sort_by_key(|s| s.frame);
         }
         // Hand-written files may list the steps out of order.
         f.steps.sort_by_key(|s| s.frame);
@@ -383,6 +616,63 @@ impl BoFile {
                 st.cap_x2 = cap;
             }
         }
+    }
+
+    /// Works out the moment of every step again from the game's costs and
+    /// times (see `retime`), for build orders written by hand: the main line,
+    /// the opponent and each variation. The steps keep their order; supply is
+    /// worked out again too.
+    pub fn retime(&mut self) {
+        let race = self.race();
+        let main = crate::retime::frames(&self.steps, race);
+        for (st, f) in self.steps.iter_mut().zip(main) {
+            st.frame = f;
+        }
+        if let Some(o) = &mut self.opponent {
+            let frames = crate::retime::frames(&o.steps, o.race());
+            for (st, f) in o.steps.iter_mut().zip(frames) {
+                st.frame = f;
+            }
+        }
+        // The opponent's race: their header, else the matchup's second letter (ZvP: Protoss).
+        let from_matchup = match self.matchup.as_bytes().get(2).map(u8::to_ascii_uppercase) {
+            Some(b'P') => Some(Race::Protoss),
+            Some(b'T') => Some(Race::Terran),
+            Some(b'Z') => Some(Race::Zerg),
+            _ => None,
+        };
+        let other = self.opponent.as_ref().map(|o| o.race()).or(from_matchup).unwrap_or(race);
+        // Parents come before their variations in the list, so each line is
+        // built from lines already worked out.
+        let mut order: Vec<usize> = (0..self.variations.len()).collect();
+        order.sort_by_key(|&i| self.variations[i].id.matches('.').count());
+        for i in order {
+            let id = self.variations[i].id.clone();
+            let shared = self.shared_steps(&id).min(self.line(self.variations[i].parent()).len());
+            let line = self.line(Some(&id));
+            let mut tmp = BoFile { race: Some(race), steps: line, ..Default::default() };
+            let frames = crate::retime::frames(&tmp.steps, race);
+            for (st, f) in tmp.steps.iter_mut().zip(frames) {
+                st.frame = f;
+            }
+            tmp.recompute_supply();
+            let v = &mut self.variations[i];
+            for (st, done) in v.steps.iter_mut().zip(tmp.steps.into_iter().skip(shared)) {
+                st.frame = done.frame;
+                if !st.manual_supply {
+                    st.supply_x2 = done.supply_x2;
+                    st.cap_x2 = done.cap_x2;
+                }
+            }
+            let mut opp = BoFile { race: Some(other), steps: v.opponent_steps.clone(), ..Default::default() };
+            let frames = crate::retime::frames(&opp.steps, other);
+            for (st, f) in opp.steps.iter_mut().zip(frames) {
+                st.frame = f;
+            }
+            opp.recompute_supply();
+            v.opponent_steps = opp.steps;
+        }
+        self.recompute_supply();
     }
 
     /// The step's order takes more supply than is available at its moment.
@@ -467,6 +757,47 @@ impl BoFile {
         self.race.unwrap_or_else(|| self.steps.iter().find_map(|s| item_race(s.item)).unwrap_or(Race::Other(0xff)))
     }
 
+    /// A variation by its id.
+    pub fn variation(&self, id: &str) -> Option<&Variation> {
+        self.variations.iter().find(|v| v.id == id)
+    }
+
+    /// Variations that leave a line (`None` = the main line), in file order.
+    pub fn branches_of<'a>(&'a self, line: Option<&'a str>) -> impl Iterator<Item = &'a Variation> + 'a {
+        self.variations.iter().filter(move |v| v.parent() == line)
+    }
+
+    /// Every step of a line, from the start of the game: the main line's, or a
+    /// variation's own steps after the steps of the line it leaves.
+    pub fn line(&self, id: Option<&str>) -> Vec<Step> {
+        let Some(v) = id.and_then(|id| self.variation(id)) else { return self.steps.clone() };
+        let mut steps = self.line(v.parent());
+        steps.truncate(v.from.saturating_sub(1));
+        steps.extend(v.steps.iter().cloned());
+        steps
+    }
+
+    /// Number of steps a line shares with the line it leaves.
+    pub fn shared_steps(&self, id: &str) -> usize {
+        self.variation(id).map_or(0, |v| v.from.saturating_sub(1))
+    }
+
+    /// The build order as the viewer shows it with a variation open: the main
+    /// line next to the variation's whole line (and nothing else).
+    pub fn to_build_order_with(&self, variation: Option<&str>) -> BuildOrder {
+        let Some(v) = variation.and_then(|id| self.variation(id)) else { return self.to_build_order() };
+        let mut main = self.clone();
+        main.opponent = None;
+        let mut side = BoFile::new_player(&format!("{} {}", v.id, v.name), self.race(), self.color.map_or(1, |c| if c == 1 { 0 } else { 1 }));
+        side.steps = self.line(Some(&v.id));
+        side.recompute_supply();
+        main.opponent = Some(Box::new(side));
+        if main.player.is_empty() {
+            main.player = self.title.clone();
+        }
+        main.to_build_order()
+    }
+
     /// The build order as a one-player game, for the viewer.
     pub fn to_build_order(&self) -> BuildOrder {
         let mut players = vec![self.player_build(0, if self.player.is_empty() { &self.title } else { &self.player })];
@@ -529,6 +860,9 @@ fn write_steps(out: &mut String, steps: &[Step]) {
         let manual = if st.manual_supply { "*" } else { "" };
         let supply = format!("{}/{}{manual}", half(st.supply_x2), half(st.cap_x2));
         let mut line = format!("{:<7} {:<6} {:<7} {}", clock(st.frame), st.frame, supply, item_name(st.item, st.level));
+        if let Some(a) = st.anchor {
+            line += &format!(" {}", a.text());
+        }
         if let Some(tag) = status_tag(st.status, st.end_frame) {
             line += &format!(" [{tag}]");
         }
@@ -575,7 +909,7 @@ pub fn file_name(title: &str) -> String {
 const MAX_SUPPLY_X2: u16 = 400;
 
 /// Change of supply used an order brings, in half units.
-fn supply_delta(item: Item, race: Race) -> i32 {
+pub(crate) fn supply_delta(item: Item, race: Race) -> i32 {
     let supply = |id: u16| data::unit(id).map_or(0, |d| d.supply_x2 as i32);
     match item {
         // Morphs replace the units they come from.
@@ -665,7 +999,15 @@ fn parse_step(line: &str, n: usize) -> Result<Step, Error> {
     };
     let (used, cap) = supply.split_once('/').ok_or(Error::BadStep(n))?;
     let (supply_x2, cap_x2) = (parse_half(used).ok_or(Error::BadStep(n))?, parse_half(cap).ok_or(Error::BadStep(n))?);
-    let rest = parts.collect::<Vec<_>>().join(" ");
+    let mut rest = parts.collect::<Vec<_>>().join(" ");
+    // What the step waits for: "Zergling @done(Spawning Pool)".
+    let mut anchor = None;
+    if let Some(at) = rest.find('@')
+        && let Some(close) = rest[at..].find(')')
+    {
+        anchor = Some(Anchor::parse(&rest[at..at + close + 1]).ok_or(Error::BadStep(n))?);
+        rest = format!("{} {}", &rest[..at], &rest[at + close + 1..]).trim().to_owned();
+    }
     // The item, then what happened to it in brackets: "Nexus [lost 14520]".
     let (name, tag) = match rest.split_once('[') {
         Some((name, tag)) => (name.trim().to_owned(), Some(tag.trim_end().trim_end_matches(']').trim())),
@@ -679,7 +1021,27 @@ fn parse_step(line: &str, n: usize) -> Result<Step, Error> {
         Some(tag) => parse_status_tag(tag).ok_or(Error::BadStep(n))?,
         None => (Status::Ok, None),
     };
-    Ok(Step { frame, supply_x2, cap_x2, manual_supply, item, level, note, status, end_frame })
+    Ok(Step { frame, supply_x2, cap_x2, manual_supply, item, level, note, status, end_frame, anchor })
+}
+
+/// Reads a variation's section head: `variation 2.1 "vs 2 Gateway" from 4`.
+/// Older files may leave the id out (`variation "vs 9 pool" from 4`): such a
+/// variation leaves the main line and takes the next free number.
+fn parse_variation_head(name: &str, known: &[Variation]) -> Option<Variation> {
+    let rest = name.strip_prefix("variation ")?.trim();
+    let (id, rest) = match rest.split_once('"') {
+        Some((id, rest)) => (id.trim(), rest),
+        None => return None,
+    };
+    let (title, tail) = rest.split_once('"')?;
+    let from: usize = tail.trim().strip_prefix("from")?.trim().parse().ok()?;
+    let id = if id.is_empty() {
+        let used = |n: usize| known.iter().any(|v| v.id == n.to_string());
+        (1..).find(|&n| !used(n)).unwrap_or(1).to_string()
+    } else {
+        id.to_owned()
+    };
+    Some(Variation { id, name: title.to_owned(), from, ..Default::default() })
 }
 
 /// What happened to an order, as written after its item: `cancelled 4567`,
@@ -839,6 +1201,32 @@ pub(crate) fn unescape(v: &str) -> String {
 mod tests {
     use super::*;
 
+    #[test]
+    fn help_sections_round_trip() {
+        let text = "BuildOrderStudio build-order 1\ntitle = X\nrace = Zerg\n\n[steps]\n0:00    0      4/9     Drone\n\n\
+                    [help es]\n## Misión\n\nPresión temprana.\n\\[nota] entre corchetes\n  \\[sangrado]\n\n[help en]\n## Mission\n\n[future]\nkept\n";
+        let f = BoFile::parse(text).unwrap();
+        assert_eq!(f.help.len(), 2);
+        assert_eq!(f.help_in("es"), Some("## Misión\n\nPresión temprana.\n[nota] entre corchetes\n  [sangrado]"));
+        assert_eq!(f.help_in("en"), Some("## Mission"));
+        let again = BoFile::parse(&f.to_text()).unwrap();
+        assert_eq!(again, f);
+        assert!(f.to_text().contains("\\[nota]"));
+        assert!(f.to_text().contains("[future]\nkept"));
+    }
+
+    #[test]
+    fn contributors() {
+        let mut f = BoFile::parse("BuildOrderStudio build-order 1\ncontributor = Build Order Studio | first version | 2026-12-01\n\n[steps]\n").unwrap();
+        f.add_contributor(&Contributor { name: "Flash".into(), what: "timings | variation 2".into(), date: "2026-12-05".into(), link: String::new() });
+        let c = BoFile::parse(&f.to_text()).unwrap().contributors();
+        assert_eq!(c.len(), 2);
+        assert_eq!(c[0].name, "Build Order Studio");
+        assert_eq!(c[1], Contributor { name: "Flash".into(), what: "timings / variation 2".into(), date: "2026-12-05".into(), link: String::new() });
+        assert_eq!(Contributor::parse("A | b | 2026-01-01 | https://x.y").unwrap().link, "https://x.y");
+        assert_eq!(Contributor::parse(" | x"), None);
+    }
+
     fn sample() -> BoFile {
         let mut lost = Step::new(5000, Item::Building(154), 0);
         lost.status = Status::Lost;
@@ -906,7 +1294,7 @@ opponent-color = red
     fn round_trip() {
         let f = sample();
         let text = f.to_text();
-        assert!(text.starts_with("BuildBase build-order 1\n"));
+        assert!(text.starts_with("BuildOrderStudio build-order 1\n"));
         assert!(text.contains("0:50    1197   8/9     Pylon\n"), "{text}");
         assert!(text.contains("30.5/50"), "{text}");
         assert!(text.contains("Nexus [lost 9000]\n"), "{text}");
@@ -917,21 +1305,44 @@ opponent-color = red
 
     #[test]
     fn unknown_keys_and_sections_are_kept() {
-        let text = "BuildBase build-order 1\ntitle = X\ncolour = red\n\n[steps]\n0:00 0 4/9 Probe\n\n[variation \"vs 9 pool\" from 1]\n0:10 240 5/9 Pylon\n";
+        let text = "BuildOrderStudio build-order 1\ntitle = X\ncolour = red\n\n[steps]\n0:00 0 4/9 Probe\n\n[study-notes]\nkept as it is\n";
         let f = BoFile::parse(text).unwrap();
         assert_eq!(f.steps.len(), 1);
         let again = f.to_text();
         assert!(again.contains("colour = red\n"));
-        assert!(again.contains("[variation \"vs 9 pool\" from 1]\n0:10 240 5/9 Pylon\n"));
+        assert!(again.contains("[study-notes]\nkept as it is\n"));
         assert_eq!(BoFile::parse(&again).unwrap(), f);
+    }
+
+    #[test]
+    fn variations_and_anchors_round_trip() {
+        let text = "BuildOrderStudio build-order 1\nrace = Zerg\n\n[steps]\n0:00 0 4/9 Drone\n0:50 1200 9/9 Spawning Pool\n1:40 2400 8/9 Zergling @done(Spawning Pool)\n\n\
+[variation \"vs 9 pool\" from 3]\n1:00 1400 8/9 Drone\n\n\
+[variation 1.1 \"Deeper\" from 2]\ntrigger = 1:30 | Two Gateways\n1:30 2100 9/9 Creep Colony @pct(50 Spawning Pool)\n\n\
+[variation-opponent 1.1]\n1:20 1900 10/17 Gateway\n";
+        let f = BoFile::parse(text).unwrap();
+        assert_eq!(f.steps[2].anchor, Some(Anchor::Done(Item::Building(142), 0)));
+        assert_eq!(f.variations.len(), 2);
+        assert_eq!(f.variations[0].id, "1");
+        let deep = &f.variations[1];
+        assert_eq!((deep.parent(), deep.number(), deep.trigger_parts()), (Some("1"), "1", ("1:30", "Two Gateways")));
+        assert_eq!(deep.opponent_steps.len(), 1);
+        // 1.1 keeps step 1 of variation 1's line (Drone), then its own step.
+        let line: Vec<Item> = f.line(Some("1.1")).iter().map(|s| s.item).collect();
+        assert_eq!(line, [Item::Unit(41), Item::Building(143)]);
+        assert_eq!(f.line(Some("1")).len(), 3);
+        assert_eq!(f.branches_of(None).count(), 1);
+        let back = BoFile::parse(&f.to_text()).unwrap();
+        assert_eq!(back, f);
+        assert_eq!(f.to_build_order_with(Some("1.1")).players.len(), 2);
     }
 
     #[test]
     fn errors_name_the_line() {
         assert_eq!(BoFile::parse("hello"), Err(Error::NotBuildOrder));
-        assert_eq!(BoFile::parse("BuildBase build-order 9"), Err(Error::NewerVersion(9)));
-        assert_eq!(BoFile::parse("BuildBase build-order 1\n[steps]\n0:00 x 4/9 Probe"), Err(Error::BadStep(3)));
-        assert_eq!(BoFile::parse("BuildBase build-order 1\n\n[steps]\n0:00 0 4/9 Banana"), Err(Error::UnknownItem(4, "Banana".into())));
+        assert_eq!(BoFile::parse("BuildOrderStudio build-order 9"), Err(Error::NewerVersion(9)));
+        assert_eq!(BoFile::parse("BuildOrderStudio build-order 1\n[steps]\n0:00 x 4/9 Probe"), Err(Error::BadStep(3)));
+        assert_eq!(BoFile::parse("BuildOrderStudio build-order 1\n\n[steps]\n0:00 0 4/9 Banana"), Err(Error::UnknownItem(4, "Banana".into())));
     }
 
     #[test]

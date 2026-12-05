@@ -9,8 +9,29 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Variations in `.bo` files: numbered lines that branch off the main one (`1`, `2`, `1.1`…), each with
+  what is seen of the opponent (`trigger`) and the opponent's steps. In the viewer, numbered badges mark
+  where they branch off; hovering shows the first steps, clicking opens the line beside the main one,
+  aligned in time.
+- Anchors on hand-written steps (`@done`, `@pct`, `@gas`, `@min`) and **Edit → Recalculate times**,
+  which works out each step's frame from the game's costs, supply, larvae, requirements and one unit at a
+  time per building (also `buildorderstudio --retime`). It knows the tech requirements of Terran mech and air
+  (Vulture, Wraith, Dropship, Valkyrie, Irradiate, Charon Boosters, vehicle upgrades).
+- `.bo` files hold their help in Markdown (`[help <lang>]` sections) and their credits
+  (`contributor = name | what | date | link`), kept on save. The editor for them comes next
+  ([MAINTENANCE.md](docs/MAINTENANCE.md)).
+- Proposal files (`.bop`): changes to the official database packed for contributors without GitHub,
+  with `buildorderstudio --export-proposal` and `--import-proposal` (checks every path and build order;
+  `--dry-run` lists the changes).
+
+### Changed
+
+- The project is now **Build Order Studio** (it was BuildBase) and the official database **Build Order
+  Base**. The executable is `buildorderstudio.exe`, files start `BuildOrderStudio build-order 1`, and
+  the database is downloaded from `cketiel/buildorderbase`. Files of the old name are not read.
+
 - Studies in the Study panel: **Study → New study** for a race (a folder per matchup) or any race, open
-  (`.bos`, or a shared `.bosz` that is copied into `Documents\BuildBase\Studies`), add build orders
+  (`.bos`, or a shared `.bosz` that is copied into `Documents\Build Order Studio\Studies`), add build orders
   (the open one, or one chosen; copied next to the study and filed under their matchup), open them with
   a double click or `Enter`, take them out with `Del`, save as, and export as one `.bosz` file. The
   study open last is opened again at start; files a study cannot find show greyed out.
@@ -18,8 +39,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and matchup, with a search box (name, alias, id, matchup), and the selected build order's type,
   difficulty, era, other names, what it beats and what beats it.
 - **Database → Download or update the official database** asks GitHub for the latest release of
-  buildorders-db, downloads it on a background thread, checks its SHA-256 and installs it in
-  `%APPDATA%\BuildBase\Databases`. Nothing is sent unless the user asks.
+  buildorderbase, downloads it on a background thread, checks its SHA-256 and installs it in
+  `%APPDATA%\Build Order Studio\Databases`. Nothing is sent unless the user asks.
 - **Add this build order to my database**, **Add the selected build order to the study** and **Suggest
   this build order for the official database** (opens the GitHub form filled in, or with the build
   order on the clipboard when it is too long).
@@ -41,8 +62,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Core").
 - **Add** in the Study panel opens a menu next to the button: an existing build order, a **new** one, or
   one **from a replay**, into the folder selected.
-
-### Changed
 
 - The folders of a study are real folders inside the study's own folder. Older studies are reorganised
   the next time they are saved.
@@ -77,13 +96,13 @@ First version.
 - A number on each card's icon tells which one of its kind the item is (the second Gateway), counting
   the starting units.
 - The language, the replays folder, the side bar and the recent files are remembered between sessions
-  (`%APPDATA%\BuildBase\settings.ini`).
+  (`%APPDATA%\Build Order Studio\settings.ini`).
 - Design of the build order (`.bo`) and study (`.bos`) files: docs/FILE-FORMATS.md.
 - **File → Save as…** (`Ctrl+Shift+S`) saves a player's build order from a replay as a `.bo` text file,
-  in `Documents\BuildBase\Build orders` by default; with several players, a menu asks whose.
+  in `Documents\Build Order Studio\Build orders` by default; with several players, a menu asks whose.
 - `.bo` files open in a tab of their own (explorer, details, `Ctrl+O`, drop and command line), with
   their title, matchup and steps in the details panel.
-- The explorer shows the library (`Documents\BuildBase`) as a second root once it exists.
+- The explorer shows the library (`Documents\Build Order Studio`) as a second root once it exists.
 - A build order editor next to `.bo` documents (`F4`): title, matchup, tags and notes; the selected
   step's time and note; and a palette of the race's units, buildings and research that adds steps after
   the selected one. The supply is worked out from the steps, and a step of a hidden kind shows its filter.
@@ -126,5 +145,5 @@ First version.
 - Selecting a replay no longer opens it: it shows its details, and opens on request.
 - The toolbar buttons no longer show their shortcut letter; the menus do.
 
-[Unreleased]: https://github.com/cketiel/buildbase/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/cketiel/buildbase/releases/tag/v0.1.0
+[Unreleased]: https://github.com/cketiel/buildorderstudio/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/cketiel/buildorderstudio/releases/tag/v0.1.0

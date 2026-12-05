@@ -23,7 +23,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: BuildBase version
+      label: Build Order Studio version
       description: Shown in the executable's properties (Details tab), or the commit you built from.
   - type: input
     id: windows

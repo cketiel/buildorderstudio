@@ -95,10 +95,12 @@ pub enum Command {
     StudyAddNew,
     /// Adds the build order of a replay to the open study.
     StudyAddReplay,
+    /// Works out the step times of a build order written by hand again.
+    Retime,
 }
 
 /// Commands with a fixed menu ID, in ID order from [`FIRST_ID`].
-const FIXED: [Command; 46] = [
+const FIXED: [Command; 47] = [
     Command::New,
     Command::Open,
     Command::Save,
@@ -145,6 +147,7 @@ const FIXED: [Command; 46] = [
     Command::StudyAddExisting,
     Command::StudyAddNew,
     Command::StudyAddReplay,
+    Command::Retime,
 ];
 const FIRST_ID: u32 = 100;
 const ZOOM_OUT_ID: u32 = 200;
@@ -268,6 +271,7 @@ impl Command {
             Command::StudyAddExisting => t.cmd_study_add_existing.into(),
             Command::StudyAddNew => t.cmd_study_add_new.into(),
             Command::StudyAddReplay => t.cmd_study_add_replay.into(),
+            Command::Retime => t.cmd_retime.into(),
         }
     }
 
@@ -451,6 +455,7 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
             Entry::Item { command: Command::DeleteStep, checked: false, radio: false, enabled: st.has_step },
             Entry::Separator,
             Entry::Item { command: Command::AddOpponent, checked: false, radio: false, enabled: st.is_bo && !st.two_players },
+            Entry::Item { command: Command::Retime, checked: false, radio: false, enabled: st.is_bo },
         ],
         Menu::Study => vec![
             item(Command::StudyNew),

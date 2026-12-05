@@ -9,7 +9,7 @@ planes, deflate-compressed) and writes `app/src/icon_map.rs`.
 
 | Item | What is used | Why |
 | --- | --- | --- |
-| Lurker (unit 103) | `assets/icons/extra/cmdicons.103-lurker.png`, made for BuildBase | The command icons have no Lurker. Until December 2026 BuildBase showed Lurker Aspect's research icon instead, which is not a lurker |
+| Lurker (unit 103) | `assets/icons/extra/cmdicons.103-lurker.png`, made for Build Order Studio | The command icons have no Lurker. Until December 2026 Build Order Studio showed Lurker Aspect's research icon instead, which is not a lurker |
 | Firebat (32) | Gui Montag's icon | Same model; the hero's icon is the one in the set |
 | Reaver (83) | Warbringer's icon | Same model; the hero's icon is the one in the set |
 | Tank Siege Mode (tech 5) | The Siege Tank's icon | The research has no icon of its own in the set |

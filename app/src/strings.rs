@@ -11,7 +11,7 @@ use rep_core::{Codec, Error};
 use crate::i18n::{self, Catalog, fill};
 
 /// Application name, shown in the window title and message boxes. Not translated.
-pub const APP_NAME: &str = "BuildBase";
+pub const APP_NAME: &str = "Build Order Studio";
 
 /// Separator between status bar items. Language-neutral.
 pub const SEP: &str = "   ·   ";

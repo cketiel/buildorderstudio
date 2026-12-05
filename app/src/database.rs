@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use crate::bo::{BoFile, escape, unescape};
 
-const MAGIC: &str = "BuildBase database";
+const MAGIC: &str = "BuildOrderBase database";
 const VERSION: u32 = 1;
 pub const MANIFEST: &str = "database.txt";
 pub const BUILDS: &str = "builds";
@@ -253,12 +253,12 @@ mod tests {
     #[test]
     fn manifest_round_trip() {
         let m = Manifest::parse(
-            "BuildBase database 1\nid = buildbase-official\ntitle = BuildBase official database\nversion = 2026.12.04\nupdated = 2026-12-04\nbuild-orders = 2\nlicense = CC-BY-SA-4.0\n",
+            "BuildOrderBase database 1\nid = buildorderstudio-official\ntitle = Build Order Base\nversion = 2026.12.04\nupdated = 2026-12-04\nbuild-orders = 2\nlicense = CC-BY-SA-4.0\n",
         )
         .unwrap();
         assert_eq!(m.build_orders, 2);
         assert_eq!(Manifest::parse(&m.to_text()).unwrap(), m);
-        assert_eq!(Manifest::parse("BuildBase database 2\n"), Err(Error::NewerVersion(2)));
+        assert_eq!(Manifest::parse("BuildOrderBase database 2\n"), Err(Error::NewerVersion(2)));
         assert_eq!(Manifest::parse("hello\n"), Err(Error::NotDatabase));
     }
 
@@ -270,15 +270,15 @@ mod tests {
 
     #[test]
     fn loads_checks_and_links_counters() {
-        let root = std::env::temp_dir().join(format!("buildbase-db-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("buildorderstudio-db-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let mut db = Database::create(&root, "local", "My build orders").unwrap();
         db.save(
             "zvp-9-pool",
-            bo("BuildBase build-order 1\ntitle = 9 Pool\nrace = Zerg\nmatchup = ZvP\nalias = 9풀\ncounters = pvz-14-nexus\ncounters-soft = pvz-ghost\n\n[steps]\n0:00 0 4/9 Drone\n"),
+            bo("BuildOrderStudio build-order 1\ntitle = 9 Pool\nrace = Zerg\nmatchup = ZvP\nalias = 9풀\ncounters = pvz-14-nexus\ncounters-soft = pvz-ghost\n\n[steps]\n0:00 0 4/9 Drone\n"),
         )
         .unwrap();
-        db.save("pvz-14-nexus", bo("BuildBase build-order 1\ntitle = 14 Nexus\nrace = Protoss\nmatchup = PvZ\n\n[steps]\n")).unwrap();
+        db.save("pvz-14-nexus", bo("BuildOrderStudio build-order 1\ntitle = 14 Nexus\nrace = Protoss\nmatchup = PvZ\n\n[steps]\n")).unwrap();
         let db = Database::load(&root).unwrap();
         assert_eq!(db.manifest.build_orders, 2);
         assert_eq!(db.entries.len(), 2);

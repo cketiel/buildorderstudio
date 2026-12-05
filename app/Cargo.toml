@@ -1,5 +1,5 @@
 [package]
-name = "buildbase"
+name = "buildorderstudio"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

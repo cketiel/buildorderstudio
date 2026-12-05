@@ -41,8 +41,8 @@ jobs:
       - name: Upload executable
         uses: actions/upload-artifact@v4
         with:
-          name: buildbase-windows-x64
-          path: target/release/buildbase.exe
+          name: buildorderstudio-windows-x64
+          path: target/release/buildorderstudio.exe
 
   msrv:
     name: Minimum supported Rust version (1.88)

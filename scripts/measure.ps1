@@ -6,13 +6,13 @@
 
 param(
     [int]$Runs = 15,
-    [string]$Exe = (Join-Path (Split-Path $PSScriptRoot -Parent) 'target\release\buildbase.exe')
+    [string]$Exe = (Join-Path (Split-Path $PSScriptRoot -Parent) 'target\release\buildorderstudio.exe')
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $replay = (Resolve-Path (Join-Path $root 'tests\corpus\legacy_1v1_pvz_long_python.rep')).Path
-$log = Join-Path ([IO.Path]::GetTempPath()) 'buildbase-startup.txt'
+$log = Join-Path ([IO.Path]::GetTempPath()) 'buildorderstudio-startup.txt'
 
 function Median($values) {
     $s = @($values | Sort-Object)

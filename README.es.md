@@ -1,19 +1,19 @@
 <div align="center">
 
-<img src="assets/app-icon-preview.png" width="96" alt="Icono de BuildBase">
+<img src="assets/app-icon-preview.png" width="96" alt="Icono de Build Order Studio">
 
-# BuildBase
+# Build Order Studio
 
 **Una herramienta rápida y ligera para los build orders de StarCraft: Brood War y StarCraft: Remastered.**
 
-[![CI](https://github.com/cketiel/buildbase/actions/workflows/ci.yml/badge.svg)](https://github.com/cketiel/buildbase/actions/workflows/ci.yml)
+[![CI](https://github.com/cketiel/buildorderstudio/actions/workflows/ci.yml/badge.svg)](https://github.com/cketiel/buildorderstudio/actions/workflows/ci.yml)
 [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE)
 ![Plataforma: Windows 10/11](https://img.shields.io/badge/plataforma-Windows%2010%20%7C%2011-0078D6)
 ![Rust 1.88+](https://img.shields.io/badge/rust-1.88%2B-orange)
 
 [English](README.md) · **Español**
 
-<img src="docs/images/screenshot-es.png" width="820" alt="BuildBase mostrando un replay PvP en la vista común">
+<img src="docs/images/screenshot-es.png" width="820" alt="Build Order Studio mostrando un replay PvP en la vista común">
 
 </div>
 
@@ -35,14 +35,14 @@
 
 ## Qué es
 
-BuildBase abre un replay de StarCraft (`.rep`) y dibuja sobre una línea de tiempo lo que construyó
+Build Order Studio abre un replay de StarCraft (`.rep`) y dibuja sobre una línea de tiempo lo que construyó
 cada jugador. Está pensado sobre todo para comparar los dos lados de un 1v1: cuándo se levantó cada
 edificio, qué unidades salieron primero y cuándo empezó cada mejora.
 
 Es una aplicación nativa de Windows escrita en Rust. El lector de replays, la extracción del build order
 y la interfaz son código propio de este repositorio.
 
-Hoy BuildBase es un visor de replays. El objetivo es un banco de trabajo completo para los build orders,
+Hoy Build Order Studio es un visor de replays. El objetivo es un banco de trabajo completo para los build orders,
 como las bases de aperturas que usan los ajedrecistas: guardar y editar build orders, organizarlos en
 estudios por raza y relacionar cada línea con las partidas profesionales que la jugaron. Lo que viene
 está en la [hoja de ruta](#hoja-de-ruta).
@@ -80,7 +80,7 @@ está en la [hoja de ruta](#hoja-de-ruta).
   leer, comparar y compartir. El diálogo de guardar se abre en el centro de la ventana y guarda en una
   carpeta del PC, en una carpeta del estudio abierto o en tu base de datos. Los `.bo` se
   abren en su propia pestaña como los replays. Por defecto se guardan en tu biblioteca,
-  `Documentos\BuildBase\Build orders`, que el explorador muestra debajo de la carpeta de replays. El
+  `Documentos\Build Order Studio\Build orders`, que el explorador muestra debajo de la carpeta de replays. El
   formato está descrito en [docs/FILE-FORMATS.md](docs/FILE-FORMATS.md) (en inglés).
 - **Un editor de build orders**, como la ventana Propiedades de Visual Studio: junto a un `.bo` abierto
   muestra el título, el enfrentamiento, las etiquetas y las notas del build order, el paso seleccionado
@@ -102,9 +102,9 @@ está en la [hoja de ruta](#hoja-de-ruta).
 - **Estudios**: un repertorio de build orders para tu raza, con una carpeta por enfrentamiento
   (carpetas reales en el disco). Crea uno, añade build orders (uno existente, uno nuevo o el de un
   replay), ábrelos desde el panel Estudio y comparte el
-  estudio entero como un único archivo `.bosz` que cualquiera puede abrir en BuildBase.
+  estudio entero como un único archivo `.bosz` que cualquiera puede abrir en Build Order Studio.
 - **Bases de datos de build orders**: el panel Base de datos muestra la base oficial
-  ([buildorders-db](https://github.com/cketiel/buildorders-db)) y la tuya, agrupadas por raza y
+  ([buildorderbase](https://github.com/cketiel/buildorderbase)) y la tuya, agrupadas por raza y
   enfrentamiento, con búsqueda por nombre, alias o enfrentamiento y los counters de cada build order. La
   oficial se descarga y se actualiza solo cuando lo pides (se comprueba su suma SHA-256); lo que añades
   se marca como no oficial, y **Sugerir para la base de datos oficial** abre su formulario en GitHub ya
@@ -121,8 +121,8 @@ está en la [hoja de ruta](#hoja-de-ruta).
 
 ## Primeros pasos
 
-Descarga el último `buildbase-…-windows-x64.zip` de la página de
-[Releases](https://github.com/cketiel/buildbase/releases), descomprímelo y ejecuta `buildbase.exe`, o
+Descarga el último `buildorderstudio-…-windows-x64.zip` de la página de
+[Releases](https://github.com/cketiel/buildorderstudio/releases), descomprímelo y ejecuta `buildorderstudio.exe`, o
 [compílalo desde el código fuente](#compilar-desde-el-código-fuente).
 
 > [!NOTE]
@@ -133,7 +133,7 @@ Para usarlo basta con Windows 10 u 11 de 64 bits. No hay que instalar nada más.
 
 ## Uso
 
-BuildBase se abre en una página de inicio, con el explorador a la izquierda mostrando la carpeta de
+Build Order Studio se abre en una página de inicio, con el explorador a la izquierda mostrando la carpeta de
 replays de StarCraft. Al seleccionar un replay se ven sus detalles (mapa, enfrentamiento, duración,
 fecha y jugadores); con doble clic, `Intro` o **Abrir en el visor** se abre en una pestaña.
 **Archivo → Cambiar la carpeta de replays…** muestra otra carpeta.
@@ -150,7 +150,7 @@ También puedes pulsar `Ctrl+O` para abrir un replay de cualquier sitio, arrastr
 usar **Abrir con…** desde el Explorador de archivos o pasarlos en la línea de comandos:
 
 ```powershell
-buildbase.exe "C:\Replays\partida.rep"
+buildorderstudio.exe "C:\Replays\partida.rep"
 ```
 
 ### Teclado y ratón
@@ -186,7 +186,7 @@ La interfaz usa el idioma de Windows si está disponible y, si no, el inglés. E
 cambia en cualquier momento. Para elegirlo al arrancar:
 
 ```powershell
-buildbase.exe --lang es "C:\Replays\partida.rep"
+buildorderstudio.exe --lang es "C:\Replays\partida.rep"
 ```
 
 | Código | Idioma |
@@ -196,7 +196,7 @@ buildbase.exe --lang es "C:\Replays\partida.rep"
 
 ## Cómo funciona
 
-Un replay no guarda lo que pasó en la partida, solo los comandos que dio cada jugador. BuildBase lee
+Un replay no guarda lo que pasó en la partida, solo los comandos que dio cada jugador. Build Order Studio lee
 esos comandos y descarta los que el juego habría rechazado, con heurísticas ligeras:
 
 - colas de producción llenas;
@@ -233,10 +233,10 @@ winget install Git.Git
 ### Compilar y ejecutar
 
 ```powershell
-git clone https://github.com/cketiel/buildbase.git
-cd buildbase
+git clone https://github.com/cketiel/buildorderstudio.git
+cd buildorderstudio
 cargo build --release
-.\target\release\buildbase.exe
+.\target\release\buildorderstudio.exe
 ```
 
 El perfil `release` está ajustado para tamaño y velocidad (LTO, una sola unidad de generación de código,
@@ -255,7 +255,7 @@ cargo test --workspace
 
 ## Herramientas de desarrollo
 
-Estas son las herramientas con las que se desarrolla BuildBase. Ninguna es obligatoria aparte de los
+Estas son las herramientas con las que se desarrolla Build Order Studio. Ninguna es obligatoria aparte de los
 requisitos de compilación, pero facilitan mucho leer, depurar y medir el código.
 
 | Para qué | Herramienta | Notas |
@@ -275,7 +275,7 @@ requisitos de compilación, pero facilitan mucho leer, depurar y medir el códig
 ## Estructura del proyecto
 
 ```
-buildbase/
+buildorderstudio/
 ├─ crates/rep-core/   Lector de replays y extracción del build order (sin dependencias de Windows)
 │  ├─ src/            container → header → commands → build_order, más data y text
 │  ├─ tests/          Comparación con la salida de screp sobre el corpus de prueba
@@ -351,18 +351,24 @@ cargo test --workspace
 - [x] Bases de datos de build orders: la oficial (descargada de GitHub) y la tuya
 - [ ] Búsqueda inteligente de replays para crear un repertorio a partir de un conjunto de replays
 - [ ] Búsqueda de jugadores en Battle.net, ShieldBattery y Liquipedia
-- [ ] Árboles de variantes de build orders con referencias a partidas profesionales
+- [x] Árboles de variantes de build orders (variantes con lo que se ve del rival, y **Recalcular tiempos**)
+- [ ] Referencias a partidas profesionales en cada variante
 - [ ] Guía de estrategias basada en build orders
 
 La hoja de ruta marca una dirección, no un compromiso: puede cambiar a medida que madure el diseño.
 
-Las ideas y peticiones son bienvenidas en los [issues](https://github.com/cketiel/buildbase/issues).
+Las ideas y peticiones son bienvenidas en los [issues](https://github.com/cketiel/buildorderstudio/issues).
 
 ## Cómo contribuir
 
 Se agradecen las contribuciones: errores, replays que se leen mal, traducciones y código. Lee antes
 [CONTRIBUTING.md](CONTRIBUTING.md) (en inglés), donde se explican el flujo de trabajo, las convenciones
 del código y cómo añadir un idioma.
+
+Los build orders de la base oficial, [Build Order Base](https://github.com/cketiel/buildorderbase),
+siguen su propia guía. Sin cuenta de GitHub, empaqueta los archivos cambiados en un archivo de propuesta
+(`buildorderstudio --export-proposal`, ver [FILE-FORMATS.md](docs/FILE-FORMATS.md)) y envíalo a los
+mantenedores.
 
 ## Agradecimientos
 
@@ -380,12 +386,12 @@ tres crates, para tareas que no tienen nada que ver con StarCraft:
 
 ### Referencias
 
-Estos proyectos se consultaron como **documentación**. BuildBase no contiene su código, sus
+Estos proyectos se consultaron como **documentación**. Build Order Studio no contiene su código, sus
 librerías ni sus ejecutables:
 
 - **[BWAPI](https://github.com/bwapi/bwapi)**: referencia de los datos del juego, como el coste, el
   tiempo de construcción, el suministro y los requisitos de unidades, edificios, tecnologías y mejoras.
-  Esos valores se transcribieron a tablas propias; BuildBase no usa las DLL de BWAPI ni se enlaza con
+  Esos valores se transcribieron a tablas propias; Build Order Studio no usa las DLL de BWAPI ni se enlaza con
   él de ninguna forma.
 - **[screp](https://github.com/icza/screp)**: referencia del formato de los replays y de la tabla de
   comandos, que sirvió de guía para escribir nuestro propio lector. El ejecutable de screp solo se usa
@@ -404,7 +410,7 @@ No se redistribuyen: `scripts\fetch-corpus.ps1` los descarga de esos repositorio
 
 ## Licencia
 
-BuildBase se publica con la [licencia MIT](LICENSE).
+Build Order Studio se publica con la [licencia MIT](LICENSE).
 
 > [!IMPORTANT]
 > StarCraft, Brood War y los iconos de sus unidades son marcas y propiedad de Blizzard Entertainment.

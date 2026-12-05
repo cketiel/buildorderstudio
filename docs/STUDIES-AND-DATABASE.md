@@ -15,18 +15,18 @@ the way a ChessBase repertoire differs from a ChessBase game database:
 | Size | Tens of build orders | Hundreds |
 | Organisation | A tree of folders (real folders on disk) the user arranges ("vs 9 pool", "Main line") | Flat, found by search and filters (race, matchup, type, tags, counters) |
 | Content | The user's choices and notes | Build orders with names, aliases, sources and counter links |
-| Who writes it | The user | The official one: the BuildBase maintainers, with community suggestions. Local ones: the user |
+| Who writes it | The user | The official one: the Build Order Studio maintainers, with community suggestions. Local ones: the user |
 | File | `.bos` plus its folder | A database folder (below) |
 
 They work together: the user browses a database, finds "2 Hatch Muta (vs. Terran)", and adds it to their
 Zerg study. Adding it **copies** the `.bo` into the study, following the rule that a study keeps its build
-orders next to it. The copy remembers where it came from (`from = buildbase:zvt-2-hatch-muta@2026.12.04`),
+orders next to it. The copy remembers where it came from (`from = buildorderbase:zvt-2-hatch-muta@2026.12.04`),
 so the app can later say "the database has a newer version of this build order".
 
 ## A database is a folder
 
 ```text
-BuildBase official/
+Build Order Base/
 ├── database.txt          manifest
 ├── builds/
 │   ├── protoss/pvz/forge-fe.bo
@@ -39,14 +39,14 @@ BuildBase official/
 `database.txt`:
 
 ```text
-BuildBase database 1
-id = buildorders-db
-title = BuildBase official database
+BuildOrderBase database 1
+id = buildorderbase
+title = Build Order Base
 version = 2026.12.04
 updated = 2026-12-04
 build-orders = 168
 license = CC-BY-4.0
-homepage = https://github.com/cketiel/buildorders-db
+homepage = https://github.com/cketiel/buildorderbase
 ```
 
 A database `.bo` is a normal `.bo` with a few more header fields:
@@ -58,7 +58,7 @@ type = economic                  aggressive | economic | balanced | cheese | all
 counters = tvz-1-rax-fe          builds this one beats (hard), any number
 counters-soft = …
 countered-by = tvz-bbs
-source = BuildBase                always BuildBase: every text is our own
+source = BuildOrderBase                always Build Order Studio: every text is our own
 ```
 
 Plain text again: one build order per file, so a GitHub pull request that adds or fixes one build order is
@@ -81,17 +81,17 @@ for free later (**Add database from GitHub…**, `owner/repo`).
 
 ## Distribution through GitHub
 
-The official database lives in its own repository, `cketiel/buildorders-db`, separate from the app, so it
+The official database lives in its own repository, `cketiel/buildorderbase`, separate from the app, so it
 can be updated without a new app release.
 
 1. A merge to `main` runs CI: it parses every `.bo`, checks it with the tech tree (`rep-core::tech`),
    checks that ids are unique and that every counter link points to an existing id, and counts the build
    orders.
-2. A tag `v2026.12.04` builds the release asset `buildorders-db-2026.12.04.zip` with its `.sha256`.
-3. The app asks `https://api.github.com/repos/cketiel/buildorders-db/releases/latest` (only when the user
+2. A tag `v2026.12.04` builds the release asset `buildorderbase-2026.12.04.zip` with its `.sha256`.
+3. The app asks `https://api.github.com/repos/cketiel/buildorderbase/releases/latest` (only when the user
    chooses **Database → Check for updates**, or at start if they turned that on: no other network
    traffic), shows the version, date and number of build orders, downloads the zip, checks the SHA-256 and
-   unpacks it to `%APPDATA%\BuildBase\Databases\buildorders-db\`.
+   unpacks it to `%APPDATA%\Build Order Studio\Databases\buildorderbase\`.
 4. The database view shows "Official database 2026.12.04 · 168 build orders · updated 4 Dec 2026".
 
 The app refuses a database whose first line has a newer major version than it understands and asks the
@@ -102,11 +102,11 @@ zip reading with our own code over `miniz_oxide`, which is already a dependency.
 
 ## Suggesting a build order for the official database
 
-No accounts and no BuildBase server. From a build order in a local database, **Suggest for the official
+No accounts and no Build Order Studio server. From a build order in a local database, **Suggest for the official
 database…**:
 
 1. checks it first (tech tree, a name, a matchup, at least one `source` or a replay);
-2. opens the browser on a new GitHub issue in `buildorders-db` with an issue form pre-filled through the URL
+2. opens the browser on a new GitHub issue in `buildorderbase` with an issue form pre-filled through the URL
    (title, matchup, and the `.bo` text in a code block), using its form `suggest-build-order.yml`. The user reviews it and submits it with their
    own GitHub account;
 3. if the text is too long for a URL, it copies the `.bo` to the clipboard and opens the empty form.
@@ -117,10 +117,10 @@ the rules: one build order per file, a source for every build order, steps writt
 
 ## Content rules
 
-- The database repository is [cketiel/buildorders-db](https://github.com/cketiel/buildorders-db); its
+- The database repository is [cketiel/buildorderbase](https://github.com/cketiel/buildorderbase); its
   format is in its `docs/FORMAT.md`, which is the reference over this page.
 - Licence: **CC BY 4.0** for build orders, unit counters and help; MIT for its scripts.
-- Every note and help text is written in our own words, and every build order says `source = BuildBase`.
+- Every note and help text is written in our own words, and every build order says `source = BuildOrderBase`.
   Facts (steps, timings, what beats what) can be checked anywhere; no text is copied, not even translated.
 - No Blizzard art in the database repository.
 - The help (glossary, notation, unit counters, matchups, one page per build order) lives in the same
@@ -141,7 +141,7 @@ The help section shows both, and a build order step can show the counters of the
 
 1. Studies: create, open, save, add build orders (copy), virtual folders, the Study panel (already planned).
 2. Database folder format, a local database, the database view with search and filters.
-3. Create the `buildorders-db` repository with the format, CI checks and the first build orders.
+3. Create the `buildorderbase` repository with the format, CI checks and the first build orders.
 4. Download and update the official database from the app.
 5. Suggest a build order (issue form).
 6. Unit counters.

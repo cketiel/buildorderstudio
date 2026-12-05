@@ -7,7 +7,7 @@ use windows::Win32::Networking::WinHttp::*;
 use windows::core::{HSTRING, PCWSTR};
 
 /// Agent name sent to servers; no personal data.
-const AGENT: &str = concat!("BuildBase/", env!("CARGO_PKG_VERSION"));
+const AGENT: &str = concat!("BuildOrderStudio/", env!("CARGO_PKG_VERSION"));
 /// Largest download accepted (the database is a few megabytes at most).
 const MAX_BYTES: usize = 64 << 20;
 

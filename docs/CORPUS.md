@@ -83,7 +83,7 @@ project. Only the file name changes, to follow the convention above.
 | [lmnst/starcraft-replays][lmnst] | No license stated |
 | [Gooseheaded/headless-bwsim][bwsim] | No license stated |
 
-BuildBase does not redistribute these replays: the script downloads them from their authors'
+Build Order Studio does not redistribute these replays: the script downloads them from their authors'
 repositories.
 
 ## Reference output

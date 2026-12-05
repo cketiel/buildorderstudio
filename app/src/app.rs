@@ -107,6 +107,8 @@ pub struct Doc {
     pub selected: Option<usize>,
     /// Player of the build order being edited: 0 = its own, 1 = the opponent.
     pub side: usize,
+    /// Variation shown next to the main line (its id), if one is open.
+    pub variation: Option<String>,
     /// The build order has changes not saved yet.
     pub dirty: bool,
     pub undo: Vec<Snapshot>,
@@ -137,6 +139,7 @@ impl Doc {
             visible: [true; 8],
             selected: None,
             side: 0,
+            variation: None,
             dirty: false,
             undo: Vec::new(),
             redo: Vec::new(),
@@ -773,7 +776,58 @@ impl App {
             is_bo: d.file.is_some(),
             sides: d.file.as_ref().map_or(0, |f| f.sides()),
             dirty: d.dirty,
+            variation: d.variation.is_some(),
         })
+    }
+
+    /// Badges of the variations that start on the lines the viewer shows: the
+    /// main line's in its column and, with a variation open, the variation's
+    /// own variations in the second column.
+    pub fn branches(&self) -> Vec<view::Branch> {
+        let Some(d) = self.docs.get(self.active) else { return Vec::new() };
+        let Some(f) = &d.file else { return Vec::new() };
+        let mut out = Vec::new();
+        let mut add = |line: Option<&str>, player: usize| {
+            for v in f.branches_of(line) {
+                let steps = f.line(Some(&v.id));
+                let start = v.from.saturating_sub(1);
+                let n = v.number().parse::<usize>().unwrap_or(1);
+                let (when, what) = v.trigger_parts();
+                out.push(view::Branch {
+                    id: v.id.clone(),
+                    number: v.id.clone(),
+                    player,
+                    event: start,
+                    color: view::BRANCH_COLORS[(n.saturating_sub(1)) % view::BRANCH_COLORS.len()],
+                    title: v.name.clone(),
+                    seen: [when, what].iter().filter(|x| !x.is_empty()).copied().collect::<Vec<_>>().join(" · "),
+                    steps: steps
+                        .iter()
+                        .skip(start)
+                        .take(6)
+                        .map(|s| format!("{}   {}   {}", crate::bo::clock(s.frame), crate::bo::supply_text(s.supply_x2, s.cap_x2), crate::bo::item_name(s.item, s.level)))
+                        .collect(),
+                    total: v.steps.len(),
+                });
+            }
+        };
+        match &d.variation {
+            None => add(None, 0),
+            Some(id) => add(Some(id), 1),
+        }
+        out
+    }
+
+    /// Opens a variation next to the main line, or closes it (`None`).
+    pub fn show_variation(&mut self, id: Option<String>) {
+        if let Some(d) = self.docs.get_mut(self.active) {
+            self.editor.end();
+            d.variation = id;
+            d.side = 0;
+            d.selected = None;
+        }
+        self.refresh_doc();
+        self.relayout();
     }
 
     /// Largest scroll offset.
@@ -822,6 +876,8 @@ impl App {
                 Hover::Button(i)
             } else if on_scrollbar {
                 Hover::Scrollbar
+            } else if let Some(i) = view::branch_at(&self.layout, self.scroll, &self.branches(), x, y) {
+                Hover::Branch(i)
             } else if let Some(i) = view::card_at(&self.layout, self.scroll, x, y, h) {
                 Hover::Card(i)
             } else {
@@ -876,7 +932,7 @@ impl App {
                 }
             }
             Action::Durations => o.durations = !o.durations,
-            Action::Menu(_) | Action::Save | Action::SaveAs | Action::AddOpponent => return,
+            Action::Menu(_) | Action::Save | Action::SaveAs | Action::AddOpponent | Action::CloseVariation => return,
             Action::Toggle(f) if solo && f != Filter::Cancelled && f != Filter::Failed => {
                 o.workers = f == Filter::Workers;
                 o.units = f == Filter::Units;
@@ -955,6 +1011,7 @@ impl App {
             Command::Save => return self.save(),
             Command::New => self.open_players_dialog(false, None),
             Command::AddOpponent => self.open_players_dialog(true, None),
+            Command::Retime => self.retime(),
             Command::StudyAddExisting => {
                 self.study_target = Some(self.study_folder_target());
                 return Some(Deferred::StudyAddDialog);
@@ -1118,6 +1175,7 @@ impl App {
         let scale = self.scale();
         let viewer = self.shell.viewer;
         let (vw, vh) = self.viewer_size();
+        let branches = self.branches();
         let doc = self.docs.get(self.active);
         let state = view::ViewState {
             doc: doc.map(|d| &d.bo),
@@ -1136,6 +1194,7 @@ impl App {
             mouse: self.viewer_mouse(),
             drop: self.drop.as_ref(),
             info: self.file_info(),
+            branches: &branches,
         };
         let shell_state = shell::State {
             rects: &self.shell,
@@ -1359,6 +1418,14 @@ impl App {
         self.focus = Focus::Viewer;
         if self.bo_doc().is_some() {
             match self.hover {
+                Hover::Branch(i) => {
+                    let id = self.branches().get(i).map(|b| b.id.clone());
+                    self.show_variation(id);
+                    return None;
+                }
+                Hover::Card(i) if self.doc().is_some_and(|d| d.variation.is_some()) && self.layout.cards[i].player == 1 => {
+                    // The open variation is shown, not edited.
+                }
                 Hover::Card(i) => {
                     let c = &self.layout.cards[i];
                     let (player, event) = (c.player, c.event);
@@ -1391,6 +1458,7 @@ impl App {
                 Action::Save => return self.save(),
                 Action::SaveAs => self.open_save_dialog(None),
                 Action::AddOpponent => self.open_players_dialog(true, None),
+                Action::CloseVariation => self.show_variation(None),
                 a => self.apply(a, ctrl),
             },
             Hover::Scrollbar => {

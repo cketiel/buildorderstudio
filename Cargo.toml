@@ -7,7 +7,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT"
-repository = "https://github.com/cketiel/buildbase"
+repository = "https://github.com/cketiel/buildorderstudio"
 
 # Smallest and fastest executable: whole-program optimisation, no unwinding.
 [profile.release]

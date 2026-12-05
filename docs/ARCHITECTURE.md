@@ -1,6 +1,6 @@
 # Architecture
 
-This document explains how BuildBase is put together and why. It is meant for contributors; the
+This document explains how Build Order Studio is put together and why. It is meant for contributors; the
 [README](../README.md) covers usage and building.
 
 ## Design goals
@@ -16,7 +16,7 @@ This document explains how BuildBase is put together and why. It is meant for co
 ## Workspace
 
 ```
-buildbase/
+buildorderstudio/
 ├─ crates/rep-core/   Replay reader and build order extraction. Platform-independent.
 └─ app/               Windows application: window, rendering and input.
 ```
@@ -94,7 +94,7 @@ always kept.
 | `window.rs` | Window creation, the window procedure, popup menus and the file and folder dialogs (`IFileOpenDialog`). |
 | `shell.rs` | The window around the viewer: menu bar, activity bar, side bar with the details of the selected file, splitter, tabs, start page and status bar. |
 | `explorer.rs` | The folder tree of the side bar, with one or more roots (replays folder, library): folders read when expanded, refresh, keyboard movement. |
-| `bo.rs` | `.bo` build order files: reading, writing, conversion from a replay player and to a one-player build order for the viewer, and the supply worked out from the steps. |
+| `bo.rs` | `.bo` build order files: reading, writing, conversion from a replay player and to a one-player build order for the viewer, and the supply worked out from the steps; variations and their anchors. |
 | `study.rs` | `.bos` studies: folders (real folders inside the study's own), build orders copied into the study's folder or linked, reading and writing. |
 | `database.rs` | Build order databases (a folder with `database.txt` and `builds/`): loading, checks (ids, counter links), search, the reverse counter links, saving to a local database. |
 | `library.rs` | The Study and Database panels' data: the open study, the loaded databases, the rows they show, importing and exporting `.bosz`. |
@@ -105,8 +105,9 @@ always kept.
 | `editor.rs` | The build order editor panel: layout, painting, the text field drawn by the application (caret, selection, clipboard) and the item palette. |
 | `dialog.rs` | Dialogs drawn in the middle of the window: saving a build order (what, where, name) and the players of a new build order or of the opponent added to one. |
 | `saving.rs` | What those dialogs do: saving to a folder of the PC, a study folder or My database, and creating build orders with one or two players. |
+| `retime.rs` | Recalculate times: the frame of each step of a hand-written build order, from the game's costs, supply, larvae and the steps' anchors. |
 | `editing.rs` | The changes the editor and the Edit menu make to a `.bo` document: undo and redo, new build orders, saving and closing with unsaved changes. |
-| `settings.rs` | Settings kept between sessions (`%APPDATA%\BuildBase\settings.ini`) and the folders used, found through `SHGetKnownFolderPath`. |
+| `settings.rs` | Settings kept between sessions (`%APPDATA%\Build Order Studio\settings.ini`) and the folders used, found through `SHGetKnownFolderPath`. |
 | `menu.rs` | Commands, the menus that hold them and their native popup menus (dark through `uxtheme`). |
 | `layout.rs` | Card positions in both orientations, computed once per change (replay, filters, zoom, size), never per frame. |
 | `view.rs` | Painting of the viewer, in its own coordinates: header, toolbar, timeline, cards and tooltip. |

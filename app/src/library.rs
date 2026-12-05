@@ -250,7 +250,7 @@ impl Library {
         if dest.extension().is_some_and(|e| e.eq_ignore_ascii_case("bosz")) {
             return self.export_study(dest).map(|_| ());
         }
-        let tmp = std::env::temp_dir().join(format!("buildbase-saveas-{}.bosz", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("buildorderstudio-saveas-{}.bosz", std::process::id()));
         self.export_study(&tmp)?;
         let dir = dest.parent().unwrap_or(Path::new(""));
         let stem = dest.file_stem().map_or(String::new(), |s| s.to_string_lossy().into_owned());
@@ -287,11 +287,11 @@ impl Library {
     }
 
     pub fn official(&self) -> Option<&Database> {
-        self.dbs.iter().find(|d| d.manifest.id == "buildorders-db")
+        self.dbs.iter().find(|d| d.manifest.id == "buildorderbase")
     }
 
     fn is_official(&self, db: usize) -> bool {
-        self.dbs.get(db).is_some_and(|d| d.manifest.id == "buildorders-db")
+        self.dbs.get(db).is_some_and(|d| d.manifest.id == "buildorderbase")
     }
 
     /// Adds a build order to the user's database (created if missing).
@@ -585,7 +585,7 @@ mod tests {
     use super::*;
 
     fn tmp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("buildbase-lib-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("buildorderstudio-lib-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
@@ -595,7 +595,7 @@ mod tests {
     fn study_for_a_race_files_build_orders_by_matchup_and_travels() {
         let dir = tmp("study");
         let bo_path = dir.join("Forge FE.bo");
-        std::fs::write(&bo_path, "BuildBase build-order 1\ntitle = Forge FE\nrace = Protoss\nmatchup = PvZ\n\n[steps]\n").unwrap();
+        std::fs::write(&bo_path, "BuildOrderStudio build-order 1\ntitle = Forge FE\nrace = Protoss\nmatchup = PvZ\n\n[steps]\n").unwrap();
         let mut lib = Library::default();
         let path = dir.join("Studies").join("Protoss.bos");
         lib.new_study(&path, Some(Race::Protoss)).unwrap();
@@ -629,8 +629,8 @@ mod tests {
     fn imports_into_a_free_folder() {
         let dir = tmp("import");
         let files = vec![
-            zip::File { path: "PvZ.bos".into(), data: b"BuildBase study 1\ntitle = PvZ\n\nbuild-order = PvZ/a.bo\n".to_vec() },
-            zip::File { path: "PvZ/a.bo".into(), data: b"BuildBase build-order 1\n".to_vec() },
+            zip::File { path: "PvZ.bos".into(), data: b"BuildOrderStudio study 1\ntitle = PvZ\n\nbuild-order = PvZ/a.bo\n".to_vec() },
+            zip::File { path: "PvZ/a.bo".into(), data: b"BuildOrderStudio build-order 1\n".to_vec() },
         ];
         let a = dir.join("a.bosz");
         std::fs::write(&a, zip::write(&files)).unwrap();

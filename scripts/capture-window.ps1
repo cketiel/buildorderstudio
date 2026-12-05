@@ -3,7 +3,7 @@
 # Usage: scripts\capture-window.ps1 [-Replay <file.rep>] -Out <capture.png> [-Lang <code>] [-Keys <keys>]
 #
 # Without -Replay the app shows its start page. The app keeps its settings in
-# a temporary file (BUILDBASE_SETTINGS), so the user's own are left alone.
+# a temporary file (BUILDORDERSTUDIO_SETTINGS), so the user's own are left alone.
 # -Lang picks the interface language (en, es); by default, the system one.
 # -Keys is sent with SendKeys before the capture (for example "v" or "{PGDN}{PGDN}").
 # -Size sets the window size in physical pixels ("900,700").
@@ -13,7 +13,7 @@
 param(
     [string]$Replay,
     [Parameter(Mandatory)][string]$Out,
-    [string]$Exe = (Join-Path (Split-Path $PSScriptRoot -Parent) 'target\release\buildbase.exe'),
+    [string]$Exe = (Join-Path (Split-Path $PSScriptRoot -Parent) 'target\release\buildorderstudio.exe'),
     [string]$Lang,
     [int]$WaitMs = 800,
     [string]$Keys,
@@ -42,9 +42,9 @@ public static class Win {
 $arguments = @()
 if ($Replay) { $arguments += "`"$Replay`"" }
 if ($Lang) { $arguments = @('--lang', $Lang) + $arguments }
-$env:BUILDBASE_SETTINGS = Join-Path $env:TEMP 'buildbase-capture-settings.ini'
+$env:BUILDORDERSTUDIO_SETTINGS = Join-Path $env:TEMP 'buildorderstudio-capture-settings.ini'
 $settings = if ($Folder) { "replays_dir=$((Resolve-Path $Folder).Path)" } else { '' }
-Set-Content -Path $env:BUILDBASE_SETTINGS -Value $settings -Encoding UTF8
+Set-Content -Path $env:BUILDORDERSTUDIO_SETTINGS -Value $settings -Encoding UTF8
 $p = if ($arguments) { Start-Process $Exe -ArgumentList $arguments -PassThru } else { Start-Process $Exe -PassThru }
 try {
     $deadline = (Get-Date).AddSeconds(5)

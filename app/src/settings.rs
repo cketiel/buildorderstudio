@@ -1,6 +1,6 @@
 //! Settings kept between sessions, and the folders the application uses.
 //!
-//! They live in `%APPDATA%\BuildBase\settings.ini`, a plain `key=value` text
+//! They live in `%APPDATA%\Build Order Studio\settings.ini`, a plain `key=value` text
 //! file. A missing or damaged file just means the defaults; unknown keys are
 //! ignored, so older and newer versions can share it.
 
@@ -88,8 +88,8 @@ pub fn default_replays_dir() -> PathBuf {
     known_folder(&FOLDERID_Documents).unwrap_or_default().join("StarCraft").join("Maps").join("Replays")
 }
 
-/// The user's library: `Documents\BuildBase`, with the build orders and
-/// studies BuildBase saves.
+/// The user's library: `Documents\Build Order Studio`, with the build orders and
+/// studies Build Order Studio saves.
 pub fn library_dir() -> PathBuf {
     known_folder(&FOLDERID_Documents).unwrap_or_default().join(s::APP_NAME)
 }
@@ -104,7 +104,7 @@ pub fn my_database_dir() -> PathBuf {
     library_dir().join("Databases").join("My build orders")
 }
 
-/// BuildBase's own data, not meant to be edited: `%APPDATA%\BuildBase`.
+/// Build Order Studio's own data, not meant to be edited: `%APPDATA%\Build Order Studio`.
 pub fn data_dir() -> PathBuf {
     known_folder(&FOLDERID_RoamingAppData).unwrap_or_else(std::env::temp_dir).join(s::APP_NAME)
 }
@@ -114,10 +114,10 @@ pub fn build_orders_dir() -> PathBuf {
     library_dir().join("Build orders")
 }
 
-/// Path of the settings file. `BUILDBASE_SETTINGS` points elsewhere, so
+/// Path of the settings file. `BUILDORDERSTUDIO_SETTINGS` points elsewhere, so
 /// scripts (captures, benchmarks) leave the user's own settings alone.
 fn file() -> Option<PathBuf> {
-    if let Some(p) = std::env::var_os("BUILDBASE_SETTINGS") {
+    if let Some(p) = std::env::var_os("BUILDORDERSTUDIO_SETTINGS") {
         return Some(PathBuf::from(p));
     }
     Some(known_folder(&FOLDERID_RoamingAppData)?.join(s::APP_NAME).join("settings.ini"))
@@ -164,7 +164,7 @@ impl Settings {
 
     /// Text of the settings file.
     fn to_text(&self) -> String {
-        let mut out = String::from("; BuildBase settings\n");
+        let mut out = String::from("; Build Order Studio settings\n");
         if let Some(d) = &self.replays_dir {
             out += &format!("replays_dir={}\n", d.display());
         }

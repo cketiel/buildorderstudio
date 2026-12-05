@@ -16,7 +16,7 @@
 //! 1. Copy `en.rs` to `<code>.rs` (ISO 639-1 code) and translate every field.
 //! 2. Add a variant to [`Lang`] and fill in its arms in `Lang`'s methods
 //!    (code, locale, catalog and Windows language ID).
-//! 3. Run `cargo test -p buildbase`: it checks placeholders and empty texts.
+//! 3. Run `cargo test -p buildorderstudio`: it checks placeholders and empty texts.
 
 mod en;
 mod es;
@@ -602,6 +602,18 @@ pub struct Catalog {
     pub editor_players_hint: &'static str,
     /// Editor button.
     pub editor_add_opponent: &'static str,
+    /// Edit menu: work out the step times again.
+    pub cmd_retime: &'static str,
+    /// Notice after it. {0} = number of steps.
+    pub retimed: &'static str,
+    /// Notice when the build order comes from a replay, whose times are the game's.
+    pub retime_replay: &'static str,
+    /// Name of the main line next to an open variation.
+    pub var_main: &'static str,
+    /// Label of a variation's trigger: what is seen of the opponent.
+    pub var_seen: &'static str,
+    /// Footer of a variation's preview. {0} = number of steps.
+    pub var_more: &'static str,
     /// Palette status. {0} = item, {1} = time.
     pub avail_ready: &'static str,
     /// Palette status, second line.
@@ -950,6 +962,12 @@ mod tests {
             ("editor_players", c.editor_players),
             ("editor_players_hint", c.editor_players_hint),
             ("editor_add_opponent", c.editor_add_opponent),
+            ("cmd_retime", c.cmd_retime),
+            ("retimed", c.retimed),
+            ("retime_replay", c.retime_replay),
+            ("var_main", c.var_main),
+            ("var_seen", c.var_seen),
+            ("var_more", c.var_more),
             ("avail_ready", c.avail_ready),
             ("avail_ready_how", c.avail_ready_how),
             ("avail_wait", c.avail_wait),

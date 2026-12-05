@@ -5,8 +5,8 @@
 
 param(
     [string[]]$Replays,
-    [string]$Out = (Join-Path ([IO.Path]::GetTempPath()) 'buildbase-bench.tsv'),
-    [string]$Exe = (Join-Path (Split-Path $PSScriptRoot -Parent) 'target\release\buildbase.exe'),
+    [string]$Out = (Join-Path ([IO.Path]::GetTempPath()) 'buildorderstudio-bench.tsv'),
+    [string]$Exe = (Join-Path (Split-Path $PSScriptRoot -Parent) 'target\release\buildorderstudio.exe'),
     [switch]$Gpu
 )
 

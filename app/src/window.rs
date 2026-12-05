@@ -42,7 +42,7 @@ const ICON_ID: u16 = 1;
 pub fn create() -> Result<HWND> {
     unsafe {
         let instance = GetModuleHandleW(None)?;
-        let class = w!("BuildBaseWindow");
+        let class = w!("BuildOrderStudioWindow");
         let icon = PCWSTR(ICON_ID as usize as *const u16);
         let wc = WNDCLASSEXW {
             cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,

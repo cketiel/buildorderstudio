@@ -113,6 +113,8 @@ pub enum Action {
     SaveAs,
     /// Adds the opponent to a one-player build order.
     AddOpponent,
+    /// Closes the open variation (back to the main line).
+    CloseVariation,
 }
 
 /// What the header knows of the open file besides its build order.
@@ -124,7 +126,32 @@ pub struct FileInfo {
     pub sides: usize,
     /// It has changes not saved yet.
     pub dirty: bool,
+    /// A variation is open next to the main line.
+    pub variation: bool,
 }
+
+/// A variation's badge: a big number next to the step of the line where it
+/// starts, with a preview of it.
+pub struct Branch {
+    /// Variation id ("2.1").
+    pub id: String,
+    /// Number on the badge.
+    pub number: String,
+    /// Column and event of the step it starts at.
+    pub player: usize,
+    pub event: usize,
+    pub color: u32,
+    /// Preview: its name, what is seen and its first steps.
+    pub title: String,
+    pub seen: String,
+    pub steps: Vec<String>,
+    pub total: usize,
+}
+
+/// Colours of the variation badges, by their number.
+pub const BRANCH_COLORS: [u32; 4] = [0x7f77dd, 0x1d9e75, 0xd85a30, 0xd4537e];
+/// Size of a badge.
+const BADGE: f32 = 26.0;
 
 /// A positioned header button.
 #[derive(Clone, Copy)]
@@ -161,6 +188,7 @@ fn label(a: Action, o: &Options, doc: Option<&BuildOrder>) -> String {
         Action::Save => t.btn_save.into(),
         Action::SaveAs => t.btn_save_as.into(),
         Action::AddOpponent => t.btn_add_opponent.into(),
+        Action::CloseVariation => format!("\u{2039} {}", t.var_main),
         // Drop-down buttons that group controls when the toolbar is short of room.
         Action::Menu(Menu::Filters) => {
             let on = [o.workers, o.units, o.buildings, o.research, o.cancelled, o.failed].iter().filter(|&&b| b).count();
@@ -290,7 +318,12 @@ pub fn toolbar(g: &Gfx, doc: Option<&BuildOrder>, o: &Options, width: f32, info:
     // Players, on the second row, right-aligned; a one-player build order
     // offers to add the opponent after them.
     let mut px = width - layout::PAD;
-    if info.is_bo && info.sides < 2 {
+    if info.variation {
+        let w = g.measure(&label(Action::CloseVariation, o, Some(doc)), &f.body) + 26.0;
+        px -= w;
+        out.push(Button { r: rect(px, PLAYERS_Y, px + w, PLAYERS_Y + 26.0), action: Action::CloseVariation, compact: false });
+        px -= 8.0;
+    } else if info.is_bo && info.sides < 2 {
         let w = g.measure(t.btn_add_opponent, &f.body) + 26.0;
         px -= w;
         out.push(Button { r: rect(px, PLAYERS_Y, px + w, PLAYERS_Y + 26.0), action: Action::AddOpponent, compact: false });
@@ -319,6 +352,8 @@ pub enum Hover {
     /// Index into the header buttons.
     Button(usize),
     Scrollbar,
+    /// Index into `ViewState::branches`.
+    Branch(usize),
 }
 
 /// Everything [`paint`] needs for one frame.
@@ -347,6 +382,8 @@ pub struct ViewState<'a> {
     /// A step being dragged: its event, where it would go and whether it can.
     pub drop: Option<&'a Drop>,
     pub info: FileInfo,
+    /// Badges of the variations that start on the lines shown.
+    pub branches: &'a [Branch],
 }
 
 /// Where a dragged step would go.
@@ -418,6 +455,42 @@ pub fn card_at(l: &Layout, scroll: f32, x: f32, y: f32, height: f32) -> Option<u
     l.cards.iter().position(|c| cx >= c.x && cx <= c.x + c.w && cy >= c.y && cy <= c.y + c.h)
 }
 
+/// Window rectangles of the variation badges (`None` when the step they
+/// start at has no card, filtered out for instance).
+/// Badges side by side beside one card.
+const PER_ROW: usize = 3;
+
+pub fn branch_rects(l: &Layout, scroll: f32, branches: &[Branch]) -> Vec<Option<D2D_RECT_F>> {
+    let g = Geo::new(l, scroll);
+    let mut on_card: Vec<(usize, usize)> = Vec::new();
+    branches
+        .iter()
+        .map(|b| {
+            // The step's card, or the next one of that column shown.
+            let ci = l.cards.iter().enumerate().filter(|(_, c)| c.player == b.player && c.event >= b.event).min_by_key(|(_, c)| c.event)?.0;
+            let k = on_card.iter().filter(|&&(c, _)| c == ci).count();
+            on_card.push((ci, k));
+            let total = branches.iter().filter(|o| o.player == b.player && l.cards.iter().enumerate().filter(|(_, c)| c.player == o.player && c.event >= o.event).min_by_key(|(_, c)| c.event).map(|x| x.0) == Some(ci)).count();
+            // Up to three badges a row; more rows, centred on the card.
+            let (col, row, rows) = (k % PER_ROW, k / PER_ROW, total.div_ceil(PER_ROW));
+            let c = &l.cards[ci];
+            let pitch = BADGE + 4.0;
+            let top = c.y + g.dy + (c.h - (rows as f32 * pitch - 4.0)) / 2.0;
+            let (x, y) = (c.x + g.dx, top + row as f32 * pitch);
+            let x = if c.mirrored { x - 8.0 - (col as f32 + 1.0) * pitch } else { x + c.w + 8.0 + col as f32 * pitch };
+            Some(rect(x, y, x + BADGE, y + BADGE))
+        })
+        .collect()
+}
+
+/// Badge under the pointer (window coordinates).
+pub fn branch_at(l: &Layout, scroll: f32, branches: &[Branch], x: f32, y: f32) -> Option<usize> {
+    if y < HEADER_H {
+        return None;
+    }
+    branch_rects(l, scroll, branches).iter().position(|r| r.is_some_and(|r| x >= r.left && x <= r.right && y >= r.top && y <= r.bottom))
+}
+
 /// Maps content coordinates to the window, for either orientation.
 ///
 /// `t` is the position along the timeline and `c` across it.
@@ -481,6 +554,7 @@ pub fn paint(p: &Painter, g: &Gfx, v: &ViewState, width: f32, height: f32) {
             paint_connectors(p, doc, v, geo, span);
         }
         paint_cards(p, g, doc, v, geo, span);
+        paint_branches(p, g, v);
         paint_drop(p, g, v, geo);
         paint_heads(p, f, doc, v, geo);
         if common {
@@ -513,6 +587,60 @@ pub fn paint(p: &Painter, g: &Gfx, v: &ViewState, width: f32, height: f32) {
     {
         paint_tooltip(p, g, doc, &v.layout.cards[i], v.mouse, width, height);
     }
+    if let Hover::Branch(i) = v.hover
+        && !v.menu_open
+        && let Some(b) = v.branches.get(i)
+    {
+        paint_preview(p, g, b, v.mouse, width, height);
+    }
+}
+
+/// The variation badges: a big number in the variation's colour.
+fn paint_branches(p: &Painter, g: &Gfx, v: &ViewState) {
+    let f = &g.fonts;
+    for (i, (b, r)) in v.branches.iter().zip(branch_rects(v.layout, v.scroll, v.branches)).enumerate() {
+        let Some(r) = r else { continue };
+        let hovered = v.hover == Hover::Branch(i);
+        p.fill_round(r, BADGE / 2.0, rgba(b.color, if hovered { 1.0 } else { 0.85 }));
+        p.stroke_round(rect(r.left - 1.5, r.top - 1.5, r.right + 1.5, r.bottom + 1.5), BADGE / 2.0 + 1.5, rgba(BG, 1.0), 1.5);
+        centered(p, g, &b.number, &f.title, rect(r.left, r.top - 2.0, r.right, r.bottom), rgba(0xffffff, 1.0));
+    }
+}
+
+/// Preview of a variation: its name, what is seen and its first steps.
+fn paint_preview(p: &Painter, g: &Gfx, b: &Branch, mouse: (f32, f32), width: f32, height: f32) {
+    let f = &g.fonts;
+    let mut lines: Vec<String> = Vec::new();
+    if !b.seen.is_empty() {
+        lines.push(format!("{}: {}", s::tr().var_seen, b.seen));
+    }
+    lines.extend(b.steps.iter().cloned());
+    let more = crate::i18n::fill(s::tr().var_more, &[&b.total]);
+    let w = lines.iter().chain(std::iter::once(&more)).map(|l| g.measure(l, &f.small)).fold(g.measure(&b.title, &f.bold) + 40.0, f32::max).min(460.0) + 28.0;
+    let h = 40.0 + lines.len() as f32 * 18.0 + 26.0;
+    let mut x = mouse.0 + 16.0;
+    let mut y = mouse.1 + 18.0;
+    if x + w > width - 8.0 {
+        x = mouse.0 - w - 12.0;
+    }
+    if y + h > height - FOOTER_H - 4.0 {
+        y = mouse.1 - h - 10.0;
+    }
+    let (x, y) = (x.max(8.0), y.max(HEADER_H + 4.0));
+    let r = rect(x, y, x + w, y + h);
+    p.fill_round(rect(r.left - 2.0, r.top, r.right + 2.0, r.bottom + 6.0), 12.0, rgba(SHADOW, 0.18));
+    p.fill_round(r, 10.0, rgba(TOOLTIP, 1.0));
+    p.stroke_round(rect(r.left + 0.5, r.top + 0.5, r.right - 0.5, r.bottom - 0.5), 10.0, rgba(b.color, 0.9), 1.0);
+    p.fill_round(rect(x + 12.0, y + 12.0, x + 32.0, y + 32.0), 10.0, rgba(b.color, 1.0));
+    centered(p, g, &b.number, &f.bold, rect(x + 12.0, y + 12.0, x + 32.0, y + 32.0), rgba(0xffffff, 1.0));
+    p.text(&b.title, &f.bold, rect(x + 40.0, y + 10.0, x + w - 12.0, y + 34.0), rgba(TEXT, 1.0));
+    let mut ly = y + 40.0;
+    for (i, l) in lines.iter().enumerate() {
+        let color = if i == 0 && !b.seen.is_empty() { b.color } else { TEXT };
+        p.text(l, &f.small, rect(x + 14.0, ly, x + w - 12.0, ly + 18.0), rgba(color, 1.0));
+        ly += 18.0;
+    }
+    p.text(&more, &f.small, rect(x + 14.0, ly + 4.0, x + w - 12.0, ly + 22.0), rgba(FAINT, 1.0));
 }
 
 /// Draws a text centred in a box (for formats aligned to the left).
@@ -536,7 +664,7 @@ fn paint_header(p: &Painter, g: &Gfx, v: &ViewState, width: f32) {
     // name is on the tab).
     let left_of = |f: &dyn Fn(Action) -> bool| v.buttons.iter().filter(|b| f(b.action)).map(|b| b.r.left).fold(width, f32::min);
     let actions_left = left_of(&|a| matches!(a, Action::Save | Action::SaveAs));
-    let players_left = left_of(&|a| matches!(a, Action::Player(_) | Action::AddOpponent));
+    let players_left = left_of(&|a| matches!(a, Action::Player(_) | Action::AddOpponent | Action::CloseVariation));
     let matchup = doc.players.iter().map(|p| p.player.race.letter().to_string()).collect::<Vec<_>>().join("v");
     let title = match v.heading {
         Some(h) => h.to_owned(),
@@ -579,7 +707,7 @@ fn paint_header(p: &Painter, g: &Gfx, v: &ViewState, width: f32) {
                 centered(p, g, &text, &f.bold, r, rgba(TEXT, 1.0));
                 continue;
             }
-            Action::AddOpponent => {
+            Action::AddOpponent | Action::CloseVariation => {
                 p.fill_round(r, 13.0, rgba(if hovered { CARD_HOVER } else { BG }, 1.0));
                 p.stroke_round(inset, 13.0, rgba(if hovered { ACCENT } else { BORDER }, 1.0), 1.0);
                 centered(p, g, &text, &f.body, r, rgba(if hovered { TEXT } else { MUTED }, 1.0));

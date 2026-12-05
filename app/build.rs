@@ -137,12 +137,12 @@ fn version_info() -> Vec<u8> {
         0,
         true,
         &[
-            string("FileDescription", "BuildBase: StarCraft replay build order viewer"),
+            string("FileDescription", "Build Order Studio: StarCraft replay build order viewer"),
             string("FileVersion", &version),
-            string("ProductName", "BuildBase"),
+            string("ProductName", "Build Order Studio"),
             string("ProductVersion", &version),
-            string("InternalName", "buildbase"),
-            string("OriginalFilename", "buildbase.exe"),
+            string("InternalName", "buildorderstudio"),
+            string("OriginalFilename", "buildorderstudio.exe"),
         ],
     );
     let strings = node("StringFileInfo", &[], 0, true, &[table]);
@@ -158,7 +158,7 @@ fn version_info() -> Vec<u8> {
 /// v6 (dialogs and message boxes in the current system style).
 const MANIFEST: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity type="win32" name="BuildBase" version="1.0.0.0"/>
+  <assemblyIdentity type="win32" name="BuildOrderStudio" version="1.0.0.0"/>
   <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
     <application>
       <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"/>

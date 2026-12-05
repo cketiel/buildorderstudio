@@ -214,7 +214,13 @@ impl App {
     pub fn refresh_doc(&mut self) {
         let Some(d) = self.docs.get_mut(self.active) else { return };
         let Some(file) = &d.file else { return };
-        d.bo = file.to_build_order();
+        if d.variation.as_deref().is_some_and(|id| file.variation(id).is_none()) {
+            d.variation = None;
+        }
+        if d.variation.is_some() {
+            d.side = 0;
+        }
+        d.bo = file.to_build_order_with(d.variation.as_deref());
         d.ordinals = layout::ordinals(&d.bo);
         d.heading = Some(crate::app::bo_heading(file, &d.bo, &d.file_name));
         if d.side >= file.sides() {
@@ -224,6 +230,21 @@ impl App {
             d.selected = None;
         }
         self.set_title();
+    }
+
+    /// Works out the step times again from the game's costs and times (a
+    /// build order written by hand; a replay's times are the game's own).
+    pub fn retime(&mut self) {
+        let Some(f) = self.bo_doc().and_then(|d| d.file.as_ref()) else { return };
+        if !f.replay.is_empty() {
+            self.set_notice(s::tr().retime_replay.to_owned());
+            return;
+        }
+        let n = f.steps.len() + f.variations.iter().map(|v| v.steps.len()).sum::<usize>();
+        self.edit(false, |file, _| file.retime());
+        self.refresh_doc();
+        self.relayout();
+        self.set_notice(crate::i18n::fill(s::tr().retimed, &[&n]));
     }
 
     /// Undoes the last change of the active build order.

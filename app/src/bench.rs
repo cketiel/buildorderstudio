@@ -1,4 +1,4 @@
-//! Rendering benchmark: `buildbase.exe --bench <report.tsv> <replays...>`.
+//! Rendering benchmark: `buildorderstudio.exe --bench <report.tsv> <replays...>`.
 //!
 //! Scrolls each replay from start to end in every view (common vertical,
 //! common horizontal and separate), with a card

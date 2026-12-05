@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use crate::bo::{escape, race_from_name, race_name, unescape};
 use rep_core::header::Race;
 
-const MAGIC: &str = "BuildBase study";
+const MAGIC: &str = "BuildOrderStudio study";
 const VERSION: u32 = 1;
 /// File extension.
 pub const EXTENSION: &str = "bos";
@@ -306,7 +306,7 @@ fn relative(base: &Path, target: &Path) -> String {
 mod tests {
     use super::*;
 
-    const SAMPLE: &str = "BuildBase study 1
+    const SAMPLE: &str = "BuildOrderStudio study 1
 title = PvZ repertoire
 race = Protoss
 notes = What to play against each Zerg opening.
@@ -336,8 +336,8 @@ replay = ../Replays/Krasnov - Apolo - 1.rep
 
     #[test]
     fn rejects_other_files_and_newer_versions() {
-        assert_eq!(Study::parse("BuildBase build-order 1\n"), Err(Error::NotStudy));
-        assert_eq!(Study::parse("BuildBase study 9\n"), Err(Error::NewerVersion(9)));
+        assert_eq!(Study::parse("BuildOrderStudio build-order 1\n"), Err(Error::NotStudy));
+        assert_eq!(Study::parse("BuildOrderStudio study 9\n"), Err(Error::NewerVersion(9)));
     }
 
     #[test]
@@ -353,11 +353,11 @@ replay = ../Replays/Krasnov - Apolo - 1.rep
 
     #[test]
     fn copies_and_links() {
-        let dir = std::env::temp_dir().join(format!("buildbase-study-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("buildorderstudio-study-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("Build orders")).unwrap();
         let src = dir.join("Build orders").join("Forge FE.bo");
-        std::fs::write(&src, "BuildBase build-order 1\n").unwrap();
+        std::fs::write(&src, "BuildOrderStudio build-order 1\n").unwrap();
         let file = dir.join("Studies").join("PvZ.bos");
         let mut s = Study::new("PvZ", Some(Race::Protoss));
         let a = s.add_copy(&file, "Openings", &src).unwrap();
@@ -374,7 +374,7 @@ replay = ../Replays/Krasnov - Apolo - 1.rep
         let old = s.folder_mut("Games");
         std::fs::write(
             dir.join("Studies").join("PvZ").join("game.bo"),
-            "BuildBase build-order 1
+            "BuildOrderStudio build-order 1
 ",
         )
         .unwrap();

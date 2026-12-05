@@ -27,9 +27,9 @@ jobs:
       - name: Package
         shell: pwsh
         run: |
-          $name = "buildbase-${{ github.ref_name }}-windows-x64"
+          $name = "buildorderstudio-${{ github.ref_name }}-windows-x64"
           New-Item -ItemType Directory $name | Out-Null
-          Copy-Item target/release/buildbase.exe, LICENSE, README.md, README.es.md $name
+          Copy-Item target/release/buildorderstudio.exe, LICENSE, README.md, README.es.md $name
           Compress-Archive $name "$name.zip"
           (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower() + "  $name.zip" | Out-File -Encoding ascii "$name.zip.sha256"
 
@@ -38,5 +38,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          $name = "buildbase-${{ github.ref_name }}-windows-x64"
-          gh release create "${{ github.ref_name }}" "$name.zip" "$name.zip.sha256" --draft --title "BuildBase ${{ github.ref_name }}" --generate-notes
+          $name = "buildorderstudio-${{ github.ref_name }}-windows-x64"
+          gh release create "${{ github.ref_name }}" "$name.zip" "$name.zip.sha256" --draft --title "Build Order Studio ${{ github.ref_name }}" --generate-notes

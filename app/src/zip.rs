@@ -1,9 +1,10 @@
-//! Zip archives, as far as BuildBase needs them: reading the official
+//! Zip archives, as far as Build Order Studio needs them: reading the official
 //! database release and `.bosz` studies, and writing `.bosz`. Entries are
 //! stored or deflated (with `miniz_oxide`, already a dependency); no
 //! encryption, no Zip64.
 
 /// A file in an archive: its path (always with `/`) and its contents.
+#[derive(Clone, Debug, PartialEq)]
 pub struct File {
     pub path: String,
     pub data: Vec<u8>,
@@ -140,8 +141,8 @@ mod tests {
     #[test]
     fn round_trip() {
         let files = vec![
-            File { path: "PvZ.bos".into(), data: b"BuildBase study 1\ntitle = PvZ\n".to_vec() },
-            File { path: "PvZ/Forge FE.bo".into(), data: "BuildBase build-order 1\n".repeat(50).into_bytes() },
+            File { path: "PvZ.bos".into(), data: b"BuildOrderStudio study 1\ntitle = PvZ\n".to_vec() },
+            File { path: "PvZ/Forge FE.bo".into(), data: "BuildOrderStudio build-order 1\n".repeat(50).into_bytes() },
             File { path: "empty.txt".into(), data: Vec::new() },
         ];
         let back = read(&write(&files)).unwrap();
@@ -164,14 +165,14 @@ mod tests {
 #[cfg(test)]
 mod interop {
     /// Writes an archive for an outside tool to check, and reads one it made
-    /// (paths in BUILDBASE_ZIP_OUT / BUILDBASE_ZIP_IN). Skipped without them.
+    /// (paths in BUILDORDERSTUDIO_ZIP_OUT / BUILDORDERSTUDIO_ZIP_IN). Skipped without them.
     #[test]
     fn with_other_tools() {
-        if let Some(out) = std::env::var_os("BUILDBASE_ZIP_OUT") {
-            let files = vec![super::File { path: "PvZ/Forge FE.bo".into(), data: "BuildBase build-order 1\n".repeat(40).into_bytes() }];
+        if let Some(out) = std::env::var_os("BUILDORDERSTUDIO_ZIP_OUT") {
+            let files = vec![super::File { path: "PvZ/Forge FE.bo".into(), data: "BuildOrderStudio build-order 1\n".repeat(40).into_bytes() }];
             std::fs::write(out, super::write(&files)).unwrap();
         }
-        if let Some(inp) = std::env::var_os("BUILDBASE_ZIP_IN") {
+        if let Some(inp) = std::env::var_os("BUILDORDERSTUDIO_ZIP_IN") {
             let files = super::read(&std::fs::read(inp).unwrap()).expect("readable");
             assert!(files.iter().any(|f| f.path.ends_with("database.txt")));
         }

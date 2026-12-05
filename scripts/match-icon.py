@@ -15,7 +15,7 @@ Example (the Lurker, see docs/ICONS.md):
     python scripts/match-icon.py lurker.webp assets/icons/extra/cmdicons.103-lurker.png \
         <cmdicons>/cmdicons.37-*.png <cmdicons>/cmdicons.38-*.png ...
 
-It is a development tool: it needs Pillow, which BuildBase itself does not use.
+It is a development tool: it needs Pillow, which Build Order Studio itself does not use.
 """
 
 import bisect

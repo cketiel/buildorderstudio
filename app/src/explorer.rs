@@ -340,7 +340,7 @@ mod tests {
 
     /// A temporary folder tree for the tests.
     fn sample(name: &str) -> PathBuf {
-        let root = std::env::temp_dir().join(format!("buildbase-explorer-{name}-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("buildorderstudio-explorer-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("b-folder").join("inner")).unwrap();
         std::fs::create_dir_all(root.join("a-folder")).unwrap();

@@ -1,11 +1,11 @@
-# Contributing to BuildBase
+# Contributing to Build Order Studio
 
-Thanks for your interest in improving BuildBase. Bug reports, problem replays, translations and code
+Thanks for your interest in improving Build Order Studio. Bug reports, problem replays, translations and code
 are all welcome. Issues and pull requests can be written in English or Spanish.
 
 ## Reporting a problem
 
-Open an [issue](https://github.com/cketiel/buildbase/issues/new/choose). If a replay is read
+Open an [issue](https://github.com/cketiel/buildorderstudio/issues/new/choose). If a replay is read
 incorrectly, attach it: a real file is worth more than any description.
 
 ## Development setup
@@ -67,9 +67,9 @@ The interface text lives in `app/src/i18n/`, one file per language. English (`en
    but not drop or rename them.
 3. In `app/src/i18n/mod.rs`, add the module, a variant to `Lang`, and its arms in `code`, `locale` (`ko-kr`),
    `catalog` and `from_primary_langid` (the Windows primary language ID, for example `0x12` for Korean).
-4. Run `cargo test -p buildbase`: it fails if a message is empty or its placeholders differ from
+4. Run `cargo test -p buildorderstudio`: it fails if a message is empty or its placeholders differ from
    English.
-5. Try it with `buildbase.exe --lang <code>` and check that no text is cut off.
+5. Try it with `buildorderstudio.exe --lang <code>` and check that no text is cut off.
 
 ### Translating the README
 

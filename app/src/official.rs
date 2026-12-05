@@ -1,14 +1,14 @@
-//! The official database (github.com/cketiel/buildorders-db): finding its
+//! The official database (github.com/cketiel/buildorderbase): finding its
 //! latest release, downloading it, checking its SHA-256 and installing it in
-//! `%APPDATA%\BuildBase\Databases\buildorders-db`. Nothing is sent but the
+//! `%APPDATA%\Build Order Studio\Databases\buildorderbase`. Nothing is sent but the
 //! requests themselves, and only when the user asks.
 
 use std::path::{Path, PathBuf};
 
 use crate::{net, sha256, zip};
 
-pub const REPO: &str = "cketiel/buildorders-db";
-const LATEST: &str = "https://api.github.com/repos/cketiel/buildorders-db/releases/latest";
+pub const REPO: &str = "cketiel/buildorderbase";
+const LATEST: &str = "https://api.github.com/repos/cketiel/buildorderbase/releases/latest";
 
 /// The latest published release.
 #[derive(Clone, Debug, PartialEq)]
@@ -74,7 +74,7 @@ pub fn latest() -> Result<Release, String> {
 
 /// Checks a release archive against its `.sha256` file and unpacks it into
 /// `dest`, replacing what was there. The archive holds one top folder
-/// (`buildorders-db-<version>/`), which is dropped.
+/// (`buildorderbase-<version>/`), which is dropped.
 pub fn install(archive: &[u8], sha_file: &str, dest: &Path) -> Result<usize, String> {
     let t = crate::strings::tr();
     let expected = sha_file.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
@@ -114,7 +114,7 @@ pub fn download(release: &Release, dest: &Path) -> Result<(), String> {
 
 /// Where the official database is installed.
 pub fn dir() -> PathBuf {
-    crate::settings::data_dir().join("Databases").join("buildorders-db")
+    crate::settings::data_dir().join("Databases").join("buildorderbase")
 }
 
 #[cfg(test)]
@@ -124,8 +124,8 @@ mod tests {
     #[test]
     fn reads_the_latest_release() {
         let json = r#"{"url":"x","tag_name":"v2026.12.04","name":"Build orders v2026.12.04","assets":[
-            {"name":"buildorders-db-2026.12.04.zip.sha256","browser_download_url":"https://github.com/cketiel/buildorders-db/releases/download/v2026.12.04/buildorders-db-2026.12.04.zip.sha256"},
-            {"name":"buildorders-db-2026.12.04.zip","browser_download_url":"https://github.com/cketiel/buildorders-db/releases/download/v2026.12.04/buildorders-db-2026.12.04.zip"}]}"#;
+            {"name":"buildorderbase-2026.12.04.zip.sha256","browser_download_url":"https://github.com/cketiel/buildorderbase/releases/download/v2026.12.04/buildorderbase-2026.12.04.zip.sha256"},
+            {"name":"buildorderbase-2026.12.04.zip","browser_download_url":"https://github.com/cketiel/buildorderbase/releases/download/v2026.12.04/buildorderbase-2026.12.04.zip"}]}"#;
         let r = parse_release(json).unwrap();
         assert_eq!(r.version, "2026.12.04");
         assert!(r.zip_url.ends_with("2026.12.04.zip"));
@@ -137,17 +137,17 @@ mod tests {
     fn installs_a_checked_archive() {
         let files = vec![
             zip::File {
-                path: "buildorders-db-2026.12.04/database.txt".into(),
-                data: b"BuildBase database 1\nversion = 2026.12.04\n".to_vec(),
+                path: "buildorderbase-2026.12.04/database.txt".into(),
+                data: b"BuildOrderBase database 1\nversion = 2026.12.04\n".to_vec(),
             },
             zip::File {
-                path: "buildorders-db-2026.12.04/builds/zerg/zvp/zvp-9-pool.bo".into(),
-                data: b"BuildBase build-order 1\n".to_vec(),
+                path: "buildorderbase-2026.12.04/builds/zerg/zvp/zvp-9-pool.bo".into(),
+                data: b"BuildOrderStudio build-order 1\n".to_vec(),
             },
         ];
         let archive = zip::write(&files);
-        let sha = format!("{}  buildorders-db-2026.12.04.zip\n", sha256::hex(&archive));
-        let dest = std::env::temp_dir().join(format!("buildbase-official-{}", std::process::id()));
+        let sha = format!("{}  buildorderbase-2026.12.04.zip\n", sha256::hex(&archive));
+        let dest = std::env::temp_dir().join(format!("buildorderstudio-official-{}", std::process::id()));
         assert_eq!(install(&archive, &sha, &dest), Ok(2));
         assert!(dest.join("builds/zerg/zvp/zvp-9-pool.bo").exists());
         assert!(install(&archive, "0000  x.zip", &dest).is_err());
@@ -159,17 +159,17 @@ mod tests {
 
 #[cfg(test)]
 mod online {
-    /// Asks GitHub for real (only with BUILDBASE_ONLINE set).
+    /// Asks GitHub for real (only with BUILDORDERSTUDIO_ONLINE set).
     #[test]
     fn latest_release_answers() {
-        if std::env::var_os("BUILDBASE_ONLINE").is_none() {
+        if std::env::var_os("BUILDORDERSTUDIO_ONLINE").is_none() {
             return;
         }
         match super::latest() {
             Ok(r) => println!("latest: {r:?}"),
             Err(e) => println!("error: {e}"),
         }
-        let body = crate::net::get("https://api.github.com/repos/cketiel/buildorders-db", "application/vnd.github+json").unwrap();
-        assert!(String::from_utf8_lossy(&body).contains("buildorders-db"));
+        let body = crate::net::get("https://api.github.com/repos/cketiel/buildorderbase", "application/vnd.github+json").unwrap();
+        assert!(String::from_utf8_lossy(&body).contains("buildorderbase"));
     }
 }

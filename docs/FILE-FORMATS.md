@@ -1,12 +1,12 @@
 # File formats and workspace
 
-> **Status:** `.bo` version 1 is implemented: BuildBase saves a player's build order from a replay
+> **Status:** `.bo` version 1 is implemented: Build Order Studio saves a player's build order from a replay
 > (**File → Save as…**), opens `.bo` files in a tab, edits them and creates them from scratch. Studies
-> (`.bos`) and variations are still a design that later versions will follow.
+> (`.bos`) and variations work too.
 
-BuildBase works with three kinds of files:
+Build Order Studio works with three kinds of files:
 
-| Extension | What it is | BuildBase |
+| Extension | What it is | Build Order Studio |
 | --- | --- | --- |
 | `.rep` | A StarCraft replay | Reads it, never changes it |
 | `.bo` | One build order: one player's sequence of orders, with notes | Creates, edits and saves it |
@@ -16,7 +16,7 @@ BuildBase works with three kinds of files:
 
 The window follows Visual Studio (the IDE, not Visual Studio Code), with a few ideas from VS Code:
 
-| Area | Visual Studio | BuildBase |
+| Area | Visual Studio | Build Order Studio |
 | --- | --- | --- |
 | Activity bar, far left | VS Code's activity bar | Explorer and Study buttons; clicking the active one hides the side bar |
 | Side bar, resizable | Solution Explorer, with its **Folder view** and **Solution view** | **Explorer**: folders and files on disk. **Study**: the open study's tree |
@@ -56,7 +56,7 @@ Two designs were weighed:
    order is a file of its own, usable alone and in several studies, and changes stay small. Its weak
    point is that references break when files move.
 
-BuildBase takes the second design and removes its weak point with four rules:
+Build Order Studio takes the second design and removes its weak point with four rules:
 
 - **The study keeps its build orders next to it.** `PvZ repertoire.bos` lives beside a folder of the same
   name, `PvZ repertoire\`, and refers to the files in it by relative paths. Moving, copying or zipping the
@@ -70,7 +70,7 @@ BuildBase takes the second design and removes its weak point with four rules:
 - **One file for sharing**: *Export study* packs the `.bos` and its folder into a single `.bosz` (a zip
   file), and *Import* unpacks it. A reference that cannot be found shows greyed out, with *Locate…*.
 
-The user's library defaults to `Documents\BuildBase\` (`Build orders\` and `Studies\`), shown as a second
+The user's library defaults to `Documents\Build Order Studio\` (`Build orders\` and `Studies\`), shown as a second
 root of the explorer once it exists.
 
 ## `.bo`: a build order
@@ -78,7 +78,7 @@ root of the explorer once it exists.
 UTF-8 text, one fact per line, readable and easy to compare between versions:
 
 ```text
-BuildBase build-order 1
+BuildOrderStudio build-order 1
 origin = replay
 title = 2 Gate Zealot
 race = Protoss
@@ -110,7 +110,7 @@ opponent-color = red
 - The first line names the format and its version, so later versions can read older files.
 - `origin` says where the build order comes from: `replay` (saved from a replay and untouched: the
   game's own orders), `edited` (saved from a replay and changed since, so it no longer holds the game's
-  original values) or `scratch` (written by hand). BuildBase turns `replay` into `edited` on the first
+  original values) or `scratch` (written by hand). Build Order Studio turns `replay` into `edited` on the first
   change. A file without the key is `replay` if it names a replay, `scratch` otherwise.
 - Header keys: `title`, `race`, `matchup`, `player` (whose orders they are), `map`, `replay` (the file
   the build order comes from), `length` (that game's length in frames), `tags` and `notes`. Values are
@@ -132,15 +132,76 @@ opponent-color = red
   (`Protoss Ground Weapons 2`). Completion times are not stored: they come from the game's
   production times. Saving from a replay keeps every order, with what happened to it, so the file shows
   the same as the replay.
-- **Variations** (the ChessBase-like tree of the roadmap) will be blocks such as
-  `[variation "vs 9 pool" from 4]`, whose steps replace the main line from step 4 on, and which can nest.
+- **Anchors**: a step written by hand can wait for something, written after its item:
+  `@done(Spawning Pool)` (until it finishes), `@pct(50 Lair)` (until it is half done), `@gas(100)` and
+  `@min(300)` (until the player holds that much). **Edit → Recalculate times** uses them.
+- **Variations** are the ChessBase-like tree: other lines that branch off the main one.
+
+  ```text
+  [variation 1 "vs 9 Pool" from 4]
+  trigger = 1:30 | Spawning Pool seen at 9 supply
+  2:01    2900   11/17   Zealot @done(Gateway)
+
+  [variation-opponent 1]
+  1:05    1560   9/9     Spawning Pool
+
+  [variation 1.1 "vs Zergling runby" from 2]
+  ```
+
+  - The id is numbered like a chapter: `1`, `2`, `3` branch off the main line; `1.1` branches off
+    variation 1. A head without an id (`[variation "name" from 4]`) takes the next free number.
+  - `from` is the step (counted from 1) of the line it branches from; the variation's steps replace
+    that line's from there on.
+  - `trigger` says what the player sees of the opponent that calls for this line: an optional time,
+    then `|` and the text.
+  - `[variation-opponent <id>]` holds what the opponent does in that line, written like the steps.
+  - In the viewer, numbered badges mark where each variation branches off. Hovering one shows its
+    first steps; clicking opens it beside the main line, aligned in time, and **‹ Main line** closes it.
+
+- **Help**: `[help <lang>]` sections hold the explanation of the build order in Markdown, one per
+  language code (`[help es]`, `[help en]`), after the variations. Blank lines and headings are kept as
+  written; a line starting with `[` is written `\[` so it is not read as a section head. The official
+  database keeps its help in `help/<lang>/builds/<id>.md` instead (see [MAINTENANCE.md](MAINTENANCE.md)).
+- **Credits**: `contributor = name | what | YYYY-MM-DD | link` (the link is optional), one line per person who wrote or improved the
+  build order, the original author first.
+
+### Recalculate times
+
+**Edit → Recalculate times** works out the frame of every step of a build order written by hand (not of
+one saved from a replay, whose times are the game's own). The steps keep their order; each goes at the
+first moment the player can pay for it, has the supply, has a larva (Zerg), has finished what the item
+requires (a Sunken Colony its Creep Colony, a Corsair the Stargate), has a free building to train it (one
+worker at a time per base, one unit at a time per Gateway, Stargate…) and meets its anchor. It uses
+the game's costs and production times, a constant mining rate per worker (at most 18 per base on
+minerals, 3 per finished gas building) and a larva every 342 frames. The result is an estimate: a
+replay gives the real times. The build order database marks such files with `timing = estimated`, and
+recalculates them with `buildorderstudio --retime <files>`, which opens no window.
 - Unknown keys and sections are kept when the file is saved again, so a newer version's additions are
   not lost by an older one.
+
+## `.bop`: a proposal to the official database
+
+A zip for contributors without GitHub. `proposal.txt` starts `BuildOrderStudio proposal 1`, then
+`contributor`, `contact`, `comment`, `base-version`, `app-version` and `date` as `key = value` lines. An
+optional `deleted.txt` lists repository paths to remove, one per line. Every other entry is a changed
+file at its repository path, and only two kinds are accepted: `builds/<race>/<matchup>/<id>.bo` and
+`help/<lang>/builds/<id>.md`. Anything else (scripts, workflows, `..`) rejects the whole file. On
+export, each build order that does not credit the contributor yet gets their `contributor` line.
+
+Until the editor has its menu entries, the command line does it without opening a window:
+
+```text
+buildorderstudio --export-proposal ana.bop --db <database folder> --name Ana --comment "faster gate" builds/protoss/pvz/pvz-2-gateway.bo
+buildorderstudio --import-proposal ana.bop --db <database folder> --dry-run
+```
+
+The import lists each file as new, changed, same or deleted; without `--dry-run` it writes them into
+the checkout, ready for a pull request.
 
 ## `.bos`: a study
 
 ```text
-BuildBase study 1
+BuildOrderStudio study 1
 title = PvZ repertoire
 notes = What to play against each Zerg opening.
 
@@ -166,4 +227,4 @@ replay = ../Replays/Krasnov - Apolo - 1.rep
 2. ✅ Edit a build order (steps, notes) and create one from scratch.
 3. ✅ Studies: create, open, add build orders, virtual folders; the Study panel shows the tree.
 4. ✅ Export and import `.bosz`; missing references show greyed out (*Locate…* is still to come).
-5. Variations.
+5. ✅ Variations, anchors and **Recalculate times**.

@@ -1,4 +1,4 @@
-//! BuildBase: a StarCraft: Brood War replay build order viewer for Windows.
+//! Build Order Studio: a StarCraft: Brood War replay build order viewer for Windows.
 //!
 //! A single Win32 window drawn with Direct2D. Everything runs in one process,
 //! and all drawing happens on the window thread.
@@ -41,8 +41,10 @@ mod layout;
 mod library;
 mod menu;
 mod net;
+mod proposal;
 mod official;
 mod panels;
+mod retime;
 mod saving;
 mod settings;
 mod sha256;
@@ -63,7 +65,35 @@ use windows::core::Result;
 
 use app::{App, with_app};
 
+/// `buildorderstudio --retime <files>`: works out the step times of `.bo` files
+/// written by hand again and saves them (a tool for the build order
+/// database; no window opens). Exit code: the number of files that failed.
+fn retime_files(paths: &[String]) -> i32 {
+    let mut failed = 0;
+    for path in paths {
+        let done = std::fs::read_to_string(path).ok().and_then(|text| bo::BoFile::parse(&text).ok()).filter(|f| f.replay.is_empty()).map(|mut f| {
+            f.retime();
+            std::fs::write(path, f.to_text()).is_ok()
+        });
+        if done != Some(true) {
+            eprintln!("{path}: not retimed");
+            failed += 1;
+        }
+    }
+    failed
+}
+
 fn run() -> Result<()> {
+    let raw: Vec<String> = std::env::args().skip(1).collect();
+    if raw.first().map(String::as_str) == Some("--retime") {
+        std::process::exit(retime_files(&raw[1..]));
+    }
+    if raw.first().map(String::as_str) == Some("--export-proposal") {
+        std::process::exit(proposal::export_cli(&raw[1..]));
+    }
+    if raw.first().map(String::as_str) == Some("--import-proposal") {
+        std::process::exit(proposal::import_cli(&raw[1..]));
+    }
     let started = Instant::now();
     let settings = settings::Settings::load();
     // The language comes first: every later message depends on it.

@@ -343,6 +343,7 @@ cargo test --workspace
 - [x] Variant trees of build orders (variations with what is seen of the opponent, and **Recalculate times**)
 - [x] Database keys in the editor panel, checked as they are kept, with id suggestions as you type and the Weak vs worked out from the other build orders
 - [x] Help pages opened from the Database menu
+- [x] Maps, checkpoints, scouting, professional games and credits in the editor panel
 - [x] Editing the variation tree from the Edit menu: add, move the branch point, promote, delete
 - [ ] References to professional games in each variation
 - [ ] Strategy guide based on build orders

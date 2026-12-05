@@ -680,6 +680,18 @@ pub struct Catalog {
     pub help_not_created: &'static str,
     /// Notice after opening the page. {0} = its path.
     pub help_opened: &'static str,
+    /// Label of the maps where it is strong.
+    pub key_map_strong: &'static str,
+    /// Label of the maps where it is weak.
+    pub key_map_weak: &'static str,
+    /// Label of the checkpoints (3:30 | text; …).
+    pub key_checkpoint: &'static str,
+    /// Label of what to scout (1:40 | text; …).
+    pub key_scout: &'static str,
+    /// Label of the professional games (https://… | text; …).
+    pub key_reference: &'static str,
+    /// Label of the credits (name | what | date; …).
+    pub key_contributor: &'static str,
     /// Name of the main line next to an open variation.
     pub var_main: &'static str,
     /// Label of a variation's trigger: what is seen of the opponent.
@@ -1073,6 +1085,12 @@ mod tests {
             ("help_needs_copy", c.help_needs_copy),
             ("help_not_created", c.help_not_created),
             ("help_opened", c.help_opened),
+            ("key_map_strong", c.key_map_strong),
+            ("key_map_weak", c.key_map_weak),
+            ("key_checkpoint", c.key_checkpoint),
+            ("key_scout", c.key_scout),
+            ("key_reference", c.key_reference),
+            ("key_contributor", c.key_contributor),
             ("var_main", c.var_main),
             ("var_seen", c.var_seen),
             ("var_more", c.var_more),

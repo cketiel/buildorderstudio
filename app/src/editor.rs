@@ -66,7 +66,27 @@ pub enum Field {
 }
 
 /// Keys of the database format shown in the panel, in order.
-pub const DB_KEYS: [&str; 7] = ["id", "type", "difficulty", "era", "alias", "counters", "counters-soft"];
+pub const DB_KEYS: [&str; 13] = [
+    "id",
+    "type",
+    "difficulty",
+    "era",
+    "alias",
+    "counters",
+    "counters-soft",
+    "map-strong",
+    "map-weak",
+    "checkpoint",
+    "scout",
+    "reference",
+    "contributor",
+];
+
+/// What separates several values of a key in its field: a semicolon for
+/// keys whose values are sentences (they hold commas), a comma otherwise.
+pub fn key_separator(key: &str) -> char {
+    if matches!(key, "checkpoint" | "scout" | "reference" | "contributor") { ';' } else { ',' }
+}
 
 /// Values a key accepts, when it has a fixed list.
 pub fn key_choices(key: &str) -> Option<&'static [&'static str]> {
@@ -81,6 +101,20 @@ pub fn key_choices(key: &str) -> Option<&'static [&'static str]> {
 /// Keys that take one value; the others take a list.
 pub fn key_single(key: &str) -> bool {
     matches!(key, "id" | "type" | "difficulty" | "era")
+}
+
+/// `3:30 | text`, as `checkpoint` and `scout` are written.
+fn is_timed(v: &str) -> bool {
+    let Some((time, text)) = v.split_once(" | ") else { return false };
+    let Some((m, s)) = time.split_once(':') else { return false };
+    !m.is_empty() && m.bytes().all(|c| c.is_ascii_digit()) && s.len() == 2 && s.bytes().all(|c| c.is_ascii_digit()) && s < "60" && !text.trim().is_empty()
+}
+
+/// `name | what | YYYY-MM-DD`, with an optional `| https://…`.
+fn is_credit(v: &str) -> bool {
+    let parts: Vec<&str> = v.split(" | ").collect();
+    let date = |d: &str| d.len() == 10 && d.bytes().enumerate().all(|(i, c)| if i == 4 || i == 7 { c == b'-' } else { c.is_ascii_digit() });
+    matches!(parts.len(), 3 | 4) && !parts[0].trim().is_empty() && !parts[1].trim().is_empty() && date(parts[2]) && parts.get(3).is_none_or(|l| l.starts_with("https://"))
 }
 
 /// Checks a typed value with the rules of the database's `check.py`. `None` = valid.
@@ -99,6 +133,14 @@ pub fn key_problem(key: &str, text: &str) -> Option<String> {
     };
     match key {
         "id" | "counters" | "counters-soft" => text.split(',').map(str::trim).find(|v| !is_id(v)).map(|v| format!("{v}: zvt-2-hatch-muta")),
+        "checkpoint" | "scout" => text.split(';').map(str::trim).filter(|v| !v.is_empty()).find(|v| !is_timed(v)).map(|v| format!("{v}: 3:30 | …")),
+        "reference" => text
+            .split(';')
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+            .find(|v| !(v.starts_with("https://") && v.contains(" | ")))
+            .map(|v| format!("{v}: https://… | …")),
+        "contributor" => text.split(';').map(str::trim).filter(|v| !v.is_empty()).find(|v| !is_credit(v)).map(|v| format!("{v}: name | what | YYYY-MM-DD")),
         _ => None,
     }
 }
@@ -275,7 +317,7 @@ pub fn value(f: &BoFile, side: &BoFile, step: Option<usize>, field: Field) -> St
         Field::Time => st.map_or(String::new(), |s| bo::clock(s.frame)),
         Field::Supply => st.map_or(String::new(), |s| bo::supply_text(s.supply_x2, s.cap_x2)),
         Field::Note => st.map_or(String::new(), |s| s.note.clone()),
-        Field::Key(k) => f.values(k).collect::<Vec<_>>().join(", "),
+        Field::Key(k) => f.values(k).collect::<Vec<_>>().join(&format!("{} ", key_separator(k))),
     }
 }
 
@@ -457,6 +499,12 @@ fn label(field: Field) -> &'static str {
         Field::Key("alias") => t.key_alias,
         Field::Key("counters") => t.key_counters,
         Field::Key("counters-soft") => t.key_counters_soft,
+        Field::Key("map-strong") => t.key_map_strong,
+        Field::Key("map-weak") => t.key_map_weak,
+        Field::Key("checkpoint") => t.key_checkpoint,
+        Field::Key("scout") => t.key_scout,
+        Field::Key("reference") => t.key_reference,
+        Field::Key("contributor") => t.key_contributor,
         Field::Key(k) => k,
     }
 }
@@ -931,7 +979,21 @@ mod tests {
         assert!(palette(Race::Zerg, Group::Buildings).contains(&Item::Building(142)));
         assert!(palette(Race::Terran, Group::Research).contains(&Item::Tech(0)));
         assert_eq!(next_field(Field::Notes, false), Some(Field::Key("id")));
-        assert_eq!(next_field(Field::Key("counters-soft"), false), None);
-        assert_eq!(next_field(Field::Key("counters-soft"), true), Some(Field::Time));
+        assert_eq!(next_field(Field::Key("contributor"), false), None);
+        assert_eq!(next_field(Field::Key("contributor"), true), Some(Field::Time));
+    }
+
+    #[test]
+    fn key_rules() {
+        assert!(key_problem("type", "all-in").is_none());
+        assert!(key_problem("type", "fast").is_some());
+        assert!(key_problem("counters", "zvt-2-hatch-muta, pvz-a").is_none());
+        assert!(key_problem("counters", "muta").is_some());
+        assert!(key_problem("checkpoint", "3:30 | 2 Gateway, Core; 4:10 | Expand").is_none());
+        assert!(key_problem("checkpoint", "3:75 | x").is_some());
+        assert!(key_problem("reference", "https://x.y | Flash vs Jaedong").is_none());
+        assert!(key_problem("reference", "Flash vs Jaedong").is_some());
+        assert!(key_problem("contributor", "Ana | timings | 2026-12-05; Bo | help | 2026-12-06 | https://b.c").is_none());
+        assert!(key_problem("contributor", "Ana | timings").is_some());
     }
 }

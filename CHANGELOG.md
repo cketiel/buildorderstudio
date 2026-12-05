@@ -33,6 +33,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   of the loaded databases (and of the database copy the file is in) as you type: every word typed can
   be anywhere in the id, the title or another name, so "muta" finds `zvt-2-hatch-muta`. Arrows choose,
   Enter or Tab takes one, and a comma starts the next.
+- The editor panel also edits the maps where the build order is strong or weak, checkpoints, scouting,
+  professional games and credits. Values that are sentences are separated with `;` (`3:30 | 3 Hatch,
+  Pool; 4:45 | Lair`), and each is checked like the database does.
 - **Weak vs** in the editor panel: what beats the build order, worked out from the other build orders'
   `counters` (clear first, then those with an edge). It is not written in the file, so the two sides
   never disagree; it stays empty when nothing is known.

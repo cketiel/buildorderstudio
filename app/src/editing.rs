@@ -567,7 +567,7 @@ impl App {
                 }
             }
             Field::Key(k) => {
-                let values: Vec<&str> = if editor::key_single(k) { vec![text.as_str()] } else { text.split(',').map(str::trim).collect() };
+                let values: Vec<&str> = if editor::key_single(k) { vec![text.as_str()] } else { text.split(editor::key_separator(k)).map(str::trim).collect() };
                 let values: Vec<&str> = values.into_iter().filter(|v| !v.is_empty()).collect();
                 f.set_values(k, &values);
             }

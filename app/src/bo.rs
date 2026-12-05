@@ -739,6 +739,35 @@ impl BoFile {
         }
     }
 
+    /// A variation's whole line as a build order of its own, to edit it.
+    pub fn variation_view(&self, id: &str) -> Option<BoFile> {
+        self.variation(id)?;
+        let mut v = self.clone();
+        v.steps = self.line(Some(id));
+        v.variations.clear();
+        v.opponent = None;
+        Some(v)
+    }
+
+    /// Takes back an edited whole line of a variation. Returns false (and
+    /// changes nothing) when the steps it shares with its line were touched:
+    /// those belong to that line.
+    pub fn set_variation_line(&mut self, id: &str, line: Vec<Step>) -> bool {
+        let shared = self.shared_steps(id);
+        let base = self.line(Some(id));
+        let key = |s: &Step| (s.frame, s.item, s.level, s.note.clone());
+        if line.len() < shared || line[..shared].iter().map(key).ne(base[..shared].iter().map(key)) {
+            return false;
+        }
+        match self.variations.iter_mut().find(|v| v.id == id) {
+            Some(v) => {
+                v.steps = line[shared..].to_vec();
+                true
+            }
+            None => false,
+        }
+    }
+
     #[allow(clippy::unnecessary_unwrap)] // a match on `self.opponent` cannot also return `self`
     pub fn side_mut(&mut self, i: usize) -> &mut BoFile {
         if i == 1 && self.opponent.is_some() {

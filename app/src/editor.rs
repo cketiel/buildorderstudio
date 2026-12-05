@@ -348,7 +348,7 @@ pub fn layout_replay(panel: D2D_RECT_F) -> Rects {
 pub fn layout(
     panel: D2D_RECT_F,
     f: &BoFile,
-    side: usize,
+    sf: &BoFile,
     step: Option<usize>,
     ed: &Editor,
     warnings: &[(String, u32)],
@@ -356,7 +356,6 @@ pub fn layout(
 ) -> Rects {
     let t = s::tr();
     let mut r = Rects { panel, ctx: ctx.clone(), ..Default::default() };
-    let sf = f.side(side);
     let (x0, x1) = (panel.left + PAD, panel.right - PAD);
     let mut y = panel.top + 12.0 - ed.scroll;
     let field_row = |r: &mut Rects, y: &mut f32, field: Field| {

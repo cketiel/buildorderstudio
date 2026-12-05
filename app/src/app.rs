@@ -1280,11 +1280,12 @@ impl App {
             if self.shell.editor.is_some()
                 && let Some(d) = doc
             {
+                let view = crate::editing::edited_side(d);
                 editor::paint(
                     &painter,
                     &self.gfx,
                     &self.editor_rects,
-                    d.file.as_ref().map(|f| f.side(d.side)),
+                    view.as_deref(),
                     d.file.as_ref(),
                     d.selected,
                     &self.editor,
@@ -1466,15 +1467,12 @@ impl App {
                     self.show_variation(id);
                     return None;
                 }
-                Hover::Card(i) if self.doc().is_some_and(|d| d.variation.is_some()) && self.layout.cards[i].player == 1 => {
-                    // The open variation is shown, not edited.
-                }
                 Hover::Card(i) => {
                     let c = &self.layout.cards[i];
                     let (player, event) = (c.player, c.event);
                     // A card of the other player of the file makes it the one edited.
                     if let Some(d) = self.docs.get_mut(self.active)
-                        && d.file.as_ref().is_some_and(|f| player < f.sides())
+                        && (d.variation.is_some() && player < 2 || d.file.as_ref().is_some_and(|f| player < f.sides()))
                         && d.side != player
                     {
                         self.editor.end();

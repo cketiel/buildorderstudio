@@ -383,6 +383,7 @@ pub static CATALOG: Catalog = Catalog {
     key_scout: "Scouting",
     key_reference: "Games",
     key_contributor: "Credits",
+    var_shared_steps: "These steps belong to the line the variation leaves: change them there.",
     var_main: "Main line",
     var_seen: "Seen",
     var_more: "{0} steps · click to open beside the main line",

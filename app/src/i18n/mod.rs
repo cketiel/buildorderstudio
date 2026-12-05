@@ -692,6 +692,8 @@ pub struct Catalog {
     pub key_reference: &'static str,
     /// Label of the credits (name | what | date; …).
     pub key_contributor: &'static str,
+    /// Notice when a change touches steps a variation shares with its line.
+    pub var_shared_steps: &'static str,
     /// Name of the main line next to an open variation.
     pub var_main: &'static str,
     /// Label of a variation's trigger: what is seen of the opponent.
@@ -1091,6 +1093,7 @@ mod tests {
             ("key_scout", c.key_scout),
             ("key_reference", c.key_reference),
             ("key_contributor", c.key_contributor),
+            ("var_shared_steps", c.var_shared_steps),
             ("var_main", c.var_main),
             ("var_seen", c.var_seen),
             ("var_more", c.var_more),

@@ -216,4 +216,16 @@ mod tests {
         assert!(f.variations.iter().all(|v| !v.id.contains('#')));
         assert_eq!(f.variations.len(), 3);
     }
+
+    #[test]
+    fn variation_line_edits_only_its_own_steps() {
+        let mut f = file();
+        let mut view = f.variation_view("2").unwrap();
+        assert_eq!(view.steps.len(), 4);
+        view.steps.pop();
+        assert!(f.set_variation_line("2", view.steps.clone()));
+        assert!(f.variation("2").unwrap().steps.is_empty());
+        view.steps.remove(0);
+        assert!(!f.set_variation_line("2", view.steps));
+    }
 }

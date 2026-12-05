@@ -61,6 +61,16 @@ pub struct Snapshot {
     selected: Option<usize>,
 }
 
+/// The steps being edited in a document: the player's (0 own, 1 opponent),
+/// or, with a variation open and its column chosen, the variation's whole line.
+pub fn edited_side(d: &Doc) -> Option<std::borrow::Cow<'_, BoFile>> {
+    let f = d.file.as_ref()?;
+    match (&d.variation, d.side) {
+        (Some(id), 1) => f.variation_view(id).map(std::borrow::Cow::Owned),
+        _ => Some(std::borrow::Cow::Borrowed(f.side(d.side))),
+    }
+}
+
 impl App {
     /// The active document, if it is a build order the editor applies to.
     pub fn bo_doc(&self) -> Option<&Doc> {
@@ -76,7 +86,7 @@ impl App {
     /// Warnings about a step, with their colours: a broken tech tree (red),
     /// a supply that looks wrong (amber). They never stop saving.
     fn step_warnings(d: &Doc) -> Vec<(String, u32)> {
-        let (Some(f), Some(i)) = (d.file.as_ref().map(|f| f.side(d.side)), d.selected) else { return Vec::new() };
+        let (Some(f), Some(i)) = (edited_side(d), d.selected) else { return Vec::new() };
         let Some(st) = f.steps.get(i) else { return Vec::new() };
         let mut out = Vec::new();
         let Some(pb) = d.bo.players.get(d.side) else { return Vec::new() };
@@ -157,12 +167,12 @@ impl App {
                 let f = d.file.as_ref().expect("checked");
                 let warnings = Self::step_warnings(d);
                 let ctx = Self::palette_context(d, self.editor.group);
-                let mut rects = editor::layout(r, f, d.side, d.selected, &self.editor, &warnings, &ctx);
+                let mut rects = editor::layout(r, f, &edited_side(d).expect("bo doc"), d.selected, &self.editor, &warnings, &ctx);
                 // Keep the scroll inside the content.
                 let max = (rects.content_h - (r.bottom - r.top)).max(0.0);
                 if self.editor.scroll > max {
                     self.editor.scroll = max;
-                    rects = editor::layout(r, f, d.side, d.selected, &self.editor, &warnings, &ctx);
+                    rects = editor::layout(r, f, &edited_side(d).expect("bo doc"), d.selected, &self.editor, &warnings, &ctx);
                 }
                 rects
             }
@@ -175,7 +185,8 @@ impl App {
     /// item can be ordered then, the players and their colours.
     fn palette_context(d: &Doc, group: editor::Group) -> editor::PaletteContext {
         let f = d.file.as_ref().expect("bo doc");
-        let sf = f.side(d.side);
+        let view = edited_side(d).expect("bo doc");
+        let sf: &BoFile = &view;
         let at = Self::insert_frame(sf, d.selected);
         let events = d.bo.players.get(d.side).map_or(&[][..], |p| p.events.as_slice());
         let race = sf.race();
@@ -263,8 +274,27 @@ impl App {
     }
 
     /// [`Self::edit`] on the steps of the player being edited.
+    /// With a variation open and its column chosen, the change is made on the
+    /// variation's whole line; the steps it shares with its line are not
+    /// changed from there.
     pub fn edit_side(&mut self, structure: bool, change: impl FnOnce(&mut BoFile, &mut Option<usize>)) -> bool {
-        let side = self.doc().map_or(0, |d| d.side);
+        let (side, variation) = self.doc().map_or((0, None), |d| (d.side, d.variation.clone()));
+        if let (1, Some(id)) = (side, variation) {
+            let mut kept = true;
+            let done = self.edit(structure, |f, sel| {
+                let Some(mut view) = f.variation_view(&id) else { return };
+                let before = *sel;
+                change(&mut view, sel);
+                kept = f.set_variation_line(&id, view.steps);
+                if !kept {
+                    *sel = before;
+                }
+            });
+            if !kept {
+                self.set_notice(s::tr().var_shared_steps.to_owned());
+            }
+            return done;
+        }
         self.edit(structure, move |f, sel| change(f.side_mut(side), sel))
     }
 
@@ -275,16 +305,14 @@ impl App {
         if d.variation.as_deref().is_some_and(|id| file.variation(id).is_none()) {
             d.variation = None;
         }
-        if d.variation.is_some() {
-            d.side = 0;
-        }
         d.bo = file.to_build_order_with(d.variation.as_deref());
         d.ordinals = layout::ordinals(&d.bo);
         d.heading = Some(crate::app::bo_heading(file, &d.bo, &d.file_name));
-        if d.side >= file.sides() {
+        if d.side >= file.sides() && d.variation.is_none() {
             d.side = 0;
         }
-        if d.selected.is_some_and(|i| i >= file.side(d.side).steps.len()) {
+        let len = edited_side(d).map_or(0, |v| v.steps.len());
+        if d.selected.is_some_and(|i| i >= len) {
             d.selected = None;
         }
         self.set_title();
@@ -438,6 +466,10 @@ impl App {
     pub fn move_blocked(&self, i: usize, frame: u32) -> Option<String> {
         let d = self.bo_doc()?;
         let f = d.file.as_ref()?;
+        // A variation's steps are checked when they are dropped.
+        if d.variation.is_some() && d.side == 1 {
+            return None;
+        }
         if i >= f.side(d.side).steps.len() {
             return None;
         }
@@ -497,7 +529,7 @@ impl App {
             // keeps the exact frame.
             let unchanged = self
                 .bo_doc()
-                .and_then(|d| Some((d.file.as_ref()?.side(d.side), d.selected?)))
+                .and_then(|d| Some((edited_side(d)?, d.selected?)))
                 .is_some_and(|(f, i)| f.steps.get(i).is_some_and(|st| bo::clock(st.frame) == text));
             if !unchanged {
                 self.edit_side(true, |f, sel| {
@@ -509,7 +541,7 @@ impl App {
             return true;
         }
         if field == Field::Supply {
-            let current = self.bo_doc().and_then(|d| Some(d.file.as_ref()?.side(d.side).steps.get(d.selected?)?.clone()));
+            let current = self.bo_doc().and_then(|d| Some(edited_side(d)?.steps.get(d.selected?)?.clone()));
             let Some(st) = current else {
                 self.editor.end();
                 return true;
@@ -553,25 +585,27 @@ impl App {
             return false;
         }
         self.editor.end();
-        let side = self.doc().map_or(0, |d| d.side);
-        self.edit(false, |f, sel| match field {
+        if field == Field::Note {
+            self.edit_side(false, |f, sel| {
+                if let Some(st) = sel.and_then(|i| f.steps.get_mut(i)) {
+                    st.note = text;
+                }
+            });
+            return true;
+        }
+        self.edit(false, |f, _| match field {
             Field::Title => f.title = text,
             Field::Matchup => f.matchup = text,
             Field::Tags => f.tags = text,
             // A note typed on one line keeps the line breaks it had if untouched.
             Field::Notes if text == f.notes.replace('\n', " ") => {}
             Field::Notes => f.notes = text,
-            Field::Note => {
-                if let Some(st) = sel.and_then(|i| f.side_mut(side).steps.get_mut(i)) {
-                    st.note = text;
-                }
-            }
             Field::Key(k) => {
                 let values: Vec<&str> = if editor::key_single(k) { vec![text.as_str()] } else { text.split(editor::key_separator(k)).map(str::trim).collect() };
                 let values: Vec<&str> = values.into_iter().filter(|v| !v.is_empty()).collect();
                 f.set_values(k, &values);
             }
-            Field::Time | Field::Supply => {}
+            Field::Time | Field::Supply | Field::Note => {}
         });
         true
     }
@@ -580,7 +614,7 @@ impl App {
     fn begin_field(&mut self, field: Field) {
         let Some(d) = self.bo_doc() else { return };
         let f = d.file.as_ref().expect("bo doc");
-        let text = editor::value(f, f.side(d.side), d.selected, field);
+        let text = editor::value(f, &edited_side(d).expect("bo doc"), d.selected, field);
         self.editor.begin(field, text);
         if matches!(field, Field::Key("id" | "counters" | "counters-soft")) {
             self.load_db_copy();

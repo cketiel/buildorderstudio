@@ -60,6 +60,21 @@ pub fn card_cancelled(clock: &str) -> String {
     fill(tr().card_cancelled, &[&clock])
 }
 
+/// Card detail line of a lost item: ordered at `clock`, gone by `gone`.
+pub fn card_lost(clock: &str, gone: &str) -> String {
+    fill(tr().card_lost, &[&clock, &gone])
+}
+
+/// Tooltip status of a cancelled order.
+pub fn tip_cancelled_at(clock: &str) -> String {
+    fill(tr().tip_cancelled_at, &[&clock])
+}
+
+/// Tooltip status of a lost item.
+pub fn tip_lost(clock: &str) -> String {
+    fill(tr().tip_lost, &[&clock])
+}
+
 // --- Tooltip ------------------------------------------------------------------
 
 /// Tooltip title of an upgrade with a level.
@@ -256,4 +271,52 @@ pub fn bo_error(e: &crate::bo::Error) -> String {
 /// Number of steps of a build order.
 pub fn bo_steps(n: usize) -> String {
     fill(tr().bo_steps, &[&n])
+}
+
+/// Heading of the selected step in the editor.
+pub fn editor_step(n: usize, total: usize) -> String {
+    fill(tr().editor_step, &[&n, &total])
+}
+
+/// Question before closing a changed build order.
+pub fn save_changes(file_name: &str) -> String {
+    fill(tr().save_changes, &[&file_name])
+}
+
+// --- Build order origin and checks ---------------------------------------------
+
+/// Editor warning: the supply the steps give, as "used/available".
+pub fn supply_differs(supply: &str) -> String {
+    fill(tr().supply_differs, &[&supply])
+}
+
+/// Why an order breaks the tech tree. `item` and `need` are game names,
+/// `clock` the order's time.
+pub fn tech_problem(item: &str, missing: rep_core::tech::Missing, clock: &str) -> String {
+    use rep_core::tech::Missing;
+    let unit = |id: u16| rep_core::data::unit(id).map_or("?", |d| d.name);
+    let t = tr();
+    match missing {
+        Missing::Unit(id) => fill(t.needs_unit, &[&item, &unit(id), &clock]),
+        Missing::Tech(id) => fill(t.needs_tech, &[&item, &rep_core::data::tech(id).map_or("?", |d| d.name), &clock]),
+        Missing::Source(id, 1) => fill(t.needs_source, &[&item, &unit(id)]),
+        Missing::Source(id, n) => fill(t.needs_sources, &[&item, &unit(id), &n]),
+        Missing::Parent(id) => fill(t.needs_parent, &[&item, &unit(id)]),
+        Missing::Level(l) => fill(t.needs_level, &[&item, &l]),
+    }
+}
+
+/// Notice of an edit that was not made.
+pub fn edit_blocked(why: &str) -> String {
+    fill(tr().edit_blocked, &[&why])
+}
+
+/// Card detail line of an order that did not go through.
+pub fn card_failed(clock: &str, reason: &str) -> String {
+    fill(tr().card_failed, &[&clock, &reason])
+}
+
+/// Badge of repeated identical attempts.
+pub fn repeats(n: usize) -> String {
+    fill(tr().repeats, &[&n])
 }

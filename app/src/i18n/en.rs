@@ -20,6 +20,7 @@ pub static CATALOG: Catalog = Catalog {
 
     card_detail: "{0}  ·  Supply {1}/{2}",
     card_cancelled: "{0}  ·  Cancelled",
+    card_lost: "{0}  ·  Gone by {1}",
 
     tip_order: "Ordered",
     tip_done: "Done",
@@ -29,6 +30,9 @@ pub static CATALOG: Catalog = Catalog {
     tip_status: "Status",
     tip_player: "Player",
     tip_cancelled: "Cancelled later",
+    tip_cancelled_at: "Cancelled at {0}",
+    tip_lost: "Gone by {0}: destroyed, or never placed",
+    tip_would_finish: "Would finish",
     upgrade_level: "{0} (level {1})",
     order_time: "{0}  (frame {1})",
     cost_minerals: "{0} minerals",
@@ -97,8 +101,13 @@ pub static CATALOG: Catalog = Catalog {
     cmd_about: "&About {0}",
     not_available: "“{0}” is not available yet.",
     shortcuts_title: "Keyboard shortcuts",
-    shortcuts_text: "Ctrl+O    Open a replay\n\
+    shortcuts_text: "Ctrl+O    Open a replay or a build order\n\
         Ctrl+W    Close the tab\n\
+        Ctrl+N    New build order\n\
+        Ctrl+S    Save (Ctrl+Shift+S: a player's build order as .bo)\n\
+        Ctrl+Z, Ctrl+Y    Undo, redo\n\
+        Del    Delete the selected step\n\
+        F4    Show or hide the build order editor\n\
         Ctrl+Tab    Next tab (Ctrl+Shift+Tab: previous)\n\
         Ctrl+B    Show or hide the explorer\n\
         F5    Refresh the explorer\n\
@@ -107,7 +116,7 @@ pub static CATALOG: Catalog = Catalog {
         \n\
         V    Shared timeline or columns\n\
         O    Vertical or horizontal timeline\n\
-        W U B R C    Workers, units, buildings, research, cancelled\n\
+        W U B R C F    Workers, units, buildings, research, cancelled, failed\n\
         D    Durations\n\
         T    Time limit\n\
         1–8    Show or hide a player (Ctrl+click: only that one)\n\
@@ -174,4 +183,60 @@ pub static CATALOG: Catalog = Catalog {
     bo_bad_step: "line {0} is not a valid step",
     bo_unknown_item: "line {0}: unknown item “{1}”",
     bo_steps: "{0} steps",
+    menu_edit: "&Edit",
+    cmd_undo: "&Undo",
+    cmd_redo: "&Redo",
+    cmd_delete_step: "&Delete the step",
+    cmd_editor: "Build order &editor",
+    new_race: "Which race?",
+    untitled: "Untitled",
+    save_changes: "Save the changes to {0}?",
+    editor_build_order: "BUILD ORDER",
+    editor_title: "Title",
+    editor_matchup: "Matchup",
+    editor_tags: "Tags",
+    editor_notes: "Notes",
+    editor_step: "STEP {0} OF {1}",
+    editor_step_none: "STEP",
+    editor_step_hint: "Click a card to edit its step.",
+    editor_time: "Time",
+    editor_supply: "Supply",
+    editor_note: "Note",
+    editor_delete: "Delete",
+    editor_duplicate: "Duplicate",
+    editor_add: "ADD A STEP",
+    editor_add_hint: "Click an item to add it after the selected step.",
+    group_units: "Units",
+    group_buildings: "Buildings",
+    group_research: "Research",
+    editor_bad_time: "Write the time as m:ss, for example 1:25",
+    bo_empty: "No steps yet: click an item in the editor to add the first one.",
+    origin_replay: "Faithful to the replay: these are the game's own orders. Any change marks the file as edited.",
+    origin_edited: "Edited: it comes from a replay but was changed, so it no longer holds the game's original values.",
+    origin_scratch: "Made by hand: not taken from a game.",
+    badge_replay: "faithful to the replay",
+    badge_edited: "edited",
+    badge_scratch: "hand-made",
+    editor_replay: "REPLAY",
+    editor_replay_text: "A replay is the record of a game, so it cannot be changed here: editing it would corrupt the original data.\n\nTo edit a player's build order, save it as a .bo file first. The copy can be changed, and it says so once it is.",
+    editor_save_as_bo: "Save as .bo…",
+    editor_bad_supply: "Write the supply as used/available, for example 12/17, or leave it empty to work it out from the steps",
+    supply_differs: "The steps give {0}",
+    supply_over: "Needs more supply than there is",
+    needs_unit: "{0} needs {1} finished by {2}",
+    needs_tech: "{0} needs {1} researched by {2}",
+    needs_source: "No {1} left for {0} to come from",
+    needs_sources: "Not enough {1} left for {0} (it takes {2})",
+    needs_parent: "{0} needs a {1} without an add-on",
+    needs_level: "{0} needs level {1} first",
+    edit_blocked: "Not allowed: {0}",
+    filter_failed: "Failed",
+    status_rejected: "Turned down (queue full, no larva, or repeated)",
+    status_blocked: "Supply blocked",
+    status_impossible: "Not possible (missing requirement)",
+    card_failed: "{0}  ·  {1}",
+    reason_rejected: "Turned down",
+    reason_blocked: "No supply",
+    reason_impossible: "Not possible",
+    repeats: "×{0}",
 };

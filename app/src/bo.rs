@@ -50,15 +50,70 @@ pub struct Step {
     /// Supply used and available before the order, in half units.
     pub supply_x2: u16,
     pub cap_x2: u16,
+    /// The supply was typed by the user: it is kept, and the steps after it
+    /// count from it.
+    pub manual_supply: bool,
     pub item: Item,
     /// Upgrade level (1–3); 0 for everything else.
     pub level: u8,
     pub note: String,
+    /// What happened to the order in the game (only steps saved from a
+    /// replay are anything but `Ok`).
+    pub status: Status,
+    /// When a cancelled or lost order stopped being there.
+    pub end_frame: Option<u32>,
+}
+
+impl Step {
+    /// A new step, carried out, whose supply is worked out later.
+    pub fn new(frame: u32, item: Item, level: u8) -> Step {
+        Step { frame, supply_x2: 0, cap_x2: 0, manual_supply: false, item, level, note: String::new(), status: Status::Ok, end_frame: None }
+    }
+
+    /// The order went through in the game: it counts for supply and for the
+    /// tech tree (a lost building counted until it was gone).
+    pub fn carried_out(&self) -> bool {
+        matches!(self.status, Status::Ok | Status::Lost)
+    }
+}
+
+/// Where a build order comes from.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Origin {
+    /// Written by hand.
+    #[default]
+    Scratch,
+    /// Saved from a replay and untouched: the replay's own orders.
+    Replay,
+    /// Saved from a replay and changed afterwards: no longer the replay's
+    /// original values.
+    Edited,
+}
+
+impl Origin {
+    fn key(self) -> &'static str {
+        match self {
+            Origin::Scratch => "scratch",
+            Origin::Replay => "replay",
+            Origin::Edited => "edited",
+        }
+    }
+}
+
+/// A supply difference found in a build order: the supply typed in a step is
+/// not what the steps before it give.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SupplyWarning {
+    pub step: usize,
+    /// Supply used and available the steps give, in half units.
+    pub supply_x2: u16,
+    pub cap_x2: u16,
 }
 
 /// A build order file.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct BoFile {
+    pub origin: Origin,
     pub title: String,
     pub race: Option<Race>,
     pub matchup: String,
@@ -79,14 +134,16 @@ pub struct BoFile {
 }
 
 impl BoFile {
-    /// The build order of one player of a replay: the orders the game
-    /// accepted, in time order. `replay` is the replay's file name.
+    /// The build order of one player of a replay, faithful to it: every
+    /// order in time order, with what happened to it (accepted, cancelled,
+    /// lost, turned down). `replay` is the replay's file name.
     pub fn from_replay(bo: &BuildOrder, player: usize, replay: &str) -> BoFile {
         let pb = &bo.players[player];
         let race = pb.player.race;
         let others: String = bo.players.iter().enumerate().filter(|&(i, _)| i != player).map(|(_, p)| p.player.race.letter()).collect();
         let matchup = if others.is_empty() { race.letter().to_string() } else { format!("{}v{}", race.letter(), others) };
         BoFile {
+            origin: Origin::Replay,
             title: default_name(&pb.player.name, &bo.header.map_name),
             race: Some(race),
             matchup,
@@ -98,14 +155,21 @@ impl BoFile {
             steps: pb
                 .events
                 .iter()
-                .filter(|e| e.status == Status::Ok)
                 .map(|e| Step {
                     frame: e.frame,
                     supply_x2: e.supply_x2,
                     cap_x2: e.supply_cap_x2,
+                    manual_supply: false,
                     item: e.item,
-                    level: e.level,
+                    // A turned-down 3-level upgrade has no level of its own:
+                    // the file names it as the first.
+                    level: match e.item {
+                        Item::Upgrade(id) if e.level == 0 && data::upgrade(id).is_some_and(|d| d.cost_factor > 0) => 1,
+                        _ => e.level,
+                    },
                     note: String::new(),
+                    status: e.status,
+                    end_frame: e.end_frame,
                 })
                 .collect(),
             ..Default::default()
@@ -120,6 +184,7 @@ impl BoFile {
                 out += &format!("{k} = {}\n", escape(v));
             }
         };
+        key("origin", self.origin.key());
         key("title", &self.title);
         key("race", self.race.map_or("", race_name));
         key("matchup", &self.matchup);
@@ -134,8 +199,12 @@ impl BoFile {
         }
         out += "\n[steps]\n# time  frame  supply  item  | note\n";
         for st in &self.steps {
-            let supply = format!("{}/{}", half(st.supply_x2), half(st.cap_x2));
+            let manual = if st.manual_supply { "*" } else { "" };
+            let supply = format!("{}/{}{manual}", half(st.supply_x2), half(st.cap_x2));
             let mut line = format!("{:<7} {:<6} {:<7} {}", clock(st.frame), st.frame, supply, item_name(st.item, st.level));
+            if let Some(tag) = status_tag(st.status, st.end_frame) {
+                line += &format!(" [{tag}]");
+            }
             if !st.note.is_empty() {
                 line += &format!("  | {}", escape_note(&st.note));
             }
@@ -161,6 +230,7 @@ impl BoFile {
             return Err(Error::NewerVersion(version));
         }
         let mut f = BoFile::default();
+        let mut origin = None;
         // Section the line belongs to: None = the header keys.
         let mut section: Option<String> = None;
         for (i, raw) in lines {
@@ -182,6 +252,13 @@ impl BoFile {
                     let Some((k, v)) = line.split_once('=') else { continue };
                     let (k, v) = (k.trim(), v.trim());
                     match k {
+                        "origin" => {
+                            origin = Some(match v {
+                                "replay" => Origin::Replay,
+                                "edited" => Origin::Edited,
+                                _ => Origin::Scratch,
+                            })
+                        }
                         "title" => f.title = unescape(v),
                         "race" => f.race = race_from_name(v),
                         "matchup" => f.matchup = unescape(v),
@@ -208,7 +285,91 @@ impl BoFile {
         }
         // Hand-written files may list the steps out of order.
         f.steps.sort_by_key(|s| s.frame);
+        // Files from before the origin key: saved from a replay if they name one.
+        f.origin = origin.unwrap_or(if f.replay.is_empty() { Origin::Scratch } else { Origin::Replay });
         Ok(f)
+    }
+
+    /// Supply used and available before each step, as the steps give it:
+    /// four workers and the main building at the start, each order's supply,
+    /// and each supply building or Overlord once it is done (until it is
+    /// lost). A supply typed by the user is taken as it is, and the steps
+    /// after it count from it.
+    fn supply_by_steps(&self) -> Vec<(u16, u16)> {
+        let race = self.race();
+        let mut used: i32 = 8;
+        // Supply providers: (done frame, gone frame, supply).
+        let mut providers: Vec<(u32, u32, u16)> = Vec::new();
+        self.steps
+            .iter()
+            .map(|st| {
+                let alive = providers.iter().filter(|&&(done, gone, _)| done <= st.frame && st.frame < gone).map(|&(_, _, p)| p);
+                let cap = (data::start_supply_cap_x2(race) + alive.sum::<u16>()).min(MAX_SUPPLY_X2);
+                let here = (used.max(0) as u16, cap);
+                if st.manual_supply {
+                    used = st.supply_x2 as i32;
+                }
+                if st.carried_out() {
+                    used += supply_delta(st.item, race);
+                    if let Item::Unit(id) | Item::Building(id) = st.item
+                        && let Some(d) = data::unit(id)
+                        && d.provides_x2 > 0
+                    {
+                        let gone = if st.status == Status::Lost { st.end_frame.unwrap_or(u32::MAX) } else { u32::MAX };
+                        providers.push((st.frame + d.time as u32, gone, d.provides_x2));
+                    }
+                }
+                here
+            })
+            .collect()
+    }
+
+    /// Works out the supply of every step again (see [`Self::supply_by_steps`]);
+    /// a supply typed by the user stays.
+    pub fn recompute_supply(&mut self) {
+        let by_steps = self.supply_by_steps();
+        for (st, (used, cap)) in self.steps.iter_mut().zip(by_steps) {
+            if !st.manual_supply {
+                st.supply_x2 = used;
+                st.cap_x2 = cap;
+            }
+        }
+    }
+
+    /// The step's order takes more supply than is available at its moment.
+    pub fn over_supply(&self, i: usize) -> bool {
+        let Some(st) = self.steps.get(i) else { return false };
+        let delta = supply_delta(st.item, self.race());
+        st.carried_out() && delta > 0 && st.supply_x2 as i32 + delta > st.cap_x2 as i32
+    }
+
+    /// Steps whose typed supply is not what the steps before them give.
+    pub fn supply_warnings(&self) -> Vec<SupplyWarning> {
+        self.supply_by_steps()
+            .into_iter()
+            .enumerate()
+            .filter(|&(i, (used, cap))| {
+                let st = &self.steps[i];
+                st.manual_supply && (st.supply_x2, st.cap_x2) != (used, cap)
+            })
+            .map(|(step, (supply_x2, cap_x2))| SupplyWarning { step, supply_x2, cap_x2 })
+            .collect()
+    }
+
+    /// Puts a step where its frame belongs (after the steps of the same frame)
+    /// and returns its index.
+    pub fn insert_step(&mut self, step: Step) -> usize {
+        let i = self.steps.partition_point(|s| s.frame <= step.frame);
+        self.steps.insert(i, step);
+        i
+    }
+
+    /// Changes the frame of a step, keeping the steps in time order. Returns
+    /// the step's new index.
+    pub fn move_step(&mut self, i: usize, frame: u32) -> usize {
+        let mut step = self.steps.remove(i);
+        step.frame = frame;
+        self.insert_step(step)
     }
 
     /// The race: the one written, or the one of the items.
@@ -230,7 +391,8 @@ impl BoFile {
                 level: s.level,
                 supply_x2: s.supply_x2,
                 supply_cap_x2: s.cap_x2,
-                status: Status::Ok,
+                status: s.status,
+                end_frame: s.end_frame,
             })
             .collect();
         let last = events.iter().map(|e| e.done_frame).max().unwrap_or(0);
@@ -281,8 +443,49 @@ pub fn file_name(title: &str) -> String {
     format!("{}.{EXTENSION}", if clean.is_empty() { "build order" } else { clean })
 }
 
+/// Supply cap (200), in half units.
+const MAX_SUPPLY_X2: u16 = 400;
+
+/// Change of supply used an order brings, in half units.
+fn supply_delta(item: Item, race: Race) -> i32 {
+    let supply = |id: u16| data::unit(id).map_or(0, |d| d.supply_x2 as i32);
+    match item {
+        // Morphs replace the units they come from.
+        Item::Unit(103) => supply(103) - supply(38),
+        Item::Unit(id @ (44 | 62)) => supply(id) - supply(43),
+        Item::Unit(68) => supply(68) - 2 * supply(67),
+        Item::Unit(63) => supply(63) - 2 * supply(61),
+        Item::Unit(id) => supply(id),
+        // A Drone becomes the building, except for the buildings that morph.
+        Item::Building(_) if race == Race::Zerg && source_of(item, race) == Source::Build => -2,
+        _ => 0,
+    }
+}
+
+/// Reads a time written "m:ss" (seconds may have a fraction, "1:05.5"), or
+/// "h:mm:ss", as a frame.
+pub fn parse_clock(text: &str) -> Option<u32> {
+    let mut secs = 0.0f64;
+    let parts: Vec<&str> = text.trim().split(':').collect();
+    if parts.len() > 3 || parts.iter().any(|p| p.trim().is_empty()) {
+        return None;
+    }
+    for (i, p) in parts.iter().enumerate() {
+        let v: f64 = p.trim().parse().ok().filter(|v: &f64| *v >= 0.0)?;
+        // Only the seconds may have a fraction, and they stay under a minute.
+        if i + 1 < parts.len() && (v.fract() != 0.0 || (i > 0 && v >= 60.0)) {
+            return None;
+        }
+        if i + 1 == parts.len() && parts.len() > 1 && v >= 60.0 {
+            return None;
+        }
+        secs = secs * 60.0 + v;
+    }
+    Some((secs * 1000.0 / rep_core::build_order::MS_PER_FRAME as f64).round() as u32)
+}
+
 /// "m:ss" of a frame.
-fn clock(frame: u32) -> String {
+pub fn clock(frame: u32) -> String {
     let s = frame_to_ms(frame) / 1000;
     format!("{}:{:02}", s / 60, s % 60)
 }
@@ -291,6 +494,22 @@ fn clock(frame: u32) -> String {
 /// (a single zergling).
 fn half(x2: u16) -> String {
     if x2.is_multiple_of(2) { (x2 / 2).to_string() } else { format!("{}.5", x2 / 2) }
+}
+
+/// A supply as "used/available", as the editor shows it.
+pub fn supply_text(used_x2: u16, cap_x2: u16) -> String {
+    format!("{}/{}", half(used_x2), half(cap_x2))
+}
+
+/// Reads a supply typed as "used/available" or just "used" (then the
+/// available supply is `cap_x2`), in half units.
+pub fn parse_supply(text: &str, cap_x2: u16) -> Option<(u16, u16)> {
+    let text = text.replace(' ', "");
+    let (used, cap) = match text.split_once('/') {
+        Some((u, c)) => (parse_half(u)?, parse_half(c)?),
+        None => (parse_half(&text)?, cap_x2),
+    };
+    (used <= MAX_SUPPLY_X2 && cap <= MAX_SUPPLY_X2).then_some((used, cap))
 }
 
 /// Reads a supply written by [`half`].
@@ -312,14 +531,59 @@ fn parse_step(line: &str, n: usize) -> Result<Step, Error> {
     let mut parts = main.split_whitespace();
     let (Some(_time), Some(frame), Some(supply)) = (parts.next(), parts.next(), parts.next()) else { return Err(Error::BadStep(n)) };
     let frame: u32 = frame.parse().map_err(|_| Error::BadStep(n))?;
+    let (supply, manual_supply) = match supply.strip_suffix('*') {
+        Some(s) => (s, true),
+        None => (supply, false),
+    };
     let (used, cap) = supply.split_once('/').ok_or(Error::BadStep(n))?;
     let (supply_x2, cap_x2) = (parse_half(used).ok_or(Error::BadStep(n))?, parse_half(cap).ok_or(Error::BadStep(n))?);
-    let name = parts.collect::<Vec<_>>().join(" ");
+    let rest = parts.collect::<Vec<_>>().join(" ");
+    // The item, then what happened to it in brackets: "Nexus [lost 14520]".
+    let (name, tag) = match rest.split_once('[') {
+        Some((name, tag)) => (name.trim().to_owned(), Some(tag.trim_end().trim_end_matches(']').trim())),
+        None => (rest.clone(), None),
+    };
     if name.is_empty() {
         return Err(Error::BadStep(n));
     }
     let (item, level) = item_from_name(&name).ok_or_else(|| Error::UnknownItem(n, name.clone()))?;
-    Ok(Step { frame, supply_x2, cap_x2, item, level, note })
+    let (status, end_frame) = match tag {
+        Some(tag) => parse_status_tag(tag).ok_or(Error::BadStep(n))?,
+        None => (Status::Ok, None),
+    };
+    Ok(Step { frame, supply_x2, cap_x2, manual_supply, item, level, note, status, end_frame })
+}
+
+/// What happened to an order, as written after its item: `cancelled 4567`,
+/// `lost 9800`, `rejected`, `supply blocked`, `impossible`. `None` for an
+/// order carried out.
+fn status_tag(status: Status, end: Option<u32>) -> Option<String> {
+    let at = |word: &str| end.map_or(word.to_owned(), |f| format!("{word} {f}"));
+    match status {
+        Status::Ok => None,
+        Status::Cancelled => Some(at("cancelled")),
+        Status::Lost => Some(at("lost")),
+        Status::Rejected => Some("rejected".into()),
+        Status::SupplyBlocked => Some("supply blocked".into()),
+        Status::Impossible => Some("impossible".into()),
+    }
+}
+
+/// Reads what [`status_tag`] writes.
+fn parse_status_tag(tag: &str) -> Option<(Status, Option<u32>)> {
+    let (word, frame) = match tag.rsplit_once(' ') {
+        Some((w, f)) if f.chars().all(|c| c.is_ascii_digit()) => (w, Some(f.parse().ok()?)),
+        _ => (tag, None),
+    };
+    let status = match word {
+        "cancelled" => Status::Cancelled,
+        "lost" => Status::Lost,
+        "rejected" => Status::Rejected,
+        "supply blocked" => Status::SupplyBlocked,
+        "impossible" => Status::Impossible,
+        _ => return None,
+    };
+    Some((status, frame))
 }
 
 /// Name of an item as written in the file: the game's English name, with the
@@ -448,7 +712,15 @@ mod tests {
     use super::*;
 
     fn sample() -> BoFile {
+        let mut lost = Step::new(5000, Item::Building(154), 0);
+        lost.status = Status::Lost;
+        lost.end_frame = Some(9000);
+        let mut manual = Step::new(6000, Item::Unit(64), 0);
+        manual.supply_x2 = 40;
+        manual.cap_x2 = 50;
+        manual.manual_supply = true;
         BoFile {
+            origin: Origin::Edited,
             title: "2 Gate Zealot".into(),
             race: Some(Race::Protoss),
             matchup: "PvZ".into(),
@@ -459,9 +731,11 @@ mod tests {
             tags: "early, aggressive".into(),
             notes: "Line one\nLine two with a \\ and a |".into(),
             steps: vec![
-                Step { frame: 1197, supply_x2: 16, cap_x2: 18, item: Item::Building(156), level: 0, note: String::new() },
-                Step { frame: 2941, supply_x2: 24, cap_x2: 34, item: Item::Unit(65), level: 0, note: "To the natural | fast".into() },
-                Step { frame: 9000, supply_x2: 61, cap_x2: 100, item: Item::Upgrade(0), level: 2, note: String::new() },
+                Step { supply_x2: 16, cap_x2: 18, ..Step::new(1197, Item::Building(156), 0) },
+                Step { supply_x2: 24, cap_x2: 34, note: "To the natural | fast".into(), ..Step::new(2941, Item::Unit(65), 0) },
+                lost,
+                manual,
+                Step { supply_x2: 61, cap_x2: 100, ..Step::new(9000, Item::Upgrade(0), 2) },
             ],
             ..Default::default()
         }
@@ -474,6 +748,9 @@ mod tests {
         assert!(text.starts_with("BuildBase build-order 1\n"));
         assert!(text.contains("0:50    1197   8/9     Pylon\n"), "{text}");
         assert!(text.contains("30.5/50"), "{text}");
+        assert!(text.contains("Nexus [lost 9000]\n"), "{text}");
+        assert!(text.contains("20/25*"), "{text}");
+        assert!(text.contains("origin = edited\n"), "{text}");
         assert_eq!(BoFile::parse(&text).unwrap(), f);
     }
 
@@ -527,16 +804,52 @@ mod tests {
                 let back = BoFile::parse(&f.to_text()).unwrap();
                 assert_eq!(back, f);
                 let doc = back.to_build_order();
-                let ok: Vec<&Event> = bo.players[i].events.iter().filter(|e| e.status == Status::Ok).collect();
-                assert_eq!(doc.players[0].events.len(), ok.len());
-                for (a, b) in doc.players[0].events.iter().zip(ok) {
-                    assert_eq!((a.frame, a.item, a.level, a.supply_x2), (b.frame, b.item, b.level, b.supply_x2));
+                let all = &bo.players[i].events;
+                assert_eq!(doc.players[0].events.len(), all.len());
+                for (a, b) in doc.players[0].events.iter().zip(all) {
+                    assert_eq!((a.frame, a.item, a.supply_x2), (b.frame, b.item, b.supply_x2));
+                    assert!(a.level == b.level || b.level == 0);
+                    assert_eq!((a.status, a.end_frame), (b.status, b.end_frame));
                     assert_eq!(a.source, b.source, "{:?}", a.item);
                 }
                 checked += 1;
             }
         }
         assert!(checked > 0);
+    }
+
+    #[test]
+    fn supply_is_worked_out_from_the_steps() {
+        let mut f = BoFile { race: Some(Race::Protoss), ..Default::default() };
+        for (frame, id) in [(66, 64), (1350, 156), (1500, 64), (2400, 64)] {
+            let item = if id == 156 { Item::Building(id) } else { Item::Unit(id) };
+            f.insert_step(Step::new(frame, item, 0));
+        }
+        f.recompute_supply();
+        let got: Vec<(u16, u16)> = f.steps.iter().map(|s| (s.supply_x2 / 2, s.cap_x2 / 2)).collect();
+        // The Pylon takes 450 frames: done at 1800.
+        assert_eq!(got, [(4, 9), (5, 9), (5, 9), (6, 17)]);
+        assert!(f.supply_warnings().is_empty());
+        // A typed supply stays, the steps after it count from it, and it is
+        // pointed out when it is not what the steps give.
+        f.steps[2].supply_x2 = 14;
+        f.steps[2].manual_supply = true;
+        f.recompute_supply();
+        assert_eq!((f.steps[2].supply_x2, f.steps[3].supply_x2), (14, 16));
+        assert_eq!(f.supply_warnings(), [SupplyWarning { step: 2, supply_x2: 10, cap_x2: 18 }]);
+        let i = f.move_step(3, 100);
+        assert_eq!((i, f.steps[1].frame), (1, 100));
+    }
+
+    #[test]
+    fn clocks_read_back() {
+        assert_eq!(parse_clock("0:50"), Some(1190));
+        assert_eq!(parse_clock(&clock(2941)), Some(2929));
+        assert_eq!(parse_clock("1:05.5"), Some(1560));
+        assert_eq!(parse_clock("90"), Some(2143));
+        assert_eq!(parse_clock("1:75"), None);
+        assert_eq!(parse_clock("a:00"), None);
+        assert_eq!(parse_clock(""), None);
     }
 
     #[test]

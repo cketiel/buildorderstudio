@@ -13,6 +13,8 @@ use windows::core::{PCSTR, PWSTR, w};
 
 use std::path::PathBuf;
 
+use rep_core::header::Race;
+
 use crate::i18n::{self, Lang};
 use crate::layout::{Options, Orientation, ViewMode};
 use crate::strings as s;
@@ -59,10 +61,18 @@ pub enum Command {
     Recent(usize),
     /// Saves the build order of a player of the active document (index).
     SavePlayer(usize),
+    Undo,
+    Redo,
+    /// Deletes the selected step of a build order.
+    DeleteStep,
+    /// Shows or hides the build order editor.
+    Editor,
+    /// Starts a new build order for a race.
+    NewBo(Race),
 }
 
 /// Commands with a fixed menu ID, in ID order from [`FIRST_ID`].
-const FIXED: [Command; 29] = [
+const FIXED: [Command; 34] = [
     Command::New,
     Command::Open,
     Command::Save,
@@ -86,12 +96,17 @@ const FIXED: [Command; 29] = [
     Command::Toggle(Filter::Buildings),
     Command::Toggle(Filter::Research),
     Command::Toggle(Filter::Cancelled),
+    Command::Toggle(Filter::Failed),
     Command::Durations,
     Command::ZoomIn,
     Command::ChangeFolder,
     Command::NewWindow,
     Command::Explorer,
     Command::Refresh,
+    Command::Undo,
+    Command::Redo,
+    Command::DeleteStep,
+    Command::Editor,
 ];
 const FIRST_ID: u32 = 100;
 const ZOOM_OUT_ID: u32 = 200;
@@ -102,6 +117,9 @@ const TIME_LIMIT_ID: u32 = 300;
 const LANGUAGE_ID: u32 = 400;
 const RECENT_ID: u32 = 500;
 const SAVE_PLAYER_ID: u32 = 600;
+const NEW_BO_ID: u32 = 700;
+/// Races a build order can be started for, in menu order.
+const RACES: [Race; 3] = [Race::Protoss, Race::Terran, Race::Zerg];
 /// Most players a replay has.
 const MAX_PLAYERS: usize = 12;
 
@@ -117,6 +135,7 @@ impl Command {
             Command::Language(l) => LANGUAGE_ID + Lang::ALL.iter().position(|&x| x == l).unwrap_or(0) as u32,
             Command::Recent(i) => RECENT_ID + i as u32,
             Command::SavePlayer(i) => SAVE_PLAYER_ID + i as u32,
+            Command::NewBo(r) => NEW_BO_ID + RACES.iter().position(|&x| x == r).unwrap_or(0) as u32,
             c => FIRST_ID + FIXED.iter().position(|&x| x == c).unwrap_or(0) as u32,
         }
     }
@@ -140,6 +159,7 @@ impl Command {
             _ if (SAVE_PLAYER_ID..SAVE_PLAYER_ID + MAX_PLAYERS as u32).contains(&id) => {
                 Some(Command::SavePlayer((id - SAVE_PLAYER_ID) as usize))
             }
+            _ if (NEW_BO_ID..NEW_BO_ID + RACES.len() as u32).contains(&id) => Some(Command::NewBo(RACES[(id - NEW_BO_ID) as usize])),
             _ => FIXED.get(id.checked_sub(FIRST_ID)? as usize).copied(),
         }
     }
@@ -171,6 +191,7 @@ impl Command {
             Command::Toggle(Filter::Buildings) => t.filter_buildings.into(),
             Command::Toggle(Filter::Research) => t.filter_research.into(),
             Command::Toggle(Filter::Cancelled) => t.filter_cancelled.into(),
+            Command::Toggle(Filter::Failed) => t.filter_failed.into(),
             Command::Durations => t.cmd_durations.into(),
             Command::TimeLimit(i) => s::time_limit(TIME_LIMITS[i]),
             Command::ZoomIn => t.cmd_zoom_in.into(),
@@ -185,6 +206,11 @@ impl Command {
             Command::Refresh => t.cmd_refresh.into(),
             // The menu shows the file's path instead (see `entries`).
             Command::Recent(i) | Command::SavePlayer(i) => format!("&{}", i + 1),
+            Command::Undo => t.cmd_undo.into(),
+            Command::Redo => t.cmd_redo.into(),
+            Command::DeleteStep => t.cmd_delete_step.into(),
+            Command::Editor => t.cmd_editor.into(),
+            Command::NewBo(r) => format!("&{}", crate::shell::race_name(r)),
         }
     }
 
@@ -205,6 +231,7 @@ impl Command {
             Command::Toggle(Filter::Buildings) => "B",
             Command::Toggle(Filter::Research) => "R",
             Command::Toggle(Filter::Cancelled) => "C",
+            Command::Toggle(Filter::Failed) => "F",
             Command::Durations => "D",
             Command::ZoomIn => "+",
             Command::ZoomOut => "−",
@@ -212,6 +239,10 @@ impl Command {
             Command::Shortcuts => "F1",
             Command::Explorer => "Ctrl+B",
             Command::Refresh => "F5",
+            Command::Undo => "Ctrl+Z",
+            Command::Redo => "Ctrl+Y",
+            Command::DeleteStep => "Del",
+            Command::Editor => "F4",
             _ => "",
         }
     }
@@ -220,9 +251,7 @@ impl Command {
     pub fn is_planned(self) -> bool {
         matches!(
             self,
-            Command::New
-                | Command::Save
-                | Command::Print
+            Command::Print
                 | Command::PrintPreview
                 | Command::StudyNew
                 | Command::StudyOpen
@@ -238,6 +267,7 @@ impl Command {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Menu {
     File,
+    Edit,
     Study,
     View,
     Language,
@@ -248,16 +278,19 @@ pub enum Menu {
     Layout,
     /// The players of the active document, to choose whose build order is saved.
     SaveAs,
+    /// The races, to choose the one of a new build order.
+    NewRace,
 }
 
 impl Menu {
-    pub const ALL: [Menu; 5] = [Menu::File, Menu::Study, Menu::View, Menu::Language, Menu::Help];
+    pub const ALL: [Menu; 6] = [Menu::File, Menu::Edit, Menu::Study, Menu::View, Menu::Language, Menu::Help];
 
     /// Title with its `&` mnemonic.
     pub fn title(self) -> &'static str {
         let t = s::tr();
         match self {
             Menu::File => t.menu_file,
+            Menu::Edit => t.menu_edit,
             Menu::Study => t.menu_study,
             Menu::View => t.menu_view,
             Menu::Language => t.menu_language,
@@ -265,6 +298,7 @@ impl Menu {
             Menu::Filters => t.filters,
             Menu::Layout => t.menu_view,
             Menu::SaveAs => t.cmd_save_as,
+            Menu::NewRace => t.cmd_new,
         }
     }
 
@@ -293,7 +327,14 @@ pub struct State {
     pub sidebar: bool,
     pub recent: Vec<PathBuf>,
     /// Players of the active document: name and race.
-    pub players: Vec<(String, rep_core::header::Race)>,
+    pub players: Vec<(String, Race)>,
+    pub can_undo: bool,
+    pub can_redo: bool,
+    /// A step of a build order is selected.
+    pub has_step: bool,
+    /// The active document is a build order (the editor applies to it).
+    pub is_bo: bool,
+    pub editor: bool,
 }
 
 /// An entry of a menu, before it becomes a native menu.
@@ -342,7 +383,7 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
             Entry::Separator,
             item(Command::ChangeFolder),
             Entry::Separator,
-            item(Command::Save),
+            Entry::Item { command: Command::Save, checked: false, radio: false, enabled: st.has_doc },
             if st.players.len() > 1 {
                 Entry::Sub { text: t.cmd_save_as.into(), entries: players(st) }
             } else {
@@ -355,6 +396,12 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
             Entry::Item { command: Command::NewWindow, checked: false, radio: false, enabled: st.has_doc },
             Entry::Item { command: Command::Close, checked: false, radio: false, enabled: st.has_doc },
             item(Command::Exit),
+        ],
+        Menu::Edit => vec![
+            Entry::Item { command: Command::Undo, checked: false, radio: false, enabled: st.can_undo },
+            Entry::Item { command: Command::Redo, checked: false, radio: false, enabled: st.can_redo },
+            Entry::Separator,
+            Entry::Item { command: Command::DeleteStep, checked: false, radio: false, enabled: st.has_step },
         ],
         Menu::Study => vec![
             item(Command::StudyNew),
@@ -372,6 +419,7 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
             let limits = (0..TIME_LIMITS.len()).map(|i| radio(Command::TimeLimit(i), o.time_limit == TIME_LIMITS[i])).collect();
             vec![
                 check(Command::Explorer, st.sidebar),
+                Entry::Item { command: Command::Editor, checked: st.editor && st.is_bo, radio: false, enabled: st.is_bo },
                 item(Command::Refresh),
                 Entry::Separator,
                 radio(Command::View(ViewMode::Common), common),
@@ -385,6 +433,7 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
                 check(Command::Toggle(Filter::Buildings), o.buildings),
                 check(Command::Toggle(Filter::Research), o.research),
                 check(Command::Toggle(Filter::Cancelled), o.cancelled),
+                check(Command::Toggle(Filter::Failed), o.failed),
                 Entry::Separator,
                 check(Command::Durations, o.durations),
                 Entry::Sub { text: t.cmd_time_limit.into(), entries: limits },
@@ -403,6 +452,7 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
             check(Command::Toggle(Filter::Research), o.research),
             Entry::Separator,
             check(Command::Toggle(Filter::Cancelled), o.cancelled),
+            check(Command::Toggle(Filter::Failed), o.failed),
         ],
         Menu::Layout => {
             let common = st.shown == ViewMode::Common;
@@ -413,6 +463,11 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
                 radio(Command::Orientation(Orientation::Vertical), o.orientation == Orientation::Vertical),
                 radio(Command::Orientation(Orientation::Horizontal), o.orientation == Orientation::Horizontal),
             ]
+        }
+        Menu::NewRace => {
+            let mut v = vec![Entry::Note(t.new_race.into()), Entry::Separator];
+            v.extend(RACES.into_iter().map(|r| item(Command::NewBo(r))));
+            v
         }
         Menu::SaveAs => {
             let mut v = vec![Entry::Note(t.save_whose.into()), Entry::Separator];
@@ -539,6 +594,7 @@ mod tests {
         all.extend(Lang::ALL.map(Command::Language));
         all.extend((0..crate::settings::MAX_RECENT).map(Command::Recent));
         all.extend((0..MAX_PLAYERS).map(Command::SavePlayer));
+        all.extend(RACES.map(Command::NewBo));
         let mut ids = std::collections::HashSet::new();
         for c in all {
             assert_ne!(c.id(), 0);
@@ -552,7 +608,7 @@ mod tests {
     fn mnemonics_are_unique() {
         for lang in Lang::ALL {
             let c = lang.catalog();
-            let titles = [c.menu_file, c.menu_study, c.menu_view, c.menu_language, c.menu_help];
+            let titles = [c.menu_file, c.menu_edit, c.menu_study, c.menu_view, c.menu_language, c.menu_help];
             let mut keys: Vec<char> = titles.iter().map(|t| mnemonic(t).expect("mnemonic").to_ascii_lowercase()).collect();
             keys.sort_unstable();
             keys.dedup();

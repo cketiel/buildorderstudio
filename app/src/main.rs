@@ -12,6 +12,7 @@
 //! - [`explorer`]: the folder tree of the side bar;
 //! - [`settings`]: what is kept between sessions, and the folders used;
 //! - [`bo`]: `.bo` build order files;
+//! - [`editor`] and [`editing`]: the build order editor panel and the changes it makes;
 //! - [`layout`]: card positions, computed once per change;
 //! - [`menu`]: commands and the menus that hold them;
 //! - [`view`]: painting of the build order viewer;
@@ -26,6 +27,8 @@
 mod app;
 mod bench;
 mod bo;
+mod editing;
+mod editor;
 mod explorer;
 mod gfx;
 mod i18n;

@@ -115,6 +115,8 @@ pub struct Options {
     pub research: bool,
     /// Also show cancelled orders (dimmed).
     pub cancelled: bool,
+    /// Also show orders the game turned down (as ghost cards).
+    pub failed: bool,
     /// Show how long each item takes, next to the axis.
     pub durations: bool,
     /// Time limit in game seconds (0 = no limit).
@@ -135,6 +137,7 @@ impl Default for Options {
             buildings: true,
             research: true,
             cancelled: false,
+            failed: false,
             durations: false,
             time_limit: 0,
             zoom: 1.0,
@@ -146,7 +149,13 @@ impl Default for Options {
 impl Options {
     /// Tells whether an event passes the current filters.
     pub fn shows(&self, e: &Event, worker: u16) -> bool {
-        let status_ok = e.status == Status::Ok || (self.cancelled && e.status == Status::Cancelled);
+        // A lost item was built, so it always shows (dimmed); a cancelled or
+        // failed one only on request.
+        let status_ok = match e.status {
+            Status::Ok | Status::Lost => true,
+            Status::Cancelled => self.cancelled,
+            Status::Rejected | Status::SupplyBlocked | Status::Impossible => self.failed,
+        };
         let in_time = self.time_limit == 0 || e.frame <= self.time_limit * 1000 / MS_PER_FRAME;
         let cat = match category(e, worker) {
             Category::Worker => self.workers,
@@ -156,6 +165,42 @@ impl Options {
         };
         status_ok && in_time && cat
     }
+
+    /// The events of a player that get a card, each with how many identical
+    /// attempts it stands for: failed orders repeated in a row (seven clicks
+    /// on a Probe with no supply) make a single card. One value per event;
+    /// 0 = no card.
+    pub fn cards_of(&self, events: &[Event], worker: u16) -> Vec<u16> {
+        let mut out = vec![0u16; events.len()];
+        // The card a run of failed attempts adds to, and the run's last frame.
+        let mut run: Option<(usize, u32)> = None;
+        for (i, e) in events.iter().enumerate() {
+            if !self.shows(e, worker) {
+                continue;
+            }
+            if failed(e.status)
+                && let Some((k, last)) = run
+                && events[k].item == e.item
+                && events[k].status == e.status
+                && e.frame - last <= REPEAT_FRAMES
+            {
+                out[k] += 1;
+                run = Some((k, e.frame));
+                continue;
+            }
+            out[i] = 1;
+            run = failed(e.status).then_some((i, e.frame));
+        }
+        out
+    }
+}
+
+/// Failed attempts closer than this (three seconds) join the same card.
+const REPEAT_FRAMES: u32 = 72;
+
+/// The order did not go through: the game turned it down.
+pub fn failed(status: Status) -> bool {
+    matches!(status, Status::Rejected | Status::SupplyBlocked | Status::Impossible)
 }
 
 /// Side or column a card sits in.
@@ -193,6 +238,8 @@ pub struct Card {
     pub lane: Option<usize>,
     /// The icon sits on the right (cards left of a vertical axis).
     pub mirrored: bool,
+    /// Identical failed attempts the card stands for (1 = just this one).
+    pub repeats: u16,
 }
 
 /// Column header (the player's name next to their cards).
@@ -355,7 +402,7 @@ pub fn ordinals(doc: &BuildOrder) -> Vec<Vec<u16>> {
                 }
             };
             let mut totals: std::collections::HashMap<u16, u16> = Default::default();
-            for e in pb.events.iter().filter(|e| e.status == Status::Ok) {
+            for e in pb.events.iter().filter(|e| matches!(e.status, Status::Ok | Status::Lost)) {
                 if let Some(id) = key(e.item) {
                     *totals.entry(id).or_insert_with(|| initial(id)) += 1;
                 }
@@ -364,7 +411,7 @@ pub fn ordinals(doc: &BuildOrder) -> Vec<Vec<u16>> {
             pb.events
                 .iter()
                 .map(|e| match key(e.item) {
-                    Some(id) if e.status == Status::Ok => {
+                    Some(id) if matches!(e.status, Status::Ok | Status::Lost) => {
                         let n = seen.entry(id).or_insert_with(|| initial(id));
                         *n += 1;
                         if totals.get(&id).copied().unwrap_or(0) > 1 { *n } else { 0 }
@@ -396,13 +443,22 @@ fn assign_lanes(doc: &BuildOrder, items: &[Item4]) -> (Vec<Option<usize>>, usize
         .iter()
         .map(|&(_, p, i, side)| {
             let e = &doc.players[p].events[i];
-            if e.status != Status::Ok || e.done_frame <= e.frame {
+            if e.status == Status::Rejected
+                || e.status == Status::SupplyBlocked
+                || e.status == Status::Impossible
+                || e.done_frame <= e.frame
+            {
                 return None;
             }
+            // A lost item keeps its lane until it is known to be gone.
+            let last = match e.status {
+                Status::Lost => e.end_frame.unwrap_or(0).max(e.done_frame),
+                _ => e.done_frame,
+            };
             let ends = &mut ends[(side == Side::Second) as usize];
             // The first free lane; if none is, the one that frees up first.
             let k = ends.iter().position(|&end| end <= e.frame).unwrap_or_else(|| (0..MAX_LANES).min_by_key(|&k| ends[k]).unwrap_or(0));
-            ends[k] = e.done_frame;
+            ends[k] = last;
             used = used.max(k + 1);
             Some(k)
         })
@@ -421,11 +477,12 @@ fn build_common(doc: &BuildOrder, o: &Options, players: &[usize], width: f32, he
 
     // Visible events of both sides, sorted by time.
     let mut items: Vec<Item4> = Vec::new();
+    let mut repeats: Vec<Vec<u16>> = vec![Vec::new(); doc.players.len()];
     for &(p, side) in &sides {
         let pb = &doc.players[p];
-        let worker = data::worker(pb.player.race);
+        repeats[p] = o.cards_of(&pb.events, data::worker(pb.player.race));
         for (i, e) in pb.events.iter().enumerate() {
-            if o.shows(e, worker) {
+            if repeats[p][i] > 0 {
                 items.push((e.frame, p, i, side));
             }
         }
@@ -508,7 +565,7 @@ fn build_common(doc: &BuildOrder, o: &Options, players: &[usize], width: f32, he
         let c = cross_of(side, row);
         let (x, y, w, h) = if horizontal { (t, c, card_w, CARD_H) } else { (c, t, card_w, CARD_H) };
         let mirrored = !horizontal && side == Side::First;
-        layout.cards.push(Card { player: p, event: i, side, x, y, w, h, row, lane: lanes[k], mirrored });
+        layout.cards.push(Card { player: p, event: i, side, x, y, w, h, row, lane: lanes[k], mirrored, repeats: repeats[p][i] });
     }
     let furthest = next_free.iter().flatten().fold(start, |a, &b| a.max(b));
     // End of the game (or of the time limit), so the axis reaches the last minute.
@@ -547,10 +604,10 @@ fn build_separate(doc: &BuildOrder, o: &Options, width: f32, players: &[usize], 
     for (c, &p) in players.iter().enumerate() {
         let x = start + c as f32 * (col_w + gap);
         let pb = &doc.players[p];
-        let worker = data::worker(pb.player.race);
+        let repeats = o.cards_of(&pb.events, data::worker(pb.player.race));
         let mut y = TOP;
-        for (i, e) in pb.events.iter().enumerate() {
-            if o.shows(e, worker) {
+        for (i, &n) in repeats.iter().enumerate() {
+            if n > 0 {
                 layout.cards.push(Card {
                     player: p,
                     event: i,
@@ -562,6 +619,7 @@ fn build_separate(doc: &BuildOrder, o: &Options, width: f32, players: &[usize], 
                     row: 0,
                     lane: None,
                     mirrored: false,
+                    repeats: n,
                 });
                 y += CARD_H + CARD_GAP;
             }
@@ -678,9 +736,10 @@ mod tests {
                 if let Some(i) = pb.events.iter().position(|e| e.item == Item::Unit(worker) && e.status == Status::Ok) {
                     assert_eq!(ord[i], 5);
                 }
-                // Research never gets a number.
+                // Research never gets a number, nor orders that did not go
+                // through (a lost building keeps its number: it was built).
                 for (e, &n) in pb.events.iter().zip(ord) {
-                    if matches!(e.item, Item::Tech(_) | Item::Upgrade(_)) || e.status != Status::Ok {
+                    if matches!(e.item, Item::Tech(_) | Item::Upgrade(_)) || !matches!(e.status, Status::Ok | Status::Lost) {
                         assert_eq!(n, 0);
                     }
                 }

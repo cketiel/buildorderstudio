@@ -7,7 +7,7 @@ This document explains how BuildBase is put together and why. It is meant for co
 
 | Goal | Consequence |
 | --- | --- |
-| A single small executable | No installer, no runtime, no DLLs of its own. Target under 1 MB (currently ~980 KB). |
+| A single small executable | No installer, no runtime, no DLLs of its own. Target under 1 MB (currently ~1.03 MB, slightly over since the editor). |
 | Instant startup | A replay on screen in under 100 ms. |
 | Smooth scrolling | 60 fps or more on every replay of the corpus. |
 | Our own code | Everything specific to StarCraft is written in this repository. Third-party crates are limited to decompression and the Windows API bindings. |
@@ -67,6 +67,7 @@ bytes ─► container ─► header ─► commands ─► build_order ─► B
 | `commands.rs` | The length of **every** known opcode, including Remastered variants, so unneeded commands can be skipped. Only build-related commands are decoded. No allocation per command. |
 | `data.rs` | Static tables of units, buildings, techs and upgrades for the three races. |
 | `build_order.rs` | Turns commands into a build order, filtering what the game would have rejected (see below). |
+| `tech.rs` | The tech tree (from BWAPI's requirements) and a check of a build order against it: used to correct the replay heuristics and to refuse edits that break it. |
 | `lib.rs` | `parse()`, the single entry point, and the typed `Error`. The reader never panics on bad input. |
 
 ### Build order heuristics
@@ -93,7 +94,9 @@ always kept.
 | `window.rs` | Window creation, the window procedure, popup menus and the file and folder dialogs (`IFileOpenDialog`). |
 | `shell.rs` | The window around the viewer: menu bar, activity bar, side bar with the details of the selected file, splitter, tabs, start page and status bar. |
 | `explorer.rs` | The folder tree of the side bar, with one or more roots (replays folder, library): folders read when expanded, refresh, keyboard movement. |
-| `bo.rs` | `.bo` build order files: reading, writing, conversion from a replay player and to a one-player build order for the viewer. |
+| `bo.rs` | `.bo` build order files: reading, writing, conversion from a replay player and to a one-player build order for the viewer, and the supply worked out from the steps. |
+| `editor.rs` | The build order editor panel: layout, painting, the text field drawn by the application (caret, selection, clipboard) and the item palette. |
+| `editing.rs` | The changes the editor and the Edit menu make to a `.bo` document: undo and redo, new build orders, saving and closing with unsaved changes. |
 | `settings.rs` | Settings kept between sessions (`%APPDATA%\BuildBase\settings.ini`) and the folders used, found through `SHGetKnownFolderPath`. |
 | `menu.rs` | Commands, the menus that hold them and their native popup menus (dark through `uxtheme`). |
 | `layout.rs` | Card positions in both orientations, computed once per change (replay, filters, zoom, size), never per frame. |

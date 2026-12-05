@@ -24,6 +24,7 @@ pub mod container;
 pub mod data;
 pub mod decompress;
 pub mod header;
+pub mod tech;
 pub mod text;
 
 /// Parses a complete replay held in memory and returns its build order.

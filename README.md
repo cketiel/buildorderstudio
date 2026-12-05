@@ -63,9 +63,13 @@ link each line to the professional games that played it. See the [roadmap](#road
   technology, chevron = upgrade) and **a number on the icon** that tells which one it is: the second
   Gateway, the third Zealot. The starting units count, so the first Nexus ordered is number 2.
 - **Durations** on demand, in the colour of the kind of item: a dashed line while it is being made and a
-  diamond where it is done.
-- **Filters** for workers (hidden by default), units, buildings, research and cancelled orders, plus a
-  time limit. When the toolbar is short of room it groups its controls into drop-down buttons, so they
+  diamond where it is done. A cancelled or lost order shows its full planned time, an ✕ where it stopped
+  and the rest in grey.
+- **Lost buildings**: a building placed again on the same spot shows the first one was destroyed; it
+  stays, dimmed, with when it was gone by.
+- **Filters** for workers (hidden by default), units, buildings, research, cancelled orders and failed
+  attempts (orders the game turned down, shown as ghost cards, with `×N` for identical attempts in a
+  row), plus a time limit. When the toolbar is short of room it groups its controls into drop-down buttons, so they
   are all always there.
 - **Order details** on hover: time and frame, duration, estimated completion, supply, cost and source
   command.
@@ -73,10 +77,20 @@ link each line to the professional games that played it. See the [roadmap](#road
   small text file you can read, compare and share, and `.bo` files open in their own tab like replays.
   They are saved by default in your library, `Documents\BuildBase\Build orders`, which the explorer
   shows below the replays folder. The format is described in [docs/FILE-FORMATS.md](docs/FILE-FORMATS.md).
-- **Menus** for files, studies, view, language and help. Editing, printing and studies have their place
+- **A build order editor**, in the manner of Visual Studio's Properties window: next to an open `.bo`
+  it shows the build order's title, matchup, tags and notes, the selected step (its time and note) and
+  a palette with the race's units, buildings and research; clicking an item adds it after the selected
+  step. The supply is worked out from the steps and can be typed by hand; a supply that looks wrong is
+  pointed out, never blocked. Drag a card to move its step to another moment. Edits that break the tech
+  tree (a Gateway before any Pylon is finished) are not made. Undo and Redo, and a dot on the tab until
+  it is saved. **File → New** (`Ctrl+N`) starts a build order from scratch for a race.
+- **Faithful, edited or hand-made**: a replay is never edited (its tab explains why and offers to save
+  it as `.bo`). A `.bo` saved from a replay is faithful to it, keeps every order with what happened to
+  it, and says it was edited from its first change; one written by hand says so too.
+- **Menus** for files, editing, studies, view, language and help. Printing and studies have their place
   in the menus and will follow.
 - **Remembers** the language, the replays folder, the side bar and the recent files between sessions.
-- **A single executable** of about 980 KB: no installer, no runtime and no DLLs of its own.
+- **A single executable** of about 1 MB: no installer, no runtime and no DLLs of its own.
 - **Fast**: a replay on screen in under 100 ms, parsed in about half a millisecond, and smooth
   scrolling on every replay tested. See [docs/METRICS.md](docs/METRICS.md).
 - **Multilingual**: English and Spanish, with more languages on the way.
@@ -99,6 +113,10 @@ another folder.
 To keep a player's build order, use **File → Save as…** (`Ctrl+Shift+S`) and choose the player: it is
 saved as a `.bo` file, which opens like a replay, from the explorer, `Ctrl+O` or the command line.
 
+A `.bo` opens with the editor on the right (`F4` hides or shows it). Click a card to select its step,
+change its time (`m:ss`) or write a note, add steps from the palette, and press `Ctrl+S` to save.
+`Ctrl+N` starts an empty build order: choose the race and add its steps one by one.
+
 You can also press `Ctrl+O` to open a replay from anywhere, drag replays onto the window, use
 **Open with…** from File Explorer, or pass them on the command line:
 
@@ -113,7 +131,7 @@ buildbase.exe "C:\Replays\game.rep"
 | Switch between the shared and separate views | `V` |
 | Vertical or horizontal timeline | `O` |
 | Show or hide workers, units, buildings, research | `W`, `U`, `B`, `R` |
-| Show cancelled orders | `C` |
+| Show cancelled orders, failed attempts | `C`, `F` |
 | Show durations | `D` |
 | Time limit (4, 6, 8, 10 or 15 minutes) | `T` |
 | Show or hide a player | `1`–`8` |
@@ -122,6 +140,10 @@ buildbase.exe "C:\Replays\game.rep"
 | Scroll | Wheel, arrows, `Page Up`, `Page Down`, `Home`, `End` |
 | Open a replay or build order, close its tab | `Ctrl+O`, `Ctrl+W` |
 | Save a player's build order as `.bo` | `Ctrl+Shift+S` |
+| New build order, save it | `Ctrl+N`, `Ctrl+S` |
+| Undo, redo | `Ctrl+Z`, `Ctrl+Y` |
+| Delete the selected step, clear the selection | `Del`, `Esc` |
+| Show or hide the build order editor | `F4` |
 | Next or previous tab | `Ctrl+Tab`, `Ctrl+Shift+Tab` |
 | Show or hide the explorer | `Ctrl+B` |
 | Move in the explorer, open the file | Arrows, `Enter` (or double click) |
@@ -153,7 +175,9 @@ heuristics:
 - missing larvae;
 - missing supply;
 - repeated placements;
-- orders cancelled later (kept, but marked).
+- orders cancelled later (kept, but marked);
+- buildings placed again on the same spot (the first one was lost);
+- orders that break the tech tree (BWAPI's requirements, in `rep-core/src/tech.rs`).
 
 The game is not simulated, so supply and completion times are **estimates**, exact in the early game.
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes the reader pipeline, the rendering and the
@@ -252,6 +276,7 @@ cargo run --release -p rep-core --example header -- tests\corpus\scr121_1v1_pvz_
 | `scripts\bench-render.ps1` | Measures frames per second while scrolling through the whole corpus |
 | `scripts\capture-window.ps1` | Opens a replay (or the start page) and saves a screenshot of the window |
 | `scripts\make-icons.ps1` | Rebuilds the icon atlas and `app/src/icon_map.rs` |
+| `scripts/match-icon.py` | Adapts an image to the style of the game icons (needs Pillow; see docs/ICONS.md) |
 | `scripts\make-app-icon.ps1` | Draws the application icon |
 | `scripts\make-reference.ps1` | Regenerates screp's reference output for the tests |
 
@@ -290,7 +315,7 @@ cargo test --workspace
 - [ ] Translated unit and upgrade names
 - [ ] Prebuilt releases
 - [x] Save and open build orders in BuildBase's own `.bo` format
-- [ ] Edit build orders, and create them from scratch
+- [x] Edit build orders, and create them from scratch
 - [ ] Print view
 - [ ] Studies: repertoires of build orders organised by race and matchup
 - [ ] Smart replay search to build a repertoire from a set of replays
@@ -328,8 +353,8 @@ These projects were consulted as **documentation**. None of their code, librarie
 part of BuildBase:
 
 - **[BWAPI](https://github.com/bwapi/bwapi)**: reference for game data such as the costs, build times,
-  supply and requirements of units, buildings, techs and upgrades. We transcribed those values into our
-  own tables; BuildBase does not use BWAPI's DLLs or link to it in any way.
+  supply and requirements of units, buildings, techs and upgrades (the tech tree). We transcribed those
+  values into our own tables; BuildBase does not use BWAPI's DLLs or link to it in any way.
 - **[screp](https://github.com/icza/screp)**: reference for the replay file format and the command
   table, which guided our own reader. The screp executable is used only during development, optionally,
   to generate the reference output that our tests compare against. It is not part of the application.

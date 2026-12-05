@@ -1,8 +1,8 @@
 # File formats and workspace
 
 > **Status:** `.bo` version 1 is implemented: BuildBase saves a player's build order from a replay
-> (**File → Save as…**) and opens `.bo` files in a tab. Editing, studies (`.bos`) and variations are
-> still a design that later versions will follow.
+> (**File → Save as…**), opens `.bo` files in a tab, edits them and creates them from scratch. Studies
+> (`.bos`) and variations are still a design that later versions will follow.
 
 BuildBase works with three kinds of files:
 
@@ -77,6 +77,7 @@ UTF-8 text, one fact per line, readable and easy to compare between versions:
 
 ```text
 BuildBase build-order 1
+origin = replay
 title = 2 Gate Zealot
 race = Protoss
 matchup = PvZ
@@ -93,18 +94,29 @@ notes = Pressure before the natural finishes.
 1:22    1954   9/17    Gateway
 1:47    2566   11/17   Gateway
 2:03    2941   12/17   Zealot  | First Zealot to the natural
+2:04    2950   13/17   Zealot [supply blocked]
+5:23    7786   25/33   Nexus [lost 14520]
 ```
 
 - The first line names the format and its version, so later versions can read older files.
+- `origin` says where the build order comes from: `replay` (saved from a replay and untouched: the
+  game's own orders), `edited` (saved from a replay and changed since, so it no longer holds the game's
+  original values) or `scratch` (written by hand). BuildBase turns `replay` into `edited` on the first
+  change. A file without the key is `replay` if it names a replay, `scratch` otherwise.
 - Header keys: `title`, `race`, `matchup`, `player` (whose orders they are), `map`, `replay` (the file
   the build order comes from), `length` (that game's length in frames), `tags` and `notes`. Values are
   one line each; a line break is written `\n` and a backslash `\\`. Empty keys are left out.
 - Each step is `time frame supply/cap item`, optionally followed by `| note` (a `|` inside a note is
   written `\|`). `frame` is the exact moment; `time` is there for people reading the file and is
-  recomputed on save. A single zergling's half supply is written `.5`.
+  recomputed on save. A single zergling's half supply is written `.5`. A `*` after the supply
+  (`12/17*`) means the user typed it: it is kept, and the steps after it count from it.
+- What happened to an order in the game follows its item in brackets: `[cancelled <frame>]`,
+  `[lost <frame>]` (a building placed again on the same spot later, so it was gone by that frame),
+  `[rejected]`, `[supply blocked]` or `[impossible]`. Steps without brackets went through.
 - Items use the game's English names; a 3-level upgrade carries its level after the name
   (`Protoss Ground Weapons 2`). Completion times are not stored: they come from the game's
-  production times. Saving from a replay keeps only the orders the game accepted.
+  production times. Saving from a replay keeps every order, with what happened to it, so the file shows
+  the same as the replay.
 - **Variations** (the ChessBase-like tree of the roadmap) will be blocks such as
   `[variation "vs 9 pool" from 4]`, whose steps replace the main line from step 4 on, and which can nest.
 - Unknown keys and sections are kept when the file is saved again, so a newer version's additions are
@@ -136,7 +148,7 @@ replay = ../Replays/Krasnov - Apolo - 1.rep
 
 1. ✅ Save a player's build order from a replay as `.bo` (**File → Save as…**), and open `.bo` files in
    a tab.
-2. Edit a build order (steps, notes) and create one from scratch.
+2. ✅ Edit a build order (steps, notes) and create one from scratch.
 3. Studies: create, open, add build orders, virtual folders; the Study panel shows the tree.
 4. Export and import `.bosz`; locate missing references.
 5. Variations.

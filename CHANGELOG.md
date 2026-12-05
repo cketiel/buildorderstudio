@@ -33,8 +33,37 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `.bo` files open in a tab of their own (explorer, details, `Ctrl+O`, drop and command line), with
   their title, matchup and steps in the details panel.
 - The explorer shows the library (`Documents\BuildBase`) as a second root once it exists.
+- A build order editor next to `.bo` documents (`F4`): title, matchup, tags and notes; the selected
+  step's time and note; and a palette of the race's units, buildings and research that adds steps after
+  the selected one. The supply is worked out from the steps, and a step of a hidden kind shows its filter.
+- **File → New** (`Ctrl+N`) starts a build order from scratch for a race; **Save** (`Ctrl+S`) writes
+  it, asking where the first time.
+- An Edit menu with Undo (`Ctrl+Z`), Redo (`Ctrl+Y`) and Delete the step (`Del`).
+- A dot on the tab of a changed build order, and a question before closing it unsaved.
+- Where a build order comes from: a `.bo` saved from a replay is **faithful** to it and keeps every
+  order with what happened to it (cancelled, lost, turned down); its first change marks it **edited**
+  (Undo brings it back); a build order written by hand says so. The editor shows a banner and the
+  heading a badge. A replay is never edited: its tab explains why and offers **Save as .bo…**.
+- The tech tree (`rep-core/src/tech.rs`, following BWAPI): an edit that breaks it, such as a Gateway
+  before any Pylon is finished or a Citadel of Adun without a Cybernetics Core, is not made, and the
+  status bar says why. The editor also points out the selected step's problems.
+- The supply of a step can be typed in the editor (`12/17`; empty works it out again). The steps after
+  it count from it, and a supply that is not what the steps give is pointed out, never blocked.
+- Drag a step's card along the timeline to move it to another moment; a line shows the time, red when
+  the tech tree does not allow it.
+- A filter of failed attempts (`F`, off by default): orders the game turned down show as ghost cards
+  (dashed outline, the reason), and identical attempts in a row make one card with `×N`.
+- Buildings that were lost: a building placed again on the same spot shows the first one was destroyed
+  (or never placed). It stays, dimmed, with its number and when it was gone by.
+- Durations of cancelled and lost orders: the full planned time, an ✕ where it stopped, the rest in
+  grey up to a hollow diamond, and both times on hover.
+- A Lurker icon (the game's icon set has none; it showed Lurker Aspect's), made from the Remastered
+  wireframe to match the others: docs/ICONS.md.
 
 ### Changed
+
+- Replays: buildings marked as cancelled that a later order needed (research at an Armory) are given
+  back, and morphs repeated with nothing left to morph from are marked as turned down.
 
 - The timeline starts at 0:00 with a short dashed lead to the first order, instead of empty space.
 - Cards use their player's colour for the outline and stripe; the kind of item is a small shape.

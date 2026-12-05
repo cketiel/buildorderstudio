@@ -25,6 +25,7 @@ use std::path::{Path, PathBuf};
 
 use rep_core::header::Race;
 use windows::Win32::Graphics::Direct2D::Common::D2D_RECT_F;
+use windows::Win32::Graphics::DirectWrite::IDWriteTextFormat;
 
 use crate::explorer::{self, Explorer, Kind};
 use crate::gfx::{Gfx, Painter, rect, rgba};
@@ -103,7 +104,7 @@ impl StartItem {
 
     /// The action only reserves its place for now.
     pub fn is_planned(self) -> bool {
-        matches!(self, StartItem::NewBuildOrder | StartItem::OpenStudy | StartItem::NewStudy)
+        matches!(self, StartItem::OpenStudy | StartItem::NewStudy)
     }
 
     fn texts(self, replays: &Path) -> (String, String, &'static str) {
@@ -173,6 +174,8 @@ pub struct Input<'a> {
     pub details: bool,
     pub tabs: &'a [Tab],
     pub recent: usize,
+    /// The active document shows the build order editor.
+    pub editor: bool,
 }
 
 /// Positions of everything outside the viewer.
@@ -191,6 +194,8 @@ pub struct Rects {
     /// Document area: tabs and viewer, or the start page.
     pub doc: D2D_RECT_F,
     pub viewer: D2D_RECT_F,
+    /// The build order editor, right of the viewer.
+    pub editor: Option<D2D_RECT_F>,
     pub start: Vec<(StartItem, D2D_RECT_F)>,
     pub recent: Vec<(usize, D2D_RECT_F)>,
     pub status: D2D_RECT_F,
@@ -272,6 +277,11 @@ pub fn layout(g: &Gfx, inp: &Input, width: f32, height: f32) -> Rects {
             x += w;
         }
         r.viewer = rect(doc_left, body_top + TABS_H, width, body_bottom);
+        if inp.editor {
+            let left = (width - crate::editor::PANEL_W).max(doc_left + VIEWER_MIN / 2.0);
+            r.editor = Some(rect(left, body_top + TABS_H, width, body_bottom));
+            r.viewer.right = left;
+        }
     }
     r
 }
@@ -516,17 +526,27 @@ fn paint_sidebar(p: &Painter, g: &Gfx, st: &State, side: D2D_RECT_F) {
 }
 
 /// Small centred text that wraps over several lines.
-fn paint_wrapped(p: &Painter, g: &Gfx, text: &str, r: D2D_RECT_F) {
+pub fn paint_wrapped(p: &Painter, g: &Gfx, text: &str, r: D2D_RECT_F) {
+    paint_wrapped_in(p, g, text, r, &g.fonts.small_center, FAINT);
+}
+
+/// Like [`paint_wrapped`], with its own format and colour. A `\n` starts a
+/// new line.
+pub fn paint_wrapped_in(p: &Painter, g: &Gfx, text: &str, r: D2D_RECT_F, format: &IDWriteTextFormat, color: u32) {
     // Words are split into lines that fit the width.
     let f = &g.fonts;
     let mut lines: Vec<String> = Vec::new();
-    for word in text.split(' ') {
-        match lines.last_mut() {
-            Some(l) if g.measure(&format!("{l} {word}"), &f.small) <= r.right - r.left => {
-                l.push(' ');
-                l.push_str(word);
+    for paragraph in text.split('\n') {
+        let start = lines.len();
+        for word in paragraph.split(' ') {
+            let in_paragraph = lines.len() > start;
+            match lines.last_mut() {
+                Some(l) if in_paragraph && g.measure(&format!("{l} {word}"), &f.small) <= r.right - r.left => {
+                    l.push(' ');
+                    l.push_str(word);
+                }
+                _ => lines.push(word.to_owned()),
             }
-            _ => lines.push(word.to_owned()),
         }
     }
     for (i, l) in lines.iter().enumerate() {
@@ -534,7 +554,7 @@ fn paint_wrapped(p: &Painter, g: &Gfx, text: &str, r: D2D_RECT_F) {
         if y + 17.0 > r.bottom {
             break;
         }
-        p.text(l, &f.small_center, rect(r.left, y, r.right, y + 17.0), rgba(FAINT, 1.0));
+        p.text(l, format, rect(r.left, y, r.right, y + 17.0), rgba(color, 1.0));
     }
 }
 

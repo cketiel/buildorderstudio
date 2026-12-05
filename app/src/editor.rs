@@ -1,0 +1,645 @@
+//! The build order editor: a panel at the right of the viewer, shown for
+//! `.bo` documents, in the manner of Visual Studio's Properties window.
+//!
+//! From top to bottom it holds where the build order comes from, its own
+//! fields (title, matchup, tags, notes), the selected step (time, supply and
+//! note, with any warning) and a palette of the race's items: clicking one
+//! adds it as a step after the selected one.
+//!
+//! A replay is not edited: for a replay tab the panel says why and offers to
+//! save a player's build order as a `.bo` file.
+//!
+//! Text is typed into one field at a time, drawn here and fed by `WM_CHAR`:
+//! Enter or leaving the field keeps the change, Escape drops it.
+
+use rep_core::build_order::Item;
+use rep_core::data::{self, Kind};
+use rep_core::header::Race;
+use windows::Win32::Foundation::{HANDLE, HGLOBAL};
+use windows::Win32::Graphics::Direct2D::Common::D2D_RECT_F;
+use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, GetClipboardData, OpenClipboard, SetClipboardData};
+use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
+use windows::Win32::System::Ole::CF_UNICODETEXT;
+use windows::Win32::UI::Input::KeyboardAndMouse::*;
+
+use crate::bo::{self, BoFile};
+use crate::gfx::{Gfx, Painter, rect, rgba};
+use crate::strings as s;
+use crate::theme::*;
+
+/// Width of the panel, in logical pixels.
+pub const PANEL_W: f32 = 300.0;
+/// Height of a field row.
+const ROW_H: f32 = 30.0;
+const PAD: f32 = 14.0;
+/// Width of the field labels.
+const LABEL_W: f32 = 74.0;
+/// Size of a palette cell.
+const CELL: f32 = 40.0;
+/// Height of the warning under the supply (two lines).
+const WARN_H: f32 = 36.0;
+/// Height of the selected step's rows (icon, time, supply, warning, note, buttons).
+const STEP_H: f32 = 40.0 + 3.0 * (ROW_H + 4.0) + WARN_H + 40.0;
+/// Units that are not ordered on their own.
+const NOT_ORDERED: [u16; 1] = [14];
+
+/// A text field of the panel.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Field {
+    Title,
+    Matchup,
+    Tags,
+    Notes,
+    Time,
+    Supply,
+    Note,
+}
+
+/// Groups of the palette.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Group {
+    Units,
+    Buildings,
+    Research,
+}
+
+impl Group {
+    const ALL: [Group; 3] = [Group::Units, Group::Buildings, Group::Research];
+
+    fn label(self) -> &'static str {
+        let t = s::tr();
+        match self {
+            Group::Units => t.group_units,
+            Group::Buildings => t.group_buildings,
+            Group::Research => t.group_research,
+        }
+    }
+}
+
+/// What is under the pointer in the panel.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Hit {
+    Field(Field),
+    Group(Group),
+    /// An item of the palette.
+    Item(Item),
+    Delete,
+    Duplicate,
+    /// Save a replay's build order as `.bo` (replay tabs).
+    SaveAsBo,
+    /// Anywhere else in the panel.
+    Panel,
+}
+
+/// What a key did to the field being edited.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum KeyResult {
+    /// The key was used.
+    Handled,
+    /// Keep the value (Enter).
+    Commit,
+    /// Keep the value and go to the next field (Tab).
+    Next,
+    /// Drop the change (Escape).
+    Cancel,
+    /// Not a key of the field.
+    Ignored,
+}
+
+/// State of the panel.
+pub struct Editor {
+    pub group: Group,
+    /// Field being edited, if any.
+    pub focus: Option<Field>,
+    /// Text of that field.
+    pub text: String,
+    /// Caret and the other end of the selection, as byte offsets.
+    pub caret: usize,
+    pub anchor: usize,
+    /// The text cannot be kept as it is (a time that does not read).
+    pub invalid: bool,
+    /// Scroll offset of the panel.
+    pub scroll: f32,
+}
+
+impl Default for Editor {
+    fn default() -> Self {
+        Self { group: Group::Units, focus: None, text: String::new(), caret: 0, anchor: 0, invalid: false, scroll: 0.0 }
+    }
+}
+
+/// Positions of the panel's parts, from [`layout`].
+#[derive(Default)]
+pub struct Rects {
+    pub panel: D2D_RECT_F,
+    pub hits: Vec<(Hit, D2D_RECT_F)>,
+    /// Section headings: text and the top of the section.
+    headings: Vec<(String, f32)>,
+    /// Read-only rows: label, value, top.
+    rows: Vec<(&'static str, String, f32)>,
+    /// The selected step's icon and name row.
+    step_row: Option<(Item, String, f32)>,
+    /// A hint under a section: text and its rectangle.
+    hints: Vec<(&'static str, D2D_RECT_F)>,
+    /// Where the build order comes from: text, colour and rectangle.
+    banner: Option<(&'static str, u32, D2D_RECT_F)>,
+    /// Warnings about the selected step: text, colour and rectangle.
+    warnings: Vec<(String, u32, D2D_RECT_F)>,
+    /// Height of everything, to clamp the scroll.
+    pub content_h: f32,
+}
+
+/// Items of a race in a group of the palette, in the order of the tables.
+pub fn palette(race: Race, group: Group) -> Vec<Item> {
+    match group {
+        Group::Units => data::UNITS
+            .iter()
+            .filter(|d| d.race == race && d.kind == Kind::Unit && !NOT_ORDERED.contains(&d.id))
+            .map(|d| Item::Unit(d.id))
+            .collect(),
+        Group::Buildings => {
+            data::UNITS.iter().filter(|d| d.race == race && d.kind == Kind::Building).map(|d| Item::Building(d.id)).collect()
+        }
+        Group::Research => data::TECHS
+            .iter()
+            .filter(|d| d.race == race)
+            .map(|d| Item::Tech(d.id))
+            .chain(data::UPGRADES.iter().filter(|d| d.race == race).map(|d| Item::Upgrade(d.id)))
+            .collect(),
+    }
+}
+
+/// Text a field shows when it is not being edited.
+pub fn value(f: &BoFile, step: Option<usize>, field: Field) -> String {
+    let st = step.and_then(|i| f.steps.get(i));
+    match field {
+        Field::Title => f.title.clone(),
+        Field::Matchup => f.matchup.clone(),
+        Field::Tags => f.tags.clone(),
+        Field::Notes => f.notes.replace('\n', " "),
+        Field::Time => st.map_or(String::new(), |s| bo::clock(s.frame)),
+        Field::Supply => st.map_or(String::new(), |s| bo::supply_text(s.supply_x2, s.cap_x2)),
+        Field::Note => st.map_or(String::new(), |s| s.note.clone()),
+    }
+}
+
+/// Height a banner text needs in the panel's width (about 40 characters a
+/// line, plus the padding).
+fn banner_h(text: &str) -> f32 {
+    let lines: usize = text.split('\n').map(|l| l.chars().count().div_ceil(40).max(1)).sum();
+    lines as f32 * 17.0 + 14.0
+}
+
+/// Lays out the panel of a replay tab: why it is not edited, and the button
+/// that saves a player's build order as `.bo`.
+pub fn layout_replay(panel: D2D_RECT_F) -> Rects {
+    let t = s::tr();
+    let mut r = Rects { panel, ..Default::default() };
+    let (x0, x1) = (panel.left + PAD, panel.right - PAD);
+    let mut y = panel.top + 12.0;
+    r.headings.push((t.editor_replay.to_owned(), y));
+    y += 26.0;
+    let h = banner_h(t.editor_replay_text) + 20.0;
+    r.banner = Some((t.editor_replay_text, ACCENT, rect(x0, y, x1, y + h)));
+    y += h + 10.0;
+    r.hits.push((Hit::SaveAsBo, rect(x0, y, x1, y + 30.0)));
+    r.content_h = y + 40.0 - panel.top;
+    r
+}
+
+/// Lays out the panel in `panel` for a build order, with a step selected or
+/// not. `warnings` are the selected step's, with their colours.
+pub fn layout(panel: D2D_RECT_F, f: &BoFile, step: Option<usize>, ed: &Editor, warnings: &[(String, u32)]) -> Rects {
+    let t = s::tr();
+    let mut r = Rects { panel, ..Default::default() };
+    let (x0, x1) = (panel.left + PAD, panel.right - PAD);
+    let mut y = panel.top + 12.0 - ed.scroll;
+    let field_row = |r: &mut Rects, y: &mut f32, field: Field| {
+        r.hits.push((Hit::Field(field), rect(x0 + LABEL_W, *y, x1, *y + ROW_H - 4.0)));
+        *y += ROW_H + 4.0;
+    };
+
+    r.headings.push((t.editor_build_order.to_owned(), y));
+    y += 26.0;
+    let (text, color) = match f.origin {
+        bo::Origin::Replay => (t.origin_replay, ACCENT),
+        bo::Origin::Edited => (t.origin_edited, WARNING),
+        bo::Origin::Scratch => (t.origin_scratch, MUTED),
+    };
+    let h = banner_h(text);
+    r.banner = Some((text, color, rect(x0, y, x1, y + h)));
+    y += h + 10.0;
+    for field in [Field::Title, Field::Matchup, Field::Tags, Field::Notes] {
+        field_row(&mut r, &mut y, field);
+    }
+
+    y += 10.0;
+    match step.and_then(|i| f.steps.get(i).map(|st| (i, st))) {
+        Some((i, st)) => {
+            r.headings.push((s::editor_step(i + 1, f.steps.len()), y));
+            y += 26.0;
+            r.step_row = Some((st.item, bo::item_name(st.item, st.level), y));
+            y += 40.0;
+            field_row(&mut r, &mut y, Field::Time);
+            field_row(&mut r, &mut y, Field::Supply);
+            let mut wy = y - 2.0;
+            for (text, color) in warnings.iter().take(2) {
+                r.warnings.push((text.clone(), *color, rect(x0 + LABEL_W, wy, x1, wy + WARN_H / 2.0)));
+                wy += WARN_H / 2.0;
+            }
+            y += WARN_H;
+            field_row(&mut r, &mut y, Field::Note);
+            let half = (x1 - x0 - 8.0) / 2.0;
+            r.hits.push((Hit::Delete, rect(x0, y + 2.0, x0 + half, y + 30.0)));
+            r.hits.push((Hit::Duplicate, rect(x0 + half + 8.0, y + 2.0, x1, y + 30.0)));
+            y += 40.0;
+        }
+        None => {
+            r.headings.push((t.editor_step_none.to_owned(), y));
+            y += 26.0;
+            r.hints.push((t.editor_step_hint, rect(x0, y, x1, y + 40.0)));
+            // As tall as a selected step, so the palette below never moves.
+            y += STEP_H;
+        }
+    }
+
+    y += 10.0;
+    r.headings.push((t.editor_add.to_owned(), y));
+    y += 26.0;
+    let tab_w = (x1 - x0) / 3.0;
+    for (k, g) in Group::ALL.into_iter().enumerate() {
+        let left = x0 + k as f32 * tab_w;
+        r.hits.push((Hit::Group(g), rect(left, y, left + tab_w, y + 26.0)));
+    }
+    y += 34.0;
+    let per_row = ((x1 - x0) / CELL).floor().max(1.0) as usize;
+    let items = palette(f.race(), ed.group);
+    for (k, item) in items.iter().enumerate() {
+        let (cx, cy) = (x0 + (k % per_row) as f32 * CELL, y + (k / per_row) as f32 * CELL);
+        r.hits.push((Hit::Item(*item), rect(cx, cy, cx + CELL - 4.0, cy + CELL - 4.0)));
+    }
+    y += items.len().div_ceil(per_row) as f32 * CELL + 6.0;
+    r.hints.push((t.editor_add_hint, rect(x0, y, x1, y + 40.0)));
+    y += 44.0;
+    r.content_h = y + ed.scroll - panel.top;
+    r
+}
+
+/// What is under the pointer.
+pub fn hit(r: &Rects, x: f32, y: f32) -> Option<Hit> {
+    let p = r.panel;
+    if !(x >= p.left && x < p.right && y >= p.top && y < p.bottom) {
+        return None;
+    }
+    let found = r.hits.iter().find(|(_, b)| x >= b.left && x < b.right && y >= b.top && y < b.bottom).map(|(h, _)| *h);
+    Some(found.unwrap_or(Hit::Panel))
+}
+
+/// Rectangle of a field, if it is laid out.
+pub fn field_rect(r: &Rects, field: Field) -> Option<D2D_RECT_F> {
+    r.hits.iter().find(|(h, _)| *h == Hit::Field(field)).map(|(_, b)| *b)
+}
+
+/// Label of a field.
+fn label(field: Field) -> &'static str {
+    let t = s::tr();
+    match field {
+        Field::Title => t.editor_title,
+        Field::Matchup => t.editor_matchup,
+        Field::Tags => t.editor_tags,
+        Field::Notes => t.editor_notes,
+        Field::Time => t.editor_time,
+        Field::Supply => t.editor_supply,
+        Field::Note => t.editor_note,
+    }
+}
+
+/// Draws the panel.
+pub fn paint(p: &Painter, g: &Gfx, r: &Rects, f: Option<&BoFile>, step: Option<usize>, ed: &Editor, hover: Option<Hit>) {
+    let fonts = &g.fonts;
+    let t = s::tr();
+    let pr = r.panel;
+    p.fill(pr, rgba(PANEL, 1.0));
+    p.fill(rect(pr.left, pr.top, pr.left + 1.0, pr.bottom), rgba(BORDER, 1.0));
+    p.clip(pr);
+    let (x0, x1) = (pr.left + PAD, pr.right - PAD);
+
+    for (text, y) in &r.headings {
+        p.text(text, &fonts.section, rect(x0, *y, x1, *y + 20.0), rgba(MUTED, 1.0));
+    }
+    if let Some((item, name, y)) = &r.step_row {
+        p.fill_round(rect(x0, *y, x0 + 34.0, *y + 34.0), 4.0, rgba(CARD, 1.0));
+        p.icon(*item, rect(x0 + 1.0, *y + 1.0, x0 + 33.0, *y + 33.0), 1.0);
+        p.text(name, &fonts.bold, rect(x0 + 44.0, *y + 6.0, x1, *y + 28.0), rgba(TEXT, 1.0));
+    }
+    for (lab, val, y) in &r.rows {
+        p.text(lab, &fonts.small, rect(x0, *y + 4.0, x0 + LABEL_W, *y + ROW_H - 4.0), rgba(MUTED, 1.0));
+        p.text(val, &fonts.body, rect(x0 + LABEL_W + 8.0, *y + 2.0, x1, *y + ROW_H - 4.0), rgba(TEXT, 1.0));
+    }
+    for (text, b) in &r.hints {
+        crate::shell::paint_wrapped(p, g, text, *b);
+    }
+    if let Some((text, color, b)) = r.banner {
+        p.fill_round(b, 4.0, rgba(color, 0.10));
+        p.fill_round(rect(b.left, b.top, b.left + 3.0, b.bottom), 1.5, rgba(color, 0.9));
+        crate::shell::paint_wrapped_in(p, g, text, rect(b.left + 10.0, b.top + 6.0, b.right - 6.0, b.bottom), &fonts.small, TEXT);
+    }
+    for (text, color, b) in &r.warnings {
+        p.text(&format!("⚠ {text}"), &fonts.small, *b, rgba(*color, 1.0));
+    }
+
+    for &(h, b) in &r.hits {
+        let on = hover == Some(h);
+        match h {
+            Hit::Field(field) => {
+                if let Some(f) = f {
+                    paint_field(p, g, b, field, f, step, ed, on);
+                }
+            }
+            Hit::SaveAsBo => {
+                p.fill_round(b, 5.0, rgba(if on { ACCENT } else { CARD_HOVER }, if on { 0.35 } else { 1.0 }));
+                p.stroke_round(rect(b.left + 0.5, b.top + 0.5, b.right - 0.5, b.bottom - 0.5), 5.0, rgba(ACCENT, 0.8), 1.0);
+                crate::view::centered(p, g, t.editor_save_as_bo, &fonts.body, b, rgba(TEXT, 1.0));
+            }
+            Hit::Group(gr) => {
+                let active = ed.group == gr;
+                let bg = if active {
+                    CARD_HOVER
+                } else if on {
+                    CARD
+                } else {
+                    PANEL
+                };
+                p.fill_round(b, 4.0, rgba(bg, 1.0));
+                if active {
+                    p.fill(rect(b.left + 8.0, b.bottom - 2.0, b.right - 8.0, b.bottom), rgba(ACCENT, 1.0));
+                }
+                crate::view::centered(p, g, gr.label(), &fonts.small, b, rgba(if active { TEXT } else { MUTED }, 1.0));
+            }
+            Hit::Item(item) => {
+                p.fill_round(b, 4.0, rgba(if on { CARD_HOVER } else { CARD }, 1.0));
+                if on {
+                    p.stroke_round(rect(b.left + 0.5, b.top + 0.5, b.right - 0.5, b.bottom - 0.5), 4.0, rgba(ACCENT, 1.0), 1.0);
+                }
+                p.icon(item, rect(b.left + 2.0, b.top + 2.0, b.right - 2.0, b.bottom - 2.0), 1.0);
+            }
+            Hit::Delete | Hit::Duplicate => {
+                let text = if h == Hit::Delete { t.editor_delete } else { t.editor_duplicate };
+                p.fill_round(b, 5.0, rgba(if on { CARD_HOVER } else { CARD }, 1.0));
+                p.stroke_round(rect(b.left + 0.5, b.top + 0.5, b.right - 0.5, b.bottom - 0.5), 5.0, rgba(BORDER, 1.0), 1.0);
+                let color = if h == Hit::Delete && on { DANGER } else { TEXT };
+                crate::view::centered(p, g, text, &fonts.body, b, rgba(color, 1.0));
+            }
+            Hit::Panel => {}
+        }
+    }
+    p.unclip();
+}
+
+/// Draws a text field: its label, its box, and the text with the caret and
+/// the selection when it is being edited.
+#[allow(clippy::too_many_arguments)]
+fn paint_field(p: &Painter, g: &Gfx, b: D2D_RECT_F, field: Field, f: &BoFile, step: Option<usize>, ed: &Editor, hovered: bool) {
+    let fonts = &g.fonts;
+    p.text(label(field), &fonts.small, rect(b.left - LABEL_W, b.top + 4.0, b.left - 6.0, b.bottom), rgba(MUTED, 1.0));
+    let editing = ed.focus == Some(field);
+    p.fill_round(b, 4.0, rgba(if editing { BG } else { CARD }, 1.0));
+    let border = if editing && ed.invalid {
+        DANGER
+    } else if editing {
+        ACCENT
+    } else if hovered {
+        MUTED
+    } else {
+        BORDER
+    };
+    p.stroke_round(rect(b.left + 0.5, b.top + 0.5, b.right - 0.5, b.bottom - 0.5), 4.0, rgba(border, 1.0), 1.0);
+    let inner = rect(b.left + 7.0, b.top, b.right - 7.0, b.bottom);
+    p.clip(inner);
+    if editing {
+        let caret_x = g.measure(&ed.text[..ed.caret], &fonts.body);
+        // Keep the caret in sight when the text is longer than the box.
+        let shift = (caret_x - (inner.right - inner.left - 2.0)).max(0.0);
+        let x = inner.left - shift;
+        if ed.anchor != ed.caret {
+            let (a, c) = (ed.anchor.min(ed.caret), ed.anchor.max(ed.caret));
+            let (xa, xc) = (g.measure(&ed.text[..a], &fonts.body), g.measure(&ed.text[..c], &fonts.body));
+            p.fill(rect(x + xa, b.top + 5.0, x + xc, b.bottom - 5.0), rgba(ACCENT, 0.35));
+        }
+        p.text(&ed.text, &fonts.body, rect(x, b.top + 1.0, x + 4000.0, b.bottom), rgba(TEXT, 1.0));
+        p.fill(rect(x + caret_x, b.top + 6.0, x + caret_x + 1.0, b.bottom - 6.0), rgba(TEXT, 1.0));
+    } else {
+        p.text(&value(f, step, field), &fonts.body, rect(inner.left, b.top + 1.0, inner.right + 4000.0, b.bottom), rgba(TEXT, 1.0));
+    }
+    p.unclip();
+}
+
+impl Editor {
+    /// Starts editing a field with its current text, all of it selected.
+    pub fn begin(&mut self, field: Field, text: String) {
+        self.focus = Some(field);
+        self.caret = text.len();
+        self.anchor = 0;
+        self.text = text;
+        self.invalid = false;
+    }
+
+    /// Stops editing.
+    pub fn end(&mut self) {
+        self.focus = None;
+        self.invalid = false;
+    }
+
+    /// Places the caret at a pointer position `x` inside the field box `b`.
+    pub fn click(&mut self, g: &Gfx, b: D2D_RECT_F, x: f32, extend: bool) {
+        let inner_w = b.right - b.left - 16.0;
+        let caret_x = g.measure(&self.text[..self.caret], &g.fonts.body);
+        let shift = (caret_x - inner_w).max(0.0);
+        let target = x - (b.left + 7.0) + shift;
+        let mut best = (0, f32::MAX);
+        for (i, _) in self.text.char_indices().chain([(self.text.len(), ' ')]) {
+            let d = (g.measure(&self.text[..i], &g.fonts.body) - target).abs();
+            if d < best.1 {
+                best = (i, d);
+            }
+        }
+        self.caret = best.0;
+        if !extend {
+            self.anchor = self.caret;
+        }
+    }
+
+    /// Types a character, replacing the selection.
+    pub fn on_char(&mut self, c: char) {
+        if c.is_control() {
+            return;
+        }
+        self.delete_selection();
+        self.text.insert(self.caret, c);
+        self.caret += c.len_utf8();
+        self.anchor = self.caret;
+        self.invalid = false;
+    }
+
+    /// Handles a key while a field is being edited.
+    pub fn on_key(&mut self, key: VIRTUAL_KEY, ctrl: bool, shift: bool) -> KeyResult {
+        let prev = |s: &str, i: usize| s[..i].char_indices().next_back().map_or(0, |(k, _)| k);
+        let next = |s: &str, i: usize| s[i..].chars().next().map_or(i, |c| i + c.len_utf8());
+        match key {
+            VK_RETURN => return KeyResult::Commit,
+            VK_ESCAPE => return KeyResult::Cancel,
+            VK_TAB => return KeyResult::Next,
+            VK_LEFT | VK_RIGHT | VK_HOME | VK_END => {
+                self.caret = match key {
+                    VK_LEFT if !shift && self.caret != self.anchor => self.caret.min(self.anchor),
+                    VK_RIGHT if !shift && self.caret != self.anchor => self.caret.max(self.anchor),
+                    VK_LEFT => prev(&self.text, self.caret),
+                    VK_RIGHT => next(&self.text, self.caret),
+                    VK_HOME => 0,
+                    _ => self.text.len(),
+                };
+                if !shift {
+                    self.anchor = self.caret;
+                }
+            }
+            VK_BACK | VK_DELETE => {
+                if self.caret == self.anchor {
+                    if key == VK_BACK {
+                        self.anchor = prev(&self.text, self.caret);
+                    } else {
+                        self.anchor = next(&self.text, self.caret);
+                    }
+                }
+                self.delete_selection();
+                self.invalid = false;
+            }
+            _ if ctrl && key == VK_A => {
+                self.anchor = 0;
+                self.caret = self.text.len();
+            }
+            _ if ctrl && (key == VK_C || key == VK_X) => {
+                let (a, c) = (self.anchor.min(self.caret), self.anchor.max(self.caret));
+                if a != c {
+                    set_clipboard(&self.text[a..c]);
+                    if key == VK_X {
+                        self.delete_selection();
+                    }
+                }
+            }
+            _ if ctrl && key == VK_V => {
+                if let Some(text) = get_clipboard() {
+                    self.delete_selection();
+                    let line: String = text.chars().map(|c| if c == '\n' || c == '\r' || c == '\t' { ' ' } else { c }).collect();
+                    self.text.insert_str(self.caret, &line);
+                    self.caret += line.len();
+                    self.anchor = self.caret;
+                    self.invalid = false;
+                }
+            }
+            // Other keys with Ctrl (Ctrl+S, Ctrl+Z…) go to the window.
+            _ if ctrl => return KeyResult::Ignored,
+            _ => return if (0x20..0x80).contains(&key.0) || key.0 >= 0xba { KeyResult::Handled } else { KeyResult::Ignored },
+        }
+        KeyResult::Handled
+    }
+
+    fn delete_selection(&mut self) {
+        let (a, c) = (self.anchor.min(self.caret), self.anchor.max(self.caret));
+        self.text.replace_range(a..c, "");
+        self.caret = a;
+        self.anchor = a;
+    }
+}
+
+/// The field after another one, in the panel's order (Tab).
+pub fn next_field(field: Field, has_step: bool) -> Option<Field> {
+    let order: &[Field] = if has_step {
+        &[Field::Title, Field::Matchup, Field::Tags, Field::Notes, Field::Time, Field::Supply, Field::Note]
+    } else {
+        &[Field::Title, Field::Matchup, Field::Tags, Field::Notes]
+    };
+    let i = order.iter().position(|&f| f == field)?;
+    order.get(i + 1).copied()
+}
+
+/// Text on the clipboard, if any.
+fn get_clipboard() -> Option<String> {
+    unsafe {
+        OpenClipboard(None).ok()?;
+        let text = (|| {
+            let h = GetClipboardData(CF_UNICODETEXT.0 as u32).ok()?;
+            let hg = HGLOBAL(h.0);
+            let p = GlobalLock(hg) as *const u16;
+            if p.is_null() {
+                return None;
+            }
+            let mut len = 0;
+            while *p.add(len) != 0 {
+                len += 1;
+            }
+            let s = String::from_utf16_lossy(std::slice::from_raw_parts(p, len));
+            let _ = GlobalUnlock(hg);
+            Some(s)
+        })();
+        let _ = CloseClipboard();
+        text
+    }
+}
+
+/// Puts text on the clipboard.
+fn set_clipboard(text: &str) {
+    let wide: Vec<u16> = text.encode_utf16().chain([0]).collect();
+    unsafe {
+        if OpenClipboard(None).is_err() {
+            return;
+        }
+        let _ = EmptyClipboard();
+        if let Ok(hg) = GlobalAlloc(GMEM_MOVEABLE, wide.len() * 2) {
+            let p = GlobalLock(hg) as *mut u16;
+            if !p.is_null() {
+                std::ptr::copy_nonoverlapping(wide.as_ptr(), p, wide.len());
+                let _ = GlobalUnlock(hg);
+                // The clipboard owns the memory from here on.
+                let _ = SetClipboardData(CF_UNICODETEXT.0 as u32, Some(HANDLE(hg.0)));
+            }
+        }
+        let _ = CloseClipboard();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn typing_and_moving_the_caret() {
+        let mut ed = Editor::default();
+        ed.begin(Field::Title, "2 Gate".into());
+        // Everything is selected: typing replaces it.
+        ed.on_char('Z');
+        assert_eq!(ed.text, "Z");
+        ed.on_char('é');
+        ed.on_key(VK_LEFT, false, false);
+        ed.on_char('x');
+        assert_eq!(ed.text, "Zxé");
+        ed.on_key(VK_END, false, false);
+        ed.on_key(VK_BACK, false, false);
+        assert_eq!(ed.text, "Zx");
+        ed.on_key(VK_HOME, false, true);
+        ed.on_key(VK_DELETE, false, false);
+        assert_eq!(ed.text, "");
+        assert_eq!(ed.on_key(VK_RETURN, false, false), KeyResult::Commit);
+        assert_eq!(ed.on_key(VK_S, true, false), KeyResult::Ignored);
+    }
+
+    #[test]
+    fn palettes_hold_each_race_s_items() {
+        let units = palette(Race::Protoss, Group::Units);
+        assert!(units.contains(&Item::Unit(64)) && !units.contains(&Item::Unit(7)));
+        assert!(!palette(Race::Terran, Group::Units).contains(&Item::Unit(14)));
+        assert!(palette(Race::Zerg, Group::Buildings).contains(&Item::Building(142)));
+        assert!(palette(Race::Terran, Group::Research).contains(&Item::Tech(0)));
+        assert_eq!(next_field(Field::Notes, false), None);
+        assert_eq!(next_field(Field::Notes, true), Some(Field::Time));
+    }
+}

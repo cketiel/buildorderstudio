@@ -20,6 +20,7 @@ pub static CATALOG: Catalog = Catalog {
 
     card_detail: "{0}  ·  Suministro {1}/{2}",
     card_cancelled: "{0}  ·  Cancelada",
+    card_lost: "{0}  ·  Perdida antes de {1}",
 
     tip_order: "Orden",
     tip_done: "Termina",
@@ -29,6 +30,9 @@ pub static CATALOG: Catalog = Catalog {
     tip_status: "Estado",
     tip_player: "Jugador",
     tip_cancelled: "Cancelada después",
+    tip_cancelled_at: "Cancelada a las {0}",
+    tip_lost: "Ya no estaba a las {0}: destruida o sin colocar",
+    tip_would_finish: "Terminaría",
     upgrade_level: "{0} (nivel {1})",
     order_time: "{0}  (fotograma {1})",
     cost_minerals: "{0} minerales",
@@ -97,8 +101,13 @@ pub static CATALOG: Catalog = Catalog {
     cmd_about: "Acerca &de {0}",
     not_available: "«{0}» todavía no está disponible.",
     shortcuts_title: "Atajos de teclado",
-    shortcuts_text: "Ctrl+O    Abrir un replay\n\
+    shortcuts_text: "Ctrl+O    Abrir un replay o un build order\n\
         Ctrl+W    Cerrar la pestaña\n\
+        Ctrl+N    Nuevo build order\n\
+        Ctrl+S    Guardar (Ctrl+Mayús+S: el build order de un jugador como .bo)\n\
+        Ctrl+Z, Ctrl+Y    Deshacer, rehacer\n\
+        Supr    Borrar el paso seleccionado\n\
+        F4    Mostrar u ocultar el editor del build order\n\
         Ctrl+Tab    Pestaña siguiente (Ctrl+Mayús+Tab: anterior)\n\
         Ctrl+B    Mostrar u ocultar el explorador\n\
         F5    Actualizar el explorador\n\
@@ -107,7 +116,7 @@ pub static CATALOG: Catalog = Catalog {
         \n\
         V    Vista común o separada\n\
         O    Línea de tiempo vertical u horizontal\n\
-        W U B R C    Trabajadores, unidades, edificios, investigación, canceladas\n\
+        W U B R C F    Trabajadores, unidades, edificios, investigación, canceladas, fallidas\n\
         D    Duraciones\n\
         T    Límite de tiempo\n\
         1–8    Mostrar u ocultar un jugador (Ctrl+clic: solo ese)\n\
@@ -174,4 +183,60 @@ pub static CATALOG: Catalog = Catalog {
     bo_bad_step: "la línea {0} no es un paso válido",
     bo_unknown_item: "línea {0}: elemento desconocido «{1}»",
     bo_steps: "{0} pasos",
+    menu_edit: "E&dición",
+    cmd_undo: "&Deshacer",
+    cmd_redo: "&Rehacer",
+    cmd_delete_step: "&Borrar el paso",
+    cmd_editor: "&Editor del build order",
+    new_race: "¿Qué raza?",
+    untitled: "Sin título",
+    save_changes: "¿Guardar los cambios de {0}?",
+    editor_build_order: "BUILD ORDER",
+    editor_title: "Título",
+    editor_matchup: "Enfrentam.",
+    editor_tags: "Etiquetas",
+    editor_notes: "Notas",
+    editor_step: "PASO {0} DE {1}",
+    editor_step_none: "PASO",
+    editor_step_hint: "Haz clic en una tarjeta para editar su paso.",
+    editor_time: "Momento",
+    editor_supply: "Suministro",
+    editor_note: "Nota",
+    editor_delete: "Borrar",
+    editor_duplicate: "Duplicar",
+    editor_add: "AÑADIR UN PASO",
+    editor_add_hint: "Haz clic en un elemento para añadirlo tras el paso seleccionado.",
+    group_units: "Unidades",
+    group_buildings: "Edificios",
+    group_research: "Investigación",
+    editor_bad_time: "Escribe el momento como m:ss, por ejemplo 1:25",
+    bo_empty: "Todavía no hay pasos: haz clic en un elemento del editor para añadir el primero.",
+    origin_replay: "Fiel al replay: son las órdenes de la partida. Cualquier cambio marca el archivo como editado.",
+    origin_edited: "Editado: viene de un replay pero se cambió, así que ya no conserva los valores originales de la partida.",
+    origin_scratch: "Hecho a mano: no sale de ninguna partida.",
+    badge_replay: "fiel al replay",
+    badge_edited: "editado",
+    badge_scratch: "hecho a mano",
+    editor_replay: "REPLAY",
+    editor_replay_text: "Un replay es el registro de una partida, así que aquí no se puede cambiar: editarlo corrompería los datos originales.\n\nPara editar el build order de un jugador, guárdalo antes como archivo .bo. La copia sí se puede cambiar, y lo indica en cuanto se cambia.",
+    editor_save_as_bo: "Guardar como .bo…",
+    editor_bad_supply: "Escribe el suministro como usado/disponible, por ejemplo 12/17, o déjalo vacío para calcularlo con los pasos",
+    supply_differs: "Según los pasos: {0}",
+    supply_over: "Necesita más suministro del que hay",
+    needs_unit: "{0} necesita {1} terminado a las {2}",
+    needs_tech: "{0} necesita {1} investigado a las {2}",
+    needs_source: "No queda ningún {1} del que salga {0}",
+    needs_sources: "No quedan bastantes {1} para {0} (hacen falta {2})",
+    needs_parent: "{0} necesita un {1} sin anexo",
+    needs_level: "{0} necesita antes el nivel {1}",
+    edit_blocked: "No se puede: {0}",
+    filter_failed: "Fallidas",
+    status_rejected: "Rechazada (cola llena, sin larvas o repetida)",
+    status_blocked: "Sin suministro",
+    status_impossible: "Imposible (falta un requisito)",
+    card_failed: "{0}  ·  {1}",
+    reason_rejected: "Rechazada",
+    reason_blocked: "Sin suministro",
+    reason_impossible: "Imposible",
+    repeats: "×{0}",
 };

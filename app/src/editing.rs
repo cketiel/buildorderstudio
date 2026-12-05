@@ -1,0 +1,526 @@
+//! Editing build orders: what the editor panel, the Edit menu and the
+//! viewer do to the active `.bo` document.
+//!
+//! Every change goes through [`App::edit`], which keeps a copy of the build
+//! order for Undo, marks the document as changed and rebuilds what the
+//! viewer shows.
+
+use std::path::{Path, PathBuf};
+
+use rep_core::build_order::Item;
+use rep_core::header::Race;
+use windows::Win32::UI::Input::KeyboardAndMouse::VIRTUAL_KEY;
+
+use crate::app::{App, Deferred, Doc, Focus};
+use crate::bo::{self, BoFile, Step};
+use crate::editor::{self, Field, Hit, KeyResult};
+use crate::explorer::Kind;
+use crate::layout;
+use crate::menu::Menu;
+use crate::settings;
+use crate::strings as s;
+
+/// Most changes kept for Undo.
+const MAX_UNDO: usize = 200;
+/// Frames between a step and one added after it (one second).
+const ADD_GAP: u32 = 24;
+
+/// The first tech tree problem `after` has that `before` did not, said for
+/// the user. Problems a file already had (a replay's oddities) do not count.
+fn new_tech_problem(before: &BoFile, after: &BoFile) -> Option<String> {
+    let problems = |f: &BoFile| {
+        let bo = f.to_build_order();
+        let events = &bo.players[0].events;
+        rep_core::tech::check(f.race(), events)
+            .into_iter()
+            .map(|p| (events[p.event].item, events[p.event].level, p.missing, events[p.event].frame))
+            .collect::<Vec<_>>()
+    };
+    let mut old = problems(before);
+    for (item, level, missing, frame) in problems(after) {
+        // The same problem of the same item, wherever it now is.
+        if let Some(k) = old.iter().position(|&(i, l, m, _)| (i, l, m) == (item, level, missing)) {
+            old.swap_remove(k);
+        } else {
+            return Some(s::tech_problem(&bo::item_name(item, level), missing, &bo::clock(frame)));
+        }
+    }
+    None
+}
+
+/// A build order as it was, for Undo and Redo.
+pub struct Snapshot {
+    file: BoFile,
+    selected: Option<usize>,
+}
+
+impl App {
+    /// The active document, if it is a build order the editor applies to.
+    pub fn bo_doc(&self) -> Option<&Doc> {
+        self.doc().filter(|d| d.file.is_some())
+    }
+
+    /// The editor panel is shown: for a build order, and for a replay (to
+    /// say why it is not edited).
+    pub fn editor_shown(&self) -> bool {
+        self.settings.editor_visible && self.doc().is_some()
+    }
+
+    /// Warnings about a step, with their colours: a broken tech tree (red),
+    /// a supply that looks wrong (amber). They never stop saving.
+    fn step_warnings(d: &Doc) -> Vec<(String, u32)> {
+        let (Some(f), Some(i)) = (d.file.as_ref(), d.selected) else { return Vec::new() };
+        let Some(st) = f.steps.get(i) else { return Vec::new() };
+        let mut out = Vec::new();
+        let race = d.bo.players[0].player.race;
+        for p in rep_core::tech::check(race, &d.bo.players[0].events).into_iter().filter(|p| p.event == i) {
+            out.push((s::tech_problem(&bo::item_name(st.item, st.level), p.missing, &bo::clock(st.frame)), crate::theme::DANGER));
+        }
+        if let Some(w) = f.supply_warnings().into_iter().find(|w| w.step == i) {
+            out.push((s::supply_differs(&bo::supply_text(w.supply_x2, w.cap_x2)), crate::theme::WARNING));
+        }
+        if f.over_supply(i) {
+            out.push((s::tr().supply_over.to_owned(), crate::theme::WARNING));
+        }
+        out
+    }
+
+    /// Lays out the editor panel again (after a change of size, document,
+    /// selection or palette group).
+    pub fn layout_editor(&mut self) {
+        self.editor_rects = match (self.shell.editor, self.docs.get(self.active)) {
+            (Some(r), Some(d)) if d.file.is_some() => {
+                let f = d.file.as_ref().expect("checked");
+                let warnings = Self::step_warnings(d);
+                let mut rects = editor::layout(r, f, d.selected, &self.editor, &warnings);
+                // Keep the scroll inside the content.
+                let max = (rects.content_h - (r.bottom - r.top)).max(0.0);
+                if self.editor.scroll > max {
+                    self.editor.scroll = max;
+                    rects = editor::layout(r, f, d.selected, &self.editor, &warnings);
+                }
+                rects
+            }
+            (Some(r), Some(_)) => editor::layout_replay(r),
+            _ => editor::Rects::default(),
+        };
+    }
+
+    /// Starts a new, empty build order for a race, in a tab of its own.
+    pub fn new_bo(&mut self, race: Race) {
+        let mut file = BoFile::default();
+        file.race = Some(race);
+        file.matchup = format!("{}vX", race.letter());
+        let bo = file.to_build_order();
+        let file_name = format!("{}.{}", s::tr().untitled, bo::EXTENSION);
+        self.commit_field();
+        self.save_view_state();
+        let ordinals = layout::ordinals(&bo);
+        self.docs.push(Doc::new(Kind::BuildOrder, bo, Some(file), PathBuf::new(), file_name, String::new(), ordinals));
+        self.active = self.docs.len() - 1;
+        self.refresh_doc();
+        self.load_view_state();
+        self.focus = Focus::Viewer;
+        self.settings.editor_visible = true;
+        self.relayout();
+    }
+
+    /// Changes the active build order. `structure` tells whether steps were
+    /// added, removed or moved: the supply is worked out again, and a change
+    /// that breaks the tech tree (a Gateway before any Pylon is finished) is
+    /// not made. Returns whether the change was made.
+    pub fn edit(&mut self, structure: bool, change: impl FnOnce(&mut BoFile, &mut Option<usize>)) -> bool {
+        let Some(d) = self.docs.get_mut(self.active) else { return false };
+        let Some(file) = d.file.as_mut() else { return false };
+        let before = Snapshot { file: file.clone(), selected: d.selected };
+        change(file, &mut d.selected);
+        if structure {
+            file.recompute_supply();
+            if let Some(why) = new_tech_problem(&before.file, file) {
+                *file = before.file;
+                d.selected = before.selected;
+                self.set_notice(s::edit_blocked(&why));
+                self.invalidate();
+                return false;
+            }
+        }
+        if *file == before.file && d.selected == before.selected {
+            return false;
+        }
+        if *file != before.file {
+            // Saved from a replay: from the first change on, the file says it
+            // no longer holds the game's original values (Undo brings it back).
+            if file.origin == bo::Origin::Replay {
+                file.origin = bo::Origin::Edited;
+            }
+            d.undo.push(before);
+            if d.undo.len() > MAX_UNDO {
+                d.undo.remove(0);
+            }
+            d.redo.clear();
+            d.dirty = true;
+        }
+        self.refresh_doc();
+        self.relayout();
+        true
+    }
+
+    /// Rebuilds what the viewer shows of the active build order.
+    pub fn refresh_doc(&mut self) {
+        let Some(d) = self.docs.get_mut(self.active) else { return };
+        let Some(file) = &d.file else { return };
+        d.bo = file.to_build_order();
+        d.ordinals = layout::ordinals(&d.bo);
+        d.heading = Some(crate::app::bo_heading(file, &d.bo, &d.file_name));
+        if d.selected.is_some_and(|i| i >= file.steps.len()) {
+            d.selected = None;
+        }
+        self.set_title();
+    }
+
+    /// Undoes the last change of the active build order.
+    pub fn undo(&mut self) {
+        self.history(true);
+    }
+
+    /// Redoes the last undone change.
+    pub fn redo(&mut self) {
+        self.history(false);
+    }
+
+    fn history(&mut self, undo: bool) {
+        self.editor.end();
+        let Some(d) = self.docs.get_mut(self.active) else { return };
+        let Some(file) = d.file.as_mut() else { return };
+        let Some(snap) = (if undo { d.undo.pop() } else { d.redo.pop() }) else { return };
+        let current = Snapshot { file: std::mem::replace(file, snap.file), selected: d.selected };
+        d.selected = snap.selected;
+        if undo {
+            d.redo.push(current)
+        } else {
+            d.undo.push(current)
+        }
+        d.dirty = true;
+        self.refresh_doc();
+        self.relayout();
+    }
+
+    /// Selects a step of the active build order (or none).
+    pub fn select_step(&mut self, step: Option<usize>) {
+        self.commit_field();
+        if let Some(d) = self.docs.get_mut(self.active)
+            && d.selected != step
+        {
+            d.selected = step;
+            self.layout_editor();
+            self.invalidate();
+        }
+    }
+
+    /// Adds an item as a step after the selected one (or at the end), and
+    /// selects it.
+    pub fn add_step(&mut self, item: Item) {
+        self.commit_field();
+        self.edit(true, |f, sel| {
+            let after = sel.or(f.steps.len().checked_sub(1));
+            let frame = after.map_or(0, |i| f.steps[i].frame + ADD_GAP);
+            // A 3-level upgrade takes the next level.
+            let level = match item {
+                Item::Upgrade(id) if rep_core::data::upgrade(id).is_some_and(|d| d.cost_factor > 0) => {
+                    let done = f.steps.iter().filter(|s| s.item == item).count() as u8;
+                    (done + 1).min(3)
+                }
+                _ => 0,
+            };
+            let step = Step::new(frame, item, level);
+            *sel = Some(f.insert_step(step));
+        });
+        // A step of a hidden kind (workers are hidden at first) shows up.
+        let worker = self.bo_doc().map_or(0, |d| rep_core::data::worker(d.bo.players[0].player.race));
+        let o = &mut self.options;
+        let shown = match item {
+            Item::Unit(id) if id == worker => &mut o.workers,
+            Item::Unit(_) => &mut o.units,
+            Item::Building(_) => &mut o.buildings,
+            Item::Tech(_) | Item::Upgrade(_) => &mut o.research,
+        };
+        if !*shown {
+            *shown = true;
+            self.relayout();
+        }
+        self.scroll_to_selected();
+    }
+
+    /// Deletes the selected step.
+    pub fn delete_step(&mut self) {
+        self.editor.end();
+        self.edit(true, |f, sel| {
+            if let Some(i) = sel.filter(|&i| i < f.steps.len()) {
+                f.steps.remove(i);
+                *sel = if f.steps.is_empty() { None } else { Some(i.min(f.steps.len() - 1)) };
+            }
+        });
+    }
+
+    /// Why moving a step to a frame is not allowed (it breaks the tech
+    /// tree), or `None` when it is.
+    pub fn move_blocked(&self, i: usize, frame: u32) -> Option<String> {
+        let f = self.bo_doc()?.file.as_ref()?;
+        if i >= f.steps.len() {
+            return None;
+        }
+        let mut after = f.clone();
+        after.move_step(i, frame);
+        after.recompute_supply();
+        new_tech_problem(f, &after)
+    }
+
+    /// Drops a dragged step at a frame (see [`Self::edit`] for the checks).
+    pub fn drop_step(&mut self, i: usize, frame: u32) {
+        self.edit(true, |f, sel| {
+            if i < f.steps.len() && f.steps[i].frame != frame {
+                *sel = Some(f.move_step(i, frame));
+            }
+        });
+    }
+
+    /// Copies the selected step right after it.
+    pub fn duplicate_step(&mut self) {
+        self.commit_field();
+        self.edit(true, |f, sel| {
+            if let Some(i) = sel.filter(|&i| i < f.steps.len()) {
+                let mut step = f.steps[i].clone();
+                step.frame += ADD_GAP;
+                *sel = Some(f.insert_step(step));
+            }
+        });
+        self.scroll_to_selected();
+    }
+
+    /// Scrolls the viewer so the selected step's card is in sight.
+    fn scroll_to_selected(&mut self) {
+        let Some(sel) = self.doc().and_then(|d| d.selected) else { return };
+        let Some(c) = self.layout.cards.iter().find(|c| c.player == 0 && c.event == sel) else { return };
+        let (w, h) = self.viewer_size();
+        let len = crate::view::viewport_len(&self.layout, w, h);
+        let at = if self.layout.horizontal { c.x } else { c.y };
+        if at < self.scroll_target + 40.0 || at > self.scroll_target + len - 120.0 {
+            self.scroll_to(at - len / 3.0, true);
+        }
+    }
+
+    /// Keeps the text of the field being edited. Returns false when it
+    /// cannot be kept (a time that does not read): the field stays open.
+    pub fn commit_field(&mut self) -> bool {
+        let Some(field) = self.editor.focus else { return true };
+        let text = self.editor.text.trim().to_owned();
+        if field == Field::Time {
+            let Some(frame) = bo::parse_clock(&text) else {
+                self.editor.invalid = true;
+                self.set_notice(s::tr().editor_bad_time.to_owned());
+                return false;
+            };
+            self.editor.end();
+            // The time shown is rounded to the second: an untouched field
+            // keeps the exact frame.
+            let unchanged = self
+                .bo_doc()
+                .and_then(|d| Some((d.file.as_ref()?, d.selected?)))
+                .is_some_and(|(f, i)| f.steps.get(i).is_some_and(|st| bo::clock(st.frame) == text));
+            if !unchanged {
+                self.edit(true, |f, sel| {
+                    if let Some(i) = sel.filter(|&i| i < f.steps.len()) {
+                        *sel = Some(f.move_step(i, frame));
+                    }
+                });
+            }
+            return true;
+        }
+        if field == Field::Supply {
+            let current = self.bo_doc().and_then(|d| Some(d.file.as_ref()?.steps.get(d.selected?)?.clone()));
+            let Some(st) = current else {
+                self.editor.end();
+                return true;
+            };
+            // Empty: worked out from the steps again.
+            let typed = if text.is_empty() {
+                None
+            } else {
+                match bo::parse_supply(&text, st.cap_x2) {
+                    Some(v) => Some(v),
+                    None => {
+                        self.editor.invalid = true;
+                        self.set_notice(s::tr().editor_bad_supply.to_owned());
+                        return false;
+                    }
+                }
+            };
+            self.editor.end();
+            if typed.is_some_and(|v| v == (st.supply_x2, st.cap_x2)) {
+                return true;
+            }
+            self.edit(true, |f, sel| {
+                if let Some(s) = sel.and_then(|i| f.steps.get_mut(i)) {
+                    match typed {
+                        Some((used, cap)) => {
+                            s.supply_x2 = used;
+                            s.cap_x2 = cap;
+                            s.manual_supply = true;
+                        }
+                        None => s.manual_supply = false,
+                    }
+                }
+            });
+            return true;
+        }
+        self.editor.end();
+        self.edit(false, |f, sel| match field {
+            Field::Title => f.title = text,
+            Field::Matchup => f.matchup = text,
+            Field::Tags => f.tags = text,
+            // A note typed on one line keeps the line breaks it had if untouched.
+            Field::Notes if text == f.notes.replace('\n', " ") => {}
+            Field::Notes => f.notes = text,
+            Field::Note => {
+                if let Some(st) = sel.and_then(|i| f.steps.get_mut(i)) {
+                    st.note = text;
+                }
+            }
+            Field::Time | Field::Supply => {}
+        });
+        true
+    }
+
+    /// Starts editing a field of the panel.
+    fn begin_field(&mut self, field: Field) {
+        let Some(d) = self.bo_doc() else { return };
+        let text = editor::value(d.file.as_ref().expect("bo doc"), d.selected, field);
+        self.editor.begin(field, text);
+        self.invalidate();
+    }
+
+    /// A click in the editor panel.
+    pub fn editor_click(&mut self, h: Hit, x: f32, shift: bool) -> Option<Deferred> {
+        match h {
+            Hit::Field(field) if self.editor.focus == Some(field) => {
+                if let Some(b) = editor::field_rect(&self.editor_rects, field) {
+                    self.editor.click(&self.gfx, b, x, shift);
+                }
+            }
+            Hit::Field(field) => {
+                if self.commit_field() {
+                    self.begin_field(field);
+                    if let Some(b) = editor::field_rect(&self.editor_rects, field) {
+                        self.editor.click(&self.gfx, b, x, false);
+                    }
+                }
+            }
+            Hit::Group(g) => {
+                self.commit_field();
+                self.editor.group = g;
+                self.layout_editor();
+            }
+            Hit::Item(item) => self.add_step(item),
+            Hit::Delete => self.delete_step(),
+            Hit::Duplicate => self.duplicate_step(),
+            Hit::SaveAsBo => {
+                self.invalidate();
+                return self.command(crate::menu::Command::SaveAs);
+            }
+            Hit::Panel => {
+                self.commit_field();
+            }
+        }
+        self.invalidate();
+        None
+    }
+
+    /// A key while a field of the editor is being edited. Returns `None`
+    /// when the key is not the field's, so the window handles it.
+    pub fn editor_key(&mut self, key: VIRTUAL_KEY, ctrl: bool, shift: bool) -> Option<Option<Deferred>> {
+        let field = self.editor.focus?;
+        match self.editor.on_key(key, ctrl, shift) {
+            KeyResult::Ignored => return None,
+            KeyResult::Handled => {}
+            KeyResult::Commit => {
+                self.commit_field();
+            }
+            KeyResult::Cancel => self.editor.end(),
+            KeyResult::Next => {
+                let has_step = self.doc().is_some_and(|d| d.selected.is_some());
+                if self.commit_field()
+                    && let Some(next) = editor::next_field(field, has_step)
+                {
+                    self.begin_field(next);
+                }
+            }
+        }
+        self.invalidate();
+        Some(None)
+    }
+
+    /// A character typed into the field being edited.
+    pub fn on_char(&mut self, c: char) {
+        if self.editor.focus.is_some() {
+            self.editor.on_char(c);
+            self.invalidate();
+        }
+    }
+
+    /// Saves the active document: a build order to its own file, or asks
+    /// where (a new one, or a replay's player).
+    pub fn save(&mut self) -> Option<Deferred> {
+        if !self.commit_field() {
+            return None;
+        }
+        let d = self.doc()?;
+        if d.kind == Kind::BuildOrder && !d.path.as_os_str().is_empty() {
+            let path = d.path.clone();
+            self.save_bo(0, &path);
+            return None;
+        }
+        self.command(crate::menu::Command::SaveAs)
+    }
+
+    /// Closes a tab, asking first if its build order has unsaved changes.
+    pub fn request_close(&mut self, i: usize) -> Option<Deferred> {
+        if i == self.active && !self.commit_field() {
+            return None;
+        }
+        if self.docs.get(i).is_some_and(|d| d.dirty) {
+            return Some(Deferred::ConfirmClose(i));
+        }
+        self.close_tab(i);
+        None
+    }
+
+    /// Indices of the documents with unsaved changes.
+    pub fn dirty_docs(&self) -> Vec<usize> {
+        (0..self.docs.len()).filter(|&i| self.docs[i].dirty).collect()
+    }
+
+    /// File name and Save dialog suggestion for a new build order.
+    pub fn untitled_suggestion(d: &Doc) -> (PathBuf, String) {
+        let title = d.file.as_ref().map_or(String::new(), |f| f.title.clone());
+        let name = if title.trim().is_empty() { s::tr().untitled.to_owned() } else { title };
+        (settings::build_orders_dir(), bo::file_name(&name))
+    }
+
+    /// After saving a build order under `path`: the tab takes its name.
+    pub fn saved_as(&mut self, path: &Path) {
+        let Some(d) = self.docs.get_mut(self.active) else { return };
+        if d.kind != Kind::BuildOrder {
+            return;
+        }
+        d.path = path.to_path_buf();
+        d.file_name = path.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned());
+        d.location = path.parent().map_or(String::new(), |p| p.display().to_string());
+        d.dirty = false;
+        self.refresh_doc();
+    }
+
+    /// Opens the menu of races for a new build order.
+    pub fn ask_new(&mut self) -> Option<Deferred> {
+        Some(Deferred::Menu(Menu::NewRace))
+    }
+}

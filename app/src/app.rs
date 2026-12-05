@@ -24,6 +24,8 @@ use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, KillTimer, PostMess
 use windows::core::HSTRING;
 
 use crate::bo::{self, BoFile};
+use crate::editing::Snapshot;
+use crate::editor::{self, Editor};
 use crate::explorer::{self, Explorer, Kind};
 use crate::gfx::{self, Gfx, rect};
 use crate::i18n::{self, Lang};
@@ -63,6 +65,8 @@ pub enum Deferred {
     Message(String, String),
     /// Show the Save dialog for the build order of a player (index).
     SaveDialog(usize),
+    /// Ask whether to save a changed build order before closing its tab.
+    ConfirmClose(usize),
 }
 
 /// An open document (a replay, for now) and how it was being viewed.
@@ -83,6 +87,47 @@ pub struct Doc {
     /// Scroll offset and visible players while another tab is active.
     scroll: f32,
     visible: [bool; 8],
+    /// Selected step of a build order.
+    pub selected: Option<usize>,
+    /// The build order has changes not saved yet.
+    pub dirty: bool,
+    pub undo: Vec<Snapshot>,
+    pub redo: Vec<Snapshot>,
+}
+
+impl Doc {
+    pub fn new(
+        kind: Kind,
+        bo: BuildOrder,
+        file: Option<BoFile>,
+        path: PathBuf,
+        file_name: String,
+        location: String,
+        ordinals: Vec<Vec<u16>>,
+    ) -> Self {
+        let heading = file.as_ref().map(|f| bo_heading(f, &bo, &file_name));
+        Self {
+            kind,
+            bo,
+            file,
+            heading,
+            path,
+            file_name,
+            location,
+            ordinals,
+            scroll: 0.0,
+            visible: [true; 8],
+            selected: None,
+            dirty: false,
+            undo: Vec::new(),
+            redo: Vec::new(),
+        }
+    }
+
+    /// Name on the tab: the file's, with a dot while there are unsaved changes.
+    pub fn tab_title(&self) -> String {
+        if self.dirty { format!("{} \u{25cf}", self.file_name) } else { self.file_name.clone() }
+    }
 }
 
 /// What has the keyboard.
@@ -102,6 +147,9 @@ pub enum Drag {
     TreeThumb(f32, f32),
     /// The splitter: initial pointer x and side bar width.
     Splitter(f32, f32),
+    /// A step of a build order (its event), from a pointer position along the
+    /// timeline; it moves once the pointer has gone a few pixels.
+    Step(usize, f32),
 }
 
 pub struct App {
@@ -137,6 +185,8 @@ pub struct App {
     /// `TrackMouseEvent` is active, so `WM_MOUSELEAVE` will arrive.
     pub tracking_mouse: bool,
     pub drag: Option<Drag>,
+    /// Where a dragged step would go.
+    pub drop: Option<view::Drop>,
     pub focus: Focus,
     /// Process start, for the start-up time.
     pub started: Instant,
@@ -154,6 +204,10 @@ pub struct App {
     pub menu_open: Option<Menu>,
     /// Temporary message in the status bar.
     pub notice: Option<String>,
+    /// The build order editor panel and its layout.
+    pub editor: Editor,
+    pub editor_rects: editor::Rects,
+    pub editor_hover: Option<editor::Hit>,
 }
 
 thread_local! {
@@ -216,6 +270,7 @@ impl App {
             mouse: (-1.0, -1.0),
             tracking_mouse: false,
             drag: None,
+            drop: None,
             focus: Focus::Tree,
             started,
             startup_ms: None,
@@ -226,6 +281,9 @@ impl App {
             prewarm_pending: false,
             menu_open: None,
             notice: None,
+            editor: Editor::default(),
+            editor_rects: editor::Rects::default(),
+            editor_hover: None,
         }
     }
 
@@ -270,19 +328,8 @@ impl App {
                 let location = path.parent().map_or(String::new(), |p| p.display().to_string());
                 let ordinals = layout::ordinals(&bo);
                 self.save_view_state();
-                let heading = file.as_ref().map(|f| bo_heading(f, &bo));
-                self.docs.push(Doc {
-                    kind,
-                    bo,
-                    file,
-                    heading,
-                    path: path.clone(),
-                    file_name,
-                    location,
-                    ordinals,
-                    scroll: 0.0,
-                    visible: [true; 8],
-                });
+                self.commit_field();
+                self.docs.push(Doc::new(kind, bo, file, path.clone(), file_name, location, ordinals));
                 self.active = self.docs.len() - 1;
                 self.load_view_state();
                 self.focus = Focus::Viewer;
@@ -303,7 +350,7 @@ impl App {
     }
 
     /// Keeps the active tab's scroll and visible players while another one shows.
-    fn save_view_state(&mut self) {
+    pub fn save_view_state(&mut self) {
         let (scroll, visible) = (self.scroll_target, self.options.visible);
         if let Some(d) = self.docs.get_mut(self.active) {
             d.scroll = scroll;
@@ -312,13 +359,20 @@ impl App {
     }
 
     /// Brings back the active tab's scroll and visible players.
-    fn load_view_state(&mut self) {
+    pub fn load_view_state(&mut self) {
         let (scroll, visible) = self.doc().map_or((0.0, [true; 8]), |d| (d.scroll, d.visible));
         self.scroll = scroll;
         self.scroll_target = scroll;
         self.options.visible = visible;
         self.frames = 0;
-        let title = self.doc().map_or(s::APP_NAME.to_owned(), |d| s::window_title(&d.file_name));
+        self.editor.end();
+        self.editor.scroll = 0.0;
+        self.set_title();
+    }
+
+    /// Window title: the active document's name.
+    pub fn set_title(&self) {
+        let title = self.doc().map_or(s::APP_NAME.to_owned(), |d| s::window_title(&d.tab_title()));
         unsafe {
             let _ = SetWindowTextW(self.hwnd, &HSTRING::from(title));
         }
@@ -329,6 +383,7 @@ impl App {
         if i >= self.docs.len() || i == self.active {
             return;
         }
+        self.commit_field();
         self.save_view_state();
         self.active = i;
         self.load_view_state();
@@ -467,6 +522,9 @@ impl App {
     /// one in the library.
     pub fn save_suggestion(&self, player: usize) -> Option<(PathBuf, String)> {
         let d = self.doc()?;
+        if d.kind == Kind::BuildOrder && d.path.as_os_str().is_empty() {
+            return Some(Self::untitled_suggestion(d));
+        }
         if d.kind == Kind::BuildOrder {
             return Some((d.path.parent()?.to_path_buf(), d.file_name.clone()));
         }
@@ -488,6 +546,7 @@ impl App {
         }
         match std::fs::write(path, file.to_text()) {
             Ok(()) => {
+                self.saved_as(path);
                 self.settings.add_recent(path);
                 self.settings.save();
                 self.set_notice(s::saved(&name));
@@ -565,7 +624,7 @@ impl App {
 
     /// Tabs of the open documents, for the shell.
     fn tabs(&self) -> Vec<shell::Tab> {
-        self.docs.iter().map(|d| shell::Tab { title: d.file_name.clone(), kind: d.kind }).collect()
+        self.docs.iter().map(|d| shell::Tab { title: d.tab_title(), kind: d.kind }).collect()
     }
 
     /// Recomputes the positions of everything after a change of document,
@@ -579,8 +638,10 @@ impl App {
             details: self.details.is_some(),
             tabs: &tabs,
             recent: self.settings.recent.len(),
+            editor: self.editor_shown(),
         };
         self.shell = shell::layout(&self.gfx, &input, w, h);
+        self.layout_editor();
         let tree_h = self.shell.tree.bottom - self.shell.tree.top;
         self.explorer.clamp_scroll(tree_h);
 
@@ -634,7 +695,14 @@ impl App {
 
     /// Recomputes what is under the pointer and repaints if it changed.
     pub fn update_hover(&mut self) {
-        let (hover, shell_hover) = if self.in_viewer() {
+        let editor_hover = if self.shell.editor.is_some() { editor::hit(&self.editor_rects, self.mouse.0, self.mouse.1) } else { None };
+        if editor_hover != self.editor_hover {
+            self.editor_hover = editor_hover;
+            self.invalidate();
+        }
+        let (hover, shell_hover) = if editor_hover.is_some() {
+            (Hover::None, None)
+        } else if self.in_viewer() {
             let (w, h) = self.viewer_size();
             let (x, y) = self.viewer_mouse();
             let on_button = self.buttons.iter().position(|b| x >= b.r.left && x <= b.r.right && y >= b.r.top && y <= b.r.bottom);
@@ -697,7 +765,7 @@ impl App {
             }
             Action::Durations => o.durations = !o.durations,
             Action::Menu(_) => return,
-            Action::Toggle(f) if solo && f != Filter::Cancelled => {
+            Action::Toggle(f) if solo && f != Filter::Cancelled && f != Filter::Failed => {
                 o.workers = f == Filter::Workers;
                 o.units = f == Filter::Units;
                 o.buildings = f == Filter::Buildings;
@@ -708,6 +776,7 @@ impl App {
             Action::Toggle(Filter::Buildings) => o.buildings = !o.buildings,
             Action::Toggle(Filter::Research) => o.research = !o.research,
             Action::Toggle(Filter::Cancelled) => o.cancelled = !o.cancelled,
+            Action::Toggle(Filter::Failed) => o.failed = !o.failed,
             Action::TimeLimit => {
                 let i = view::TIME_LIMITS.iter().position(|&t| t == o.time_limit).unwrap_or(0);
                 o.time_limit = view::TIME_LIMITS[(i + 1) % view::TIME_LIMITS.len()];
@@ -748,8 +817,20 @@ impl App {
                 _ => return Some(Deferred::Menu(Menu::SaveAs)),
             },
             Command::SavePlayer(i) => return Some(Deferred::SaveDialog(i)),
+            Command::Save => return self.save(),
+            Command::New => return self.ask_new(),
+            Command::NewBo(r) => self.new_bo(r),
+            Command::Undo => self.undo(),
+            Command::Redo => self.redo(),
+            Command::DeleteStep => self.delete_step(),
+            Command::Editor => {
+                self.commit_field();
+                self.settings.editor_visible = !self.settings.editor_visible;
+                self.settings.save();
+                self.relayout();
+            }
             Command::ChangeFolder => return Some(Deferred::PickFolder),
-            Command::Close => self.close(),
+            Command::Close => return self.request_close(self.active),
             Command::NewWindow => {
                 if let Some(d) = self.doc() {
                     open_in_new_window(&d.path);
@@ -793,13 +874,18 @@ impl App {
             sidebar: self.settings.sidebar_visible,
             recent: self.settings.recent.clone(),
             players: self.doc().map_or(Vec::new(), |d| d.bo.players.iter().map(|p| (p.player.name.clone(), p.player.race)).collect()),
+            can_undo: self.bo_doc().is_some_and(|d| !d.undo.is_empty()),
+            can_redo: self.bo_doc().is_some_and(|d| !d.redo.is_empty()),
+            has_step: self.bo_doc().is_some_and(|d| d.selected.is_some()),
+            is_bo: self.bo_doc().is_some(),
+            editor: self.settings.editor_visible,
         }
     }
 
     /// Bottom-left corner of the button that opens a menu (logical window pixels).
     pub fn menu_anchor(&self, m: Menu) -> (f32, f32) {
         // The player choice drops down from the File menu it belongs to.
-        let m = if m == Menu::SaveAs { Menu::File } else { m };
+        let m = if matches!(m, Menu::SaveAs | Menu::NewRace) { Menu::File } else { m };
         if let Some((_, r)) = self.shell.menu.iter().find(|(x, _)| *x == m) {
             return (r.left, r.bottom + 1.0);
         }
@@ -878,12 +964,14 @@ impl App {
             ordinals: doc.map_or(&[], |d| d.ordinals.as_slice()),
             location: doc.map_or("", |d| d.location.as_str()),
             heading: doc.and_then(|d| d.heading.as_deref()),
+            selected: doc.and_then(|d| d.selected),
             // Aligned to physical pixels: sharp text, and glyphs reusable across frames.
             scroll: (self.scroll * scale).round() / scale,
             hover: self.hover,
             dragging: matches!(self.drag, Some(Drag::Thumb(..))),
             menu_open: self.menu_open.is_some(),
             mouse: self.viewer_mouse(),
+            drop: self.drop.as_ref(),
         };
         let shell_state = shell::State {
             rects: &self.shell,
@@ -916,6 +1004,11 @@ impl App {
                 painter.unclip();
             }
             shell::paint(&painter, &self.gfx, &shell_state, w, h);
+            if self.shell.editor.is_some()
+                && let Some(d) = doc
+            {
+                editor::paint(&painter, &self.gfx, &self.editor_rects, d.file.as_ref(), d.selected, &self.editor, self.editor_hover);
+            }
             let issued = t.elapsed().as_secs_f64() * 1000.0;
             let r = surface.target.EndDraw(None, None);
             self.frame_ms = t.elapsed().as_secs_f64() * 1000.0;
@@ -1014,6 +1107,18 @@ impl App {
                 self.relayout();
                 return;
             }
+            Some(Drag::Step(event, a0)) => {
+                let (vx, vy) = self.viewer_mouse();
+                let a = view::along(&self.layout, vx, vy);
+                if self.drop.is_some() || (a - a0).abs() > 5.0 {
+                    let t = view::t_at(&self.layout, self.scroll, vx, vy);
+                    let frame = self.layout.frame_at(t).unwrap_or(0);
+                    let blocked = self.move_blocked(event, frame);
+                    self.drop = Some(view::Drop { event, t, frame, blocked });
+                    self.invalidate();
+                }
+                return;
+            }
             None => {}
         }
         self.update_hover();
@@ -1042,6 +1147,13 @@ impl App {
     pub fn on_mouse_down(&mut self, x: f32, y: f32, ctrl: bool) -> Option<Deferred> {
         self.mouse = (x, y);
         self.update_hover();
+        if let Some(h) = self.editor_hover {
+            self.focus = Focus::Viewer;
+            return self.editor_click(h, x, false);
+        }
+        if !self.commit_field() {
+            return None;
+        }
         if let Some(h) = self.shell_hover {
             return self.shell_click(h);
         }
@@ -1049,6 +1161,22 @@ impl App {
             return None;
         }
         self.focus = Focus::Viewer;
+        if self.bo_doc().is_some() {
+            match self.hover {
+                Hover::Card(i) => {
+                    let c = &self.layout.cards[i];
+                    let step = (c.player == 0).then_some(c.event);
+                    self.select_step(step);
+                    // The step can be dragged to another moment.
+                    if let Some(event) = step {
+                        let (vx, vy) = self.viewer_mouse();
+                        self.start_drag(Drag::Step(event, view::along(&self.layout, vx, vy)));
+                    }
+                }
+                Hover::None => self.select_step(None),
+                _ => {}
+            }
+        }
         let (w, h) = self.viewer_size();
         match self.hover {
             Hover::Button(i) => match self.buttons[i].action {
@@ -1122,10 +1250,10 @@ impl App {
             }
             Hit::Splitter => self.start_drag(Drag::Splitter(self.mouse.0, self.settings.sidebar_w)),
             Hit::Tab(i) => self.activate(i),
-            Hit::TabClose(i) => self.close_tab(i),
+            Hit::TabClose(i) => return self.request_close(i),
+            Hit::Start(StartItem::NewBuildOrder) => return self.ask_new(),
             Hit::Start(item) if item.is_planned() => {
                 let title = match item {
-                    StartItem::NewBuildOrder => s::tr().start_new_bo,
                     StartItem::OpenStudy => s::tr().start_open_study,
                     _ => s::tr().start_new_study,
                 };
@@ -1158,6 +1286,18 @@ impl App {
     pub fn on_double_click(&mut self, x: f32, y: f32) {
         self.mouse = (x, y);
         self.update_hover();
+        // In the editor a quick second click counts as a click (adding the
+        // same item twice), and selects all the text of a field.
+        if let Some(h) = self.editor_hover {
+            if matches!(h, editor::Hit::Field(f) if self.editor.focus == Some(f)) {
+                self.editor.anchor = 0;
+                self.editor.caret = self.editor.text.len();
+                self.invalidate();
+            } else {
+                self.editor_click(h, x, false);
+            }
+            return;
+        }
         if let Some(Hit::Row(r)) = self.shell_hover
             && let Some(&n) = self.explorer.rows.get(r)
             && self.explorer.node(n).kind != Kind::Folder
@@ -1168,18 +1308,22 @@ impl App {
     }
 
     /// Middle click: closes a tab.
-    pub fn on_middle_click(&mut self, x: f32, y: f32) {
+    pub fn on_middle_click(&mut self, x: f32, y: f32) -> Option<Deferred> {
         self.mouse = (x, y);
         self.update_hover();
         if let Some(Hit::Tab(i) | Hit::TabClose(i)) = self.shell_hover {
-            self.close_tab(i);
+            return self.request_close(i);
         }
+        None
     }
 
     pub fn on_mouse_up(&mut self) {
         if let Some(d) = self.drag.take() {
             unsafe {
                 let _ = ReleaseCapture();
+            }
+            if let (Drag::Step(..), Some(drop)) = (d, self.drop.take()) {
+                self.drop_step(drop.event, drop.frame);
             }
             if matches!(d, Drag::Splitter(..)) {
                 self.settings.save();
@@ -1193,6 +1337,15 @@ impl App {
     /// pointer with Ctrl.
     pub fn on_wheel(&mut self, notches: f32, x: f32, y: f32, ctrl: bool) {
         self.mouse = (x, y);
+        if let Some(r) = self.shell.editor
+            && contains(&r, x, y)
+        {
+            self.editor.scroll = (self.editor.scroll - notches * 60.0).max(0.0);
+            self.layout_editor();
+            self.update_hover();
+            self.invalidate();
+            return;
+        }
         if self.shell.sidebar.is_some() && contains(&self.shell.tree, x, y) {
             self.explorer.scroll -= notches * 3.0 * explorer::ROW_H;
             self.explorer.clamp_scroll(self.shell.tree.bottom - self.shell.tree.top);
@@ -1226,8 +1379,13 @@ impl App {
     /// Keyboard shortcuts. Returns what the window must do afterwards.
     pub fn on_key(&mut self, key: u16, ctrl: bool, shift: bool) -> Option<Deferred> {
         let k = VIRTUAL_KEY(key);
+        if let Some(r) = self.editor_key(k, ctrl, shift) {
+            return r;
+        }
         if ctrl {
             let c = match k {
+                VK_Z => Command::Undo,
+                VK_Y => Command::Redo,
                 VK_O => Command::Open,
                 VK_N => Command::New,
                 VK_S if shift => Command::SaveAs,
@@ -1246,7 +1404,15 @@ impl App {
         }
         match k {
             VK_F1 => return self.command(Command::Shortcuts),
+            VK_F4 => return self.command(Command::Editor),
             VK_F5 => return self.command(Command::Refresh),
+            VK_DELETE if self.bo_doc().is_some_and(|d| d.selected.is_some()) && self.focus == Focus::Viewer => {
+                return self.command(Command::DeleteStep);
+            }
+            VK_ESCAPE if self.bo_doc().is_some_and(|d| d.selected.is_some()) && self.focus == Focus::Viewer => {
+                self.select_step(None);
+                return None;
+            }
             _ => {}
         }
         let tree = self.focus == Focus::Tree && self.shell.sidebar.is_some() && self.settings.panel == Panel::Explorer;
@@ -1311,6 +1477,7 @@ impl App {
             VK_B => self.apply(Action::Toggle(Filter::Buildings), false),
             VK_R => self.apply(Action::Toggle(Filter::Research), false),
             VK_C => self.apply(Action::Toggle(Filter::Cancelled), false),
+            VK_F => self.apply(Action::Toggle(Filter::Failed), false),
             VK_T => self.apply(Action::TimeLimit, false),
             _ if (VK_1.0..=VK_8.0).contains(&key) => self.apply(Action::Player((key - VK_1.0) as usize), false),
             _ => {}
@@ -1335,9 +1502,22 @@ fn matchup_of(f: &BoFile, race: rep_core::header::Race) -> String {
 }
 
 /// Header of a build order in the viewer: title · length · matchup.
-fn bo_heading(f: &BoFile, bo: &BuildOrder) -> String {
-    let title = if f.title.is_empty() { &bo.players[0].player.name } else { &f.title };
-    format!("{title}   ·   {}   ·   {}", view::clock(bo.header.frames), matchup_of(f, bo.players[0].player.race))
+pub fn bo_heading(f: &BoFile, bo: &BuildOrder, file_name: &str) -> String {
+    let stem = file_name.strip_suffix(".bo").unwrap_or(file_name);
+    let title = if !f.title.is_empty() {
+        &f.title
+    } else if !f.player.is_empty() {
+        &f.player
+    } else {
+        stem
+    };
+    let t = s::tr();
+    let origin = match f.origin {
+        crate::bo::Origin::Replay => t.badge_replay,
+        crate::bo::Origin::Edited => t.badge_edited,
+        crate::bo::Origin::Scratch => t.badge_scratch,
+    };
+    format!("{title}   ·   {}   ·   {}   ·   {origin}", view::clock(bo.header.frames), matchup_of(f, bo.players[0].player.race))
 }
 
 /// Roots of the explorer: the replays folder, and the library once it exists.

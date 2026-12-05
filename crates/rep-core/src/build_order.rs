@@ -68,6 +68,11 @@ pub enum Status {
     SupplyBlocked,
     /// Inconsistent: another race's item, or a missing requirement.
     Impossible,
+    /// A building that was gone later: the player placed the same building on
+    /// the same spot afterwards, so it was destroyed (or cancelled without a
+    /// cancel command, such as a worker killed on the way). Replays do not
+    /// record deaths: `end_frame` is the latest moment it can have been lost.
+    Lost,
 }
 
 /// One build order entry.
@@ -86,6 +91,9 @@ pub struct Event {
     /// Supply available at that moment, in half units.
     pub supply_cap_x2: u16,
     pub status: Status,
+    /// When the item stopped being there: the cancel command of a cancelled
+    /// order, or the new placement that shows a building was lost.
+    pub end_frame: Option<u32>,
 }
 
 impl Event {
@@ -162,7 +170,10 @@ pub fn build(format: Format, header: Header, command_data: &[u8]) -> BuildOrder 
         st.apply(cmd.frame, action, check_requirements);
     }
 
-    let all: Vec<PlayerBuild> = states.into_iter().map(State::finish).collect();
+    let mut all: Vec<PlayerBuild> = states.into_iter().map(State::finish).collect();
+    if check_requirements {
+        all.iter_mut().for_each(restore_needed);
+    }
     let has_orders = |pb: &PlayerBuild| pb.events.iter().any(|e| e.status == Status::Ok);
     // Observers and slots without orders are left out. If fewer than two
     // players remain, humans without orders are brought back (very short games).
@@ -181,6 +192,43 @@ pub fn build(format: Format, header: Header, command_data: &[u8]) -> BuildOrder 
         })
         .collect();
     BuildOrder { format, header, players, skipped_blocks: iter.skipped, truncated: iter.truncated }
+}
+
+/// Corrects the heuristics with the tech tree. Gives back buildings marked
+/// as cancelled that later orders needed, and turns down morphs repeated. A
+/// cancel command does not say what it cancels, so it is put on the last
+/// matching order; when a later order could not have been given without that
+/// building (research at an Armory that was "cancelled"), the cancel was for
+/// something else and the building stays.
+fn restore_needed(pb: &mut PlayerBuild) {
+    for _ in 0..8 {
+        let mut changed = false;
+        for p in crate::tech::check(pb.player.race, &pb.events) {
+            let crate::tech::Missing::Unit(need) = p.missing else { continue };
+            let at = pb.events[p.event].frame;
+            let found = (0..p.event).rev().find(|&k| {
+                let e = &pb.events[k];
+                e.status == Status::Cancelled
+                    && e.done_frame <= at
+                    && matches!(e.item, Item::Building(id) if crate::tech::counts_as(id, need))
+            });
+            if let Some(k) = found {
+                pb.events[k].status = Status::Ok;
+                pb.events[k].end_frame = None;
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    // A morph with nothing left to morph from repeats one already given
+    // (two clicks on the same Creep Colony): the game turned it down.
+    for p in crate::tech::check(pb.player.race, &pb.events) {
+        if let crate::tech::Missing::Source(..) = p.missing {
+            pb.events[p.event].status = Status::Rejected;
+        }
+    }
 }
 
 // --- Per-player state ---------------------------------------------------------
@@ -345,6 +393,7 @@ impl State {
             supply_x2: self.used_x2,
             supply_cap_x2: self.supply_cap_x2(frame),
             status: Status::Ok,
+            end_frame: None,
         };
         let mut producer = None;
 
@@ -370,7 +419,10 @@ impl State {
                             ev.status = Status::Rejected;
                         }
                     }
-                    Source::Build => self.mark_repeated_placement(frame, item, pos),
+                    Source::Build => {
+                        self.mark_repeated_placement(frame, item, pos);
+                        self.mark_lost(frame, item, pos);
+                    }
                     Source::Research => {
                         self.researching.retain(|(_, done)| frame < *done);
                         if self.researching.iter().any(|(it, _)| *it == item) {
@@ -503,6 +555,24 @@ impl State {
         }
     }
 
+    /// A building placed again on the spot of an older one of the same kind:
+    /// the older one was gone by then.
+    fn mark_lost(&mut self, frame: u32, item: Item, pos: Option<(u16, u16)>) {
+        let Some((x, y)) = pos else { return };
+        for i in 0..self.events.len() {
+            let e = &self.events[i];
+            if e.status == Status::Ok
+                && e.item == item
+                && e.source == Source::Build
+                && frame - e.frame > BUILD_REPEAT_FRAMES
+                && self.positions[i].is_some_and(|(px, py)| px.abs_diff(x) <= 1 && py.abs_diff(y) <= 1)
+            {
+                self.events[i].status = Status::Lost;
+                self.events[i].end_frame = Some(frame);
+            }
+        }
+    }
+
     /// Cancels the latest accepted order that matches `pred` and is still in progress.
     fn cancel(&mut self, frame: u32, pred: impl Fn(&Event) -> bool, margin: u32) {
         if let Some(i) = (0..self.events.len()).rev().find(|&i| {
@@ -511,6 +581,7 @@ impl State {
         }) {
             self.revert(i);
             self.events[i].status = Status::Cancelled;
+            self.events[i].end_frame = Some(frame);
         }
     }
 

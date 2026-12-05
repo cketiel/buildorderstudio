@@ -250,9 +250,47 @@ fn run_deferred(hwnd: HWND, mut next: Option<Deferred>) {
                 }
                 None
             }
+            Deferred::ConfirmClose(i) => {
+                confirm_close(hwnd, i);
+                None
+            }
             Deferred::Menu(m) => popup(hwnd, m),
         };
     }
+}
+
+/// Asks whether to save a changed build order, then closes its tab.
+/// Returns false if the user cancelled (or saving failed).
+fn confirm_close(hwnd: HWND, i: usize) -> bool {
+    let Some(name) = with_app(|app| app.docs.get(i).map(|d| d.file_name.clone())).flatten() else { return true };
+    let answer = unsafe {
+        MessageBoxW(Some(hwnd), &HSTRING::from(s::save_changes(&name)), &HSTRING::from(s::APP_NAME), MB_YESNOCANCEL | MB_ICONWARNING)
+    };
+    if answer == IDCANCEL {
+        return false;
+    }
+    if answer == IDYES {
+        with_app(|app| app.activate(i));
+        let target = with_app(|app| {
+            let d = app.docs.get(i)?;
+            Some(if d.path.as_os_str().is_empty() { None } else { Some(d.path.clone()) })
+        })
+        .flatten();
+        let path = match target {
+            Some(Some(p)) => p,
+            _ => {
+                let Some((folder, name)) = with_app(|app| app.save_suggestion(0)).flatten() else { return false };
+                let Some(p) = save_dialog(hwnd, &folder, &name) else { return false };
+                p
+            }
+        };
+        with_app(|app| app.save_bo(0, &path));
+        if with_app(|app| app.docs.get(i).is_some_and(|d| d.dirty)) != Some(false) {
+            return false;
+        }
+    }
+    with_app(|app| app.close_tab(i));
+    true
 }
 
 /// Opens a menu of the menu bar below its title and runs the chosen command.
@@ -346,7 +384,8 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
             }
             WM_MBUTTONUP => {
                 let (x, y) = mouse_pos(hwnd, lparam);
-                with_app(|app| app.on_middle_click(x, y));
+                let next = with_app(|app| app.on_middle_click(x, y)).flatten();
+                run_deferred(hwnd, next);
                 LRESULT(0)
             }
             WM_LBUTTONUP => {
@@ -423,6 +462,21 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
                 let dpi = GetDpiForWindow(hwnd).max(96) as i32;
                 info.ptMinTrackSize.x = MIN_SIZE.0 * dpi / 96;
                 info.ptMinTrackSize.y = MIN_SIZE.1 * dpi / 96;
+                LRESULT(0)
+            }
+            // Build orders with unsaved changes are asked about first.
+            WM_CLOSE => {
+                while let Some(i) = with_app(|app| app.dirty_docs().first().copied()).flatten() {
+                    if !confirm_close(hwnd, i) {
+                        return LRESULT(0);
+                    }
+                }
+                DefWindowProcW(hwnd, msg, wparam, lparam)
+            }
+            WM_CHAR => {
+                if let Some(c) = char::from_u32(wparam.0 as u32) {
+                    with_app(|app| app.on_char(c));
+                }
                 LRESULT(0)
             }
             WM_DESTROY => {

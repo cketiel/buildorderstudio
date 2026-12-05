@@ -33,6 +33,8 @@ pub struct Settings {
     pub replays_dir: Option<PathBuf>,
     pub sidebar_visible: bool,
     pub sidebar_w: f32,
+    /// The build order editor is shown next to a `.bo` document.
+    pub editor_visible: bool,
     pub panel: Panel,
     /// Language chosen in the Language menu.
     pub lang: Option<Lang>,
@@ -42,7 +44,15 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { replays_dir: None, sidebar_visible: true, sidebar_w: SIDEBAR_W, panel: Panel::Explorer, lang: None, recent: Vec::new() }
+        Self {
+            replays_dir: None,
+            sidebar_visible: true,
+            sidebar_w: SIDEBAR_W,
+            editor_visible: true,
+            panel: Panel::Explorer,
+            lang: None,
+            recent: Vec::new(),
+        }
     }
 }
 
@@ -104,6 +114,7 @@ impl Settings {
             match key.trim() {
                 "replays_dir" if !value.is_empty() => st.replays_dir = Some(PathBuf::from(value)),
                 "sidebar_visible" => st.sidebar_visible = value != "0",
+                "editor_visible" => st.editor_visible = value != "0",
                 "sidebar_width" => st.sidebar_w = value.parse().unwrap_or(SIDEBAR_W),
                 "panel" => st.panel = if value == "study" { Panel::Study } else { Panel::Explorer },
                 "language" => st.lang = Lang::from_code(value),
@@ -122,6 +133,7 @@ impl Settings {
         }
         out += &format!("sidebar_visible={}\n", self.sidebar_visible as u8);
         out += &format!("sidebar_width={:.0}\n", self.sidebar_w);
+        out += &format!("editor_visible={}\n", self.editor_visible as u8);
         out += &format!("panel={}\n", if self.panel == Panel::Study { "study" } else { "explorer" });
         if let Some(l) = self.lang {
             out += &format!("language={}\n", l.code());

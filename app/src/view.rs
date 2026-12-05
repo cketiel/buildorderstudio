@@ -82,6 +82,8 @@ pub enum Filter {
     Buildings,
     Research,
     Cancelled,
+    /// Orders the game turned down (full queue, no supply, missing requirement).
+    Failed,
 }
 
 /// What a header button does.
@@ -127,6 +129,7 @@ fn label(a: Action, o: &Options, doc: Option<&BuildOrder>) -> String {
         Action::Toggle(Filter::Buildings) => t.filter_buildings.into(),
         Action::Toggle(Filter::Research) => t.filter_research.into(),
         Action::Toggle(Filter::Cancelled) => t.filter_cancelled.into(),
+        Action::Toggle(Filter::Failed) => t.filter_failed.into(),
         Action::Durations => t.view_durations.into(),
         Action::TimeLimit => s::time_limit(o.time_limit),
         Action::ZoomOut => "−".into(),
@@ -135,8 +138,8 @@ fn label(a: Action, o: &Options, doc: Option<&BuildOrder>) -> String {
         Action::Player(i) => doc.and_then(|d| d.players.get(i)).map_or(String::new(), |p| p.player.name.clone()),
         // Drop-down buttons that group controls when the toolbar is short of room.
         Action::Menu(Menu::Filters) => {
-            let on = [o.workers, o.units, o.buildings, o.research, o.cancelled].iter().filter(|&&b| b).count();
-            format!("{}  {on}/5  ▾", t.filters)
+            let on = [o.workers, o.units, o.buildings, o.research, o.cancelled, o.failed].iter().filter(|&&b| b).count();
+            format!("{}  {on}/6  ▾", t.filters)
         }
         Action::Menu(_) => {
             let view = if o.mode == ViewMode::Common { t.view_common } else { t.view_separate };
@@ -159,6 +162,7 @@ fn active(a: Action, o: &Options, shown: ViewMode) -> bool {
         Action::Toggle(Filter::Buildings) => o.buildings,
         Action::Toggle(Filter::Research) => o.research,
         Action::Toggle(Filter::Cancelled) => o.cancelled,
+        Action::Toggle(Filter::Failed) => o.failed,
         Action::Durations => o.durations,
         Action::TimeLimit => o.time_limit != 0,
         Action::Player(i) => o.visible.get(i).copied().unwrap_or(true),
@@ -169,7 +173,7 @@ fn active(a: Action, o: &Options, shown: ViewMode) -> bool {
 /// Width taken by the shape drawn before a button's text.
 fn glyph_room(a: Action) -> f32 {
     match a {
-        Action::Toggle(f) if f != Filter::Cancelled => 16.0,
+        Action::Toggle(f) if f != Filter::Cancelled && f != Filter::Failed => 16.0,
         Action::Durations => 18.0,
         _ => 0.0,
     }
@@ -196,7 +200,7 @@ pub fn toolbar(g: &Gfx, doc: Option<&BuildOrder>, o: &Options, width: f32) -> Ve
     // Fixed width (the widest of its labels in the active language), so the
     // button does not jump when the limit changes.
     let limit_w = TIME_LIMITS.iter().map(|&t| g.measure(&s::time_limit(t), &f.body)).fold(0.0, f32::max) + 24.0;
-    let filters = [Filter::Workers, Filter::Units, Filter::Buildings, Filter::Research, Filter::Cancelled];
+    let filters = [Filter::Workers, Filter::Units, Filter::Buildings, Filter::Research, Filter::Cancelled, Filter::Failed];
 
     // (action, width, gap after it, compact) for each grouping step.
     let plan = |level: u8| -> Plan {
@@ -211,7 +215,7 @@ pub fn toolbar(g: &Gfx, doc: Option<&BuildOrder>, o: &Options, width: f32) -> Ve
         }
         if level < 1 {
             for (i, flt) in filters.into_iter().enumerate() {
-                v.push((Action::Toggle(flt), chip(Action::Toggle(flt)), if i == 4 { 16.0 } else { 6.0 }, false));
+                v.push((Action::Toggle(flt), chip(Action::Toggle(flt)), if i == 5 { 16.0 } else { 6.0 }, false));
             }
         } else {
             v.push((Action::Menu(Menu::Filters), chip(Action::Menu(Menu::Filters)), 8.0, false));
@@ -282,6 +286,8 @@ pub struct ViewState<'a> {
     pub location: &'a str,
     /// Header title of a build order (a replay's is made from its map).
     pub heading: Option<&'a str>,
+    /// Selected step of a build order (event of the first player).
+    pub selected: Option<usize>,
     /// Scroll offset along the timeline, in logical pixels.
     pub scroll: f32,
     pub hover: Hover,
@@ -291,6 +297,18 @@ pub struct ViewState<'a> {
     pub menu_open: bool,
     /// Pointer position, relative to the viewer.
     pub mouse: (f32, f32),
+    /// A step being dragged: its event, where it would go and whether it can.
+    pub drop: Option<&'a Drop>,
+}
+
+/// Where a dragged step would go.
+pub struct Drop {
+    pub event: usize,
+    /// Position along the timeline and the frame it stands for.
+    pub t: f32,
+    pub frame: u32,
+    /// Why it cannot go there (the tech tree), if it cannot.
+    pub blocked: Option<String>,
 }
 
 /// Length of the visible part of the timeline (or of the columns).
@@ -311,6 +329,11 @@ pub fn view_origin(l: &Layout) -> f32 {
 /// Pointer coordinate along the scrolling direction.
 pub fn along(l: &Layout, x: f32, y: f32) -> f32 {
     if l.horizontal { x } else { y }
+}
+
+/// Position along the timeline (content coordinates) of a viewer point.
+pub fn t_at(l: &Layout, scroll: f32, x: f32, y: f32) -> f32 {
+    if l.horizontal { x + scroll } else { y - HEADER_H + scroll }
 }
 
 /// Rectangle of the scroll bar thumb, if the content needs scrolling.
@@ -410,6 +433,7 @@ pub fn paint(p: &Painter, g: &Gfx, v: &ViewState, width: f32, height: f32) {
             paint_connectors(p, doc, v, geo, span);
         }
         paint_cards(p, g, doc, v, geo, span);
+        paint_drop(p, g, v, geo);
         paint_heads(p, f, doc, v, geo);
         if common {
             paint_time_marks(p, f, v, geo, span);
@@ -417,7 +441,12 @@ pub fn paint(p: &Painter, g: &Gfx, v: &ViewState, width: f32, height: f32) {
             paint_leaves(p, f, doc, v, geo);
         }
         if l.cards.is_empty() {
-            let msg = if doc.players.iter().all(|pb| pb.events.is_empty()) { s::tr().no_orders } else { s::tr().nothing_filtered };
+            let empty = doc.players.iter().all(|pb| pb.events.is_empty());
+            let msg = match (empty, v.heading.is_some()) {
+                (true, true) => s::tr().bo_empty,
+                (true, false) => s::tr().no_orders,
+                _ => s::tr().nothing_filtered,
+            };
             p.text(msg, &f.small_center, rect(0.0, body_top + 100.0, width, body_top + 130.0), rgba(MUTED, 1.0));
         }
         p.unclip();
@@ -662,13 +691,22 @@ fn visible_cards(l: &Layout, (lo, hi): (f32, f32)) -> impl Iterator<Item = (usiz
 fn paint_durations(p: &Painter, g: &Gfx, doc: &BuildOrder, v: &ViewState, geo: Geo, (lo, hi): (f32, f32)) {
     let l = v.layout;
     let Some(last) = l.knots.last() else { return };
-    let mut hovered_end = None;
+    let at = |frame: u32| l.t_of_frame(frame).unwrap_or(last.1) + ANCHOR;
+    // Time labels of the item under the pointer: (point, text, colour).
+    let mut labels: Vec<((f32, f32), String, u32)> = Vec::new();
+    let mut hovered_side = Side::Second;
     for (i, c) in l.cards.iter().enumerate() {
         let Some(lane) = c.lane else { continue };
         let pb = &doc.players[c.player];
         let e = &pb.events[c.event];
         let t0 = l.t_of(c) + ANCHOR;
-        let t1 = (l.t_of_frame(e.done_frame).unwrap_or(last.1) + ANCHOR).max(t0 + 4.0);
+        let done = at(e.done_frame).max(t0 + 4.0);
+        // Where the order stopped: cancelled, or no longer there (lost).
+        let cut = match e.status {
+            Status::Cancelled | Status::Lost => e.end_frame.map(|f| at(f).max(t0 + 4.0)),
+            _ => None,
+        };
+        let t1 = cut.map_or(done, |cut| cut.max(done));
         if t1 < lo || t0 > hi {
             continue;
         }
@@ -683,23 +721,59 @@ fn paint_durations(p: &Painter, g: &Gfx, doc: &BuildOrder, v: &ViewState, geo: G
         } else {
             0.8
         };
+        let width = if hovered { 2.0 } else { 1.5 };
+        let grey = rgba(FAINT, alpha);
         let cc = l.axis + c.side.sign() * (l.band.lanes_at + lane as f32 * LANE + 3.0);
         geo.line(p, (t0, cc - 2.5), (t0, cc + 2.5), rgba(color, alpha), 1.5);
-        geo.dashed(p, (t0, cc), (t1 - 3.0, cc), rgba(color, alpha), if hovered { 2.0 } else { 1.5 });
-        let (dx, dy) = geo.pt(t1, cc);
-        p.diamond(dx, dy, if hovered { 5.0 } else { 4.0 }, rgba(color, alpha));
+        let r = if hovered { 5.0 } else { 4.0 };
+        match cut {
+            // Stopped before it would have finished: coloured up to the cut,
+            // then the rest of the planned time in grey, to a hollow diamond.
+            Some(cut) if cut < done => {
+                geo.dashed(p, (t0, cc), (cut, cc), rgba(color, alpha), width);
+                geo.dashed(p, (cut + 4.0, cc), (done - 3.0, cc), grey, 1.0);
+                let (dx, dy) = geo.pt(done, cc);
+                p.diamond(dx, dy, r, grey);
+                p.diamond(dx, dy, r - 1.5, rgba(BG, 1.0));
+                cross(p, geo.pt(cut, cc), r, rgba(DANGER, alpha.max(0.6)));
+                if hovered {
+                    labels.push((geo.pt(cut, cc), format!("✕ {}", clock(e.end_frame.unwrap_or(0))), DANGER));
+                    labels.push((geo.pt(done, cc), clock(e.done_frame), FAINT));
+                }
+            }
+            // Lost after it could have finished: the planned duration, then
+            // grey up to the moment it was no longer there.
+            Some(cut) => {
+                geo.dashed(p, (t0, cc), (done - 3.0, cc), rgba(color, alpha), width);
+                let (dx, dy) = geo.pt(done, cc);
+                p.diamond(dx, dy, r, rgba(color, alpha));
+                geo.dashed(p, (done + 4.0, cc), (cut - 4.0, cc), grey, 1.0);
+                cross(p, geo.pt(cut, cc), r, rgba(DANGER, alpha.max(0.6)));
+                if hovered {
+                    labels.push((geo.pt(done, cc), format!("✓ {}", clock(e.done_frame)), color));
+                    labels.push((geo.pt(cut, cc), format!("✕ {}", clock(e.end_frame.unwrap_or(0))), DANGER));
+                }
+            }
+            None => {
+                geo.dashed(p, (t0, cc), (done - 3.0, cc), rgba(color, alpha), width);
+                let (dx, dy) = geo.pt(done, cc);
+                p.diamond(dx, dy, r, rgba(color, alpha));
+                if hovered {
+                    labels.push((geo.pt(done, cc), format!("✓ {}", clock(e.done_frame)), color));
+                }
+            }
+        }
         if hovered {
-            hovered_end = Some((dx, dy, e.done_frame, color, c.side));
+            hovered_side = c.side;
         }
     }
-    // Completion time of the item under the pointer, beside its diamond.
-    if let Some((x, y, frame, color, side)) = hovered_end {
-        let f = &g.fonts;
-        let text = format!("✓ {}", clock(frame));
+    // Times of the item under the pointer, beside its marks.
+    let f = &g.fonts;
+    for ((x, y), text, color) in labels {
         let w = g.measure(&text, &f.mono) + 10.0;
         let r = if l.horizontal {
-            // Beside the diamond, on the side away from the axis's other lanes.
-            let y = if side == Side::First { y - LABEL_H - 4.0 } else { y + 4.0 };
+            // Beside the mark, on the side away from the axis's other lanes.
+            let y = if hovered_side == Side::First { y - LABEL_H - 4.0 } else { y + 4.0 };
             rect(x + 6.0, y, x + 6.0 + w, y + LABEL_H)
         } else {
             rect(x - w / 2.0, y + 6.0, x + w / 2.0, y + 6.0 + LABEL_H)
@@ -708,6 +782,13 @@ fn paint_durations(p: &Painter, g: &Gfx, doc: &BuildOrder, v: &ViewState, geo: G
         p.stroke_round(r, 4.0, rgba(color, 0.8), 1.0);
         p.text(&text, &f.mono_center, r, rgba(color, 1.0));
     }
+}
+
+/// An ✕ centred at a window point: where an order was cancelled or lost.
+fn cross(p: &Painter, (x, y): (f32, f32), r: f32, color: D2D1_COLOR_F) {
+    p.circle(x, y, r + 2.0, rgba(BG, 1.0));
+    p.line(x - r * 0.75, y - r * 0.75, x + r * 0.75, y + r * 0.75, color, 1.8);
+    p.line(x - r * 0.75, y + r * 0.75, x + r * 0.75, y - r * 0.75, color, 1.8);
 }
 
 /// Lines from each card to its moment on the axis.
@@ -822,6 +903,33 @@ fn paint_heads(p: &Painter, f: &Fonts, doc: &BuildOrder, v: &ViewState, geo: Geo
     }
 }
 
+/// Where a dragged step would go: a line across its side of the timeline,
+/// with the time, red when the tech tree does not allow it.
+fn paint_drop(p: &Painter, g: &Gfx, v: &ViewState, geo: Geo) {
+    let (Some(d), l) = (v.drop, v.layout) else { return };
+    let Some(c) = l.cards.iter().find(|c| c.player == 0 && c.event == d.event) else { return };
+    let color = if d.blocked.is_some() { DANGER } else { ACCENT };
+    // Across the dragged card's lane: from the axis to the card's far edge.
+    let (near, far) = if l.horizontal { (c.y, c.y + c.h) } else { (c.x, c.x + c.w) };
+    let (c0, c1) = if l.mode == ViewMode::Common { (l.axis.min(near), l.axis.max(far)) } else { (near, far) };
+    geo.line(p, (d.t, c0), (d.t, c1), rgba(color, 0.95), 2.0);
+    let (x, y) = geo.pt(d.t, c1);
+    let text = match &d.blocked {
+        Some(why) => format!("{}  ·  {why}", clock(d.frame)),
+        None => clock(d.frame),
+    };
+    let f = &g.fonts;
+    let w = g.measure(&text, &f.small) + 14.0;
+    let r = if l.horizontal {
+        rect(x - w / 2.0, y + 4.0, x + w / 2.0, y + 4.0 + LABEL_H + 2.0)
+    } else {
+        rect(x - w, y - LABEL_H - 6.0, x, y - 4.0)
+    };
+    p.fill_round(r, 4.0, rgba(BG, 1.0));
+    p.stroke_round(r, 4.0, rgba(color, 0.9), 1.0);
+    p.text(&text, &f.small_center, r, rgba(color, 1.0));
+}
+
 /// Visible cards.
 fn paint_cards(p: &Painter, g: &Gfx, doc: &BuildOrder, v: &ViewState, geo: Geo, span: (f32, f32)) {
     for (i, c) in visible_cards(v.layout, span) {
@@ -830,7 +938,15 @@ fn paint_cards(p: &Painter, g: &Gfx, doc: &BuildOrder, v: &ViewState, geo: Geo, 
         let cat = layout::category(e, data::worker(pb.player.race));
         let hovered = v.hover == Hover::Card(i);
         let n = v.ordinals.get(c.player).and_then(|o| o.get(c.event)).copied().unwrap_or(0);
-        paint_card(p, g, (e, cat, n), c, (c.x + geo.dx, c.y + geo.dy), (pcolor(doc, c.player), hovered));
+        let (x, y) = (c.x + geo.dx, c.y + geo.dy);
+        paint_card(p, g, (e, cat, n), c, (x, y), (pcolor(doc, c.player), hovered));
+        if v.drop.is_some_and(|d| c.player == 0 && d.event == c.event) {
+            // The step being dragged fades where it was.
+            p.fill_round(rect(x, y, x + c.w, y + c.h), 8.0, rgba(BG, 0.55));
+        }
+        if c.player == 0 && v.selected == Some(c.event) {
+            p.stroke_round(rect(x - 2.5, y - 2.5, x + c.w + 2.5, y + c.h + 2.5), 10.0, rgba(ACCENT, 1.0), 2.0);
+        }
     }
 }
 
@@ -840,18 +956,54 @@ fn paint_card(p: &Painter, g: &Gfx, (e, cat, n): (&Event, Category, u16), c: &Ca
     let f = &g.fonts;
     let r = rect(x, y, x + c.w, y + c.h);
     let ok = e.status == Status::Ok;
-    let alpha = if ok { 1.0 } else { 0.5 };
-    p.fill_round(r, 8.0, rgba(if hovered { CARD_HOVER } else { CARD }, 1.0));
-    p.stroke_round(
-        rect(r.left + 0.5, r.top + 0.5, r.right - 0.5, r.bottom - 0.5),
-        8.0,
-        rgba(color, if hovered { 0.9 } else { 0.3 * alpha }),
-        1.0,
-    );
+    let ghost = layout::failed(e.status);
+    // A lost item was built, so it is dimmed less than a cancelled order; a
+    // failed attempt is only a ghost of a card.
+    let alpha = match e.status {
+        Status::Ok => 1.0,
+        Status::Lost => 0.6,
+        _ if ghost => 0.45,
+        _ => 0.5,
+    };
+    if ghost {
+        // No fill, a dashed outline: an order that never happened.
+        if hovered {
+            p.fill_round(r, 8.0, rgba(CARD, 0.6));
+        }
+        dashed_round(
+            p,
+            rect(r.left + 0.5, r.top + 0.5, r.right - 0.5, r.bottom - 0.5),
+            8.0,
+            rgba(DANGER, if hovered { 0.9 } else { 0.55 }),
+        );
+    } else {
+        p.fill_round(r, 8.0, rgba(if hovered { CARD_HOVER } else { CARD }, 1.0));
+        p.stroke_round(
+            rect(r.left + 0.5, r.top + 0.5, r.right - 0.5, r.bottom - 0.5),
+            8.0,
+            rgba(color, if hovered { 0.9 } else { 0.3 * alpha }),
+            1.0,
+        );
+    }
     // Cards left of the axis are mirrored, so the icon sits next to it.
     let (stripe, icon_x, glyph_x) =
         if c.mirrored { (x + c.w - 4.0, x + c.w - 44.0, x + 11.0) } else { (x + 1.0, x + 12.0, x + c.w - 11.0) };
-    p.fill_round(rect(stripe, y + 9.0, stripe + 3.0, y + c.h - 9.0), 1.5, rgba(if ok { color } else { DANGER }, alpha));
+    if !ghost {
+        p.fill_round(
+            rect(stripe, y + 9.0, stripe + 3.0, y + c.h - 9.0),
+            1.5,
+            rgba(
+                if ok {
+                    color
+                } else if e.status == Status::Lost {
+                    FAINT
+                } else {
+                    DANGER
+                },
+                alpha,
+            ),
+        );
+    }
     if !p.icon(e.item, rect(icon_x, y + 6.0, icon_x + ICON_DRAW, y + 6.0 + ICON_DRAW), alpha) {
         // No icon: a tinted placeholder square.
         p.fill_round(rect(icon_x + 4.0, y + 10.0, icon_x + 28.0, y + 34.0), 6.0, rgba(card_color(e.item, cat), 0.25 * alpha));
@@ -866,10 +1018,33 @@ fn paint_card(p: &Painter, g: &Gfx, (e, cat, n): (&Event, Category, u16), c: &Ca
         p.stroke_round(b, 7.0, rgba(card_color(e.item, cat), 0.9 * alpha), 1.0);
         p.text(&text, &f.badge, b, rgba(TEXT, alpha));
     }
-    glyph(p, cat, e.item, glyph_x, y + 12.0, 0.9 * alpha);
+    if c.repeats > 1 {
+        // Identical attempts in a row: one card, with how many.
+        let text = s::repeats(c.repeats as usize);
+        let w = g.measure(&text, &f.badge) + 10.0;
+        let bx = if c.mirrored { x + 4.0 } else { x + c.w - 4.0 - w };
+        let b = rect(bx, y + 5.0, bx + w, y + 19.0);
+        p.fill_round(b, 7.0, rgba(DANGER, 0.18));
+        p.text(&text, &f.badge, b, rgba(DANGER, 0.95));
+    } else {
+        glyph(p, cat, e.item, glyph_x, y + 12.0, 0.9 * alpha);
+    }
     let t = card_text(f, e, c);
     p.text(&t.name, t.name_format, rect(x + t.x0, y + NAME_Y.0, x + t.x1, y + NAME_Y.1), rgba(TEXT, alpha));
     p.text(&t.detail, t.detail_format, rect(x + t.x0, y + DETAIL_Y.0, x + t.x1, y + DETAIL_Y.1), rgba(MUTED, alpha));
+}
+
+/// A card outline drawn with dashes: dashed sides, cut corners.
+fn dashed_round(p: &Painter, r: D2D_RECT_F, k: f32, color: D2D1_COLOR_F) {
+    let c = k * 0.6;
+    p.dashed(r.left + c, r.top, r.right - c, r.top, color, 1.0);
+    p.dashed(r.left + c, r.bottom, r.right - c, r.bottom, color, 1.0);
+    p.dashed(r.left, r.top + c, r.left, r.bottom - c, color, 1.0);
+    p.dashed(r.right, r.top + c, r.right, r.bottom - c, color, 1.0);
+    p.line(r.left, r.top + c, r.left + c, r.top, color, 1.0);
+    p.line(r.right - c, r.top, r.right, r.top + c, color, 1.0);
+    p.line(r.left, r.bottom - c, r.left + c, r.bottom, color, 1.0);
+    p.line(r.right - c, r.bottom, r.right, r.bottom - c, color, 1.0);
 }
 
 /// Room before and after the texts of a card: stripe and icon on one side,
@@ -880,7 +1055,15 @@ const CARD_TEXT_END: f32 = 24.0;
 /// Second line of a card: time and supply, or that the order was cancelled.
 fn card_detail(e: &Event) -> String {
     let time = clock(e.frame);
-    if e.status != Status::Ok { s::card_cancelled(&time) } else { s::card_detail(&time, e.supply(), e.supply_cap()) }
+    let t = s::tr();
+    match (e.status, e.end_frame) {
+        (Status::Ok, _) => s::card_detail(&time, e.supply(), e.supply_cap()),
+        (Status::Lost, Some(gone)) => s::card_lost(&time, &clock(gone)),
+        (Status::Rejected, _) => s::card_failed(&time, t.reason_rejected),
+        (Status::SupplyBlocked, _) => s::card_failed(&time, t.reason_blocked),
+        (Status::Impossible, _) => s::card_failed(&time, t.reason_impossible),
+        _ => s::card_cancelled(&time),
+    }
 }
 
 /// Width every card of the replay needs for its texts, with the current
@@ -958,10 +1141,14 @@ fn paint_tooltip(p: &Painter, g: &Gfx, doc: &BuildOrder, c: &Card, mouse: (f32, 
 
     let mut lines: Vec<(&str, String)> = Vec::new();
     lines.push((s::tr().tip_order, s::order_time(&clock(e.frame), e.frame)));
-    if e.status == Status::Ok && e.done_frame > e.frame {
+    let carried_out = matches!(e.status, Status::Ok | Status::Lost | Status::Cancelled);
+    if carried_out && e.done_frame > e.frame {
         let secs = (frame_to_ms(e.done_frame - e.frame) / 1000) as u32;
         lines.push((s::tr().tip_duration, s::duration(secs)));
-        lines.push((s::tr().tip_done, s::done_time(&s::order_time(&clock(e.done_frame), e.done_frame))));
+        // Stopped before finishing: the planned end, said as such.
+        let stopped = e.status == Status::Cancelled || (e.status == Status::Lost && e.end_frame.is_some_and(|f| f < e.done_frame));
+        let key = if stopped { s::tr().tip_would_finish } else { s::tr().tip_done };
+        lines.push((key, s::done_time(&s::order_time(&clock(e.done_frame), e.done_frame))));
     }
     lines.push((s::tr().tip_supply, format!("{} / {}", e.supply(), e.supply_cap())));
     if let Item::Unit(id) | Item::Building(id) = e.item
@@ -980,8 +1167,17 @@ fn paint_tooltip(p: &Painter, g: &Gfx, doc: &BuildOrder, c: &Card, mouse: (f32, 
         lines.push((s::tr().tip_cost, s::cost(cost, cost)));
     }
     lines.push((s::tr().tip_source, s::source(e.source).into()));
-    if e.status == Status::Cancelled {
-        lines.push((s::tr().tip_status, s::tr().tip_cancelled.into()));
+    match (e.status, e.end_frame) {
+        (Status::Cancelled, Some(f)) => lines.push((s::tr().tip_status, s::tip_cancelled_at(&s::order_time(&clock(f), f)))),
+        (Status::Cancelled, None) => lines.push((s::tr().tip_status, s::tr().tip_cancelled.into())),
+        (Status::Lost, Some(f)) => lines.push((s::tr().tip_status, s::tip_lost(&clock(f)))),
+        (Status::Rejected, _) => lines.push((s::tr().tip_status, s::tr().status_rejected.into())),
+        (Status::SupplyBlocked, _) => lines.push((s::tr().tip_status, s::tr().status_blocked.into())),
+        (Status::Impossible, _) => lines.push((s::tr().tip_status, s::tr().status_impossible.into())),
+        _ => {}
+    }
+    if c.repeats > 1 {
+        lines.push(("", s::repeats(c.repeats as usize)));
     }
     lines.push((s::tr().tip_player, pb.player.name.clone()));
 

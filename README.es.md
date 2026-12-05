@@ -65,9 +65,13 @@ está en la [hoja de ruta](#hoja-de-ruta).
   segunda Gateway, el tercer Zealot. Cuentan las unidades iniciales, así que el primer Nexus que se
   ordena es el número 2.
 - **Duraciones** a petición, con el color del tipo de elemento: una línea discontinua mientras se
-  construye y un rombo donde termina.
-- **Filtros** de trabajadores (ocultos por defecto), unidades, edificios, investigación y órdenes
-  canceladas, y límite de tiempo. Cuando falta sitio, la barra agrupa sus controles en botones
+  construye y un rombo donde termina. Una orden cancelada o perdida muestra todo el tiempo previsto, una
+  ✕ donde se detuvo y el resto en gris.
+- **Edificios perdidos**: un edificio colocado otra vez en el mismo sitio indica que el primero fue
+  destruido; se conserva, atenuado, con la hora antes de la que ya no estaba.
+- **Filtros** de trabajadores (ocultos por defecto), unidades, edificios, investigación, órdenes
+  canceladas e intentos fallidos (órdenes que el juego rechazó, como tarjetas fantasma, con `×N` para
+  intentos iguales seguidos), y límite de tiempo. Cuando falta sitio, la barra agrupa sus controles en botones
   desplegables, así que siempre están todos.
 - **Detalle de cada orden** al pasar el ratón: momento y fotograma, duración, fin estimado,
   suministro, coste y comando de origen.
@@ -76,11 +80,23 @@ está en la [hoja de ruta](#hoja-de-ruta).
   abren en su propia pestaña como los replays. Por defecto se guardan en tu biblioteca,
   `Documentos\BuildBase\Build orders`, que el explorador muestra debajo de la carpeta de replays. El
   formato está descrito en [docs/FILE-FORMATS.md](docs/FILE-FORMATS.md) (en inglés).
-- **Menús** de archivo, estudio, vista, idioma y ayuda. Editar, imprimir y los estudios ya tienen su
+- **Un editor de build orders**, como la ventana Propiedades de Visual Studio: junto a un `.bo` abierto
+  muestra el título, el enfrentamiento, las etiquetas y las notas del build order, el paso seleccionado
+  (su momento y su nota) y una paleta con las unidades, edificios e investigaciones de la raza; al hacer
+  clic en un elemento se añade tras el paso seleccionado. El suministro se calcula a partir de los
+  pasos y también se puede escribir a mano; si no cuadra se avisa, pero nunca se impide. Arrastra una
+  tarjeta para mover su paso a otro momento. Los cambios que rompen el árbol tecnológico (una Gateway
+  antes de que haya un Pylon terminado) no se hacen. Deshacer y Rehacer, y un punto en la pestaña hasta
+  que se guarda. **Archivo → Nuevo** (`Ctrl+N`) empieza un build order desde cero para una raza.
+- **Fiel, editado o hecho a mano**: un replay nunca se edita (su pestaña explica por qué y ofrece
+  guardarlo como `.bo`). Un `.bo` guardado de un replay es fiel a él, conserva todas las órdenes con lo
+  que pasó con cada una, e indica que se editó desde el primer cambio; uno escrito a mano también lo
+  dice.
+- **Menús** de archivo, edición, estudio, vista, idioma y ayuda. Imprimir y los estudios ya tienen su
   sitio en los menús y llegarán más adelante.
 - **Recuerda** el idioma, la carpeta de replays, la barra lateral y los archivos recientes entre
   sesiones.
-- **Un solo ejecutable** de unos 980 KB: sin instalador, sin runtime y sin DLL propias.
+- **Un solo ejecutable** de alrededor de 1 MB: sin instalador, sin runtime y sin DLL propias.
 - **Rápido**: muestra un replay en menos de 100 ms, lo lee en alrededor de medio milisegundo y se
   desplaza con fluidez en todos los replays probados. Las cifras están en
   [docs/METRICS.md](docs/METRICS.md) (en inglés).
@@ -106,6 +122,10 @@ Para quedarte con el build order de un jugador, usa **Archivo → Guardar como�
 el jugador: se guarda como archivo `.bo`, que se abre igual que un replay, desde el explorador, con
 `Ctrl+O` o por la línea de comandos.
 
+Un `.bo` se abre con el editor a la derecha (`F4` lo oculta o lo muestra). Haz clic en una tarjeta para
+seleccionar su paso, cambia su momento (`m:ss`) o escribe una nota, añade pasos desde la paleta y pulsa
+`Ctrl+S` para guardar. `Ctrl+N` empieza un build order vacío: elige la raza y añade sus pasos uno a uno.
+
 También puedes pulsar `Ctrl+O` para abrir un replay de cualquier sitio, arrastrar replays a la ventana,
 usar **Abrir con…** desde el Explorador de archivos o pasarlos en la línea de comandos:
 
@@ -120,7 +140,7 @@ buildbase.exe "C:\Replays\partida.rep"
 | Cambiar entre la vista común y la separada | `V` |
 | Línea de tiempo vertical u horizontal | `O` |
 | Mostrar u ocultar trabajadores, unidades, edificios, investigación | `W`, `U`, `B`, `R` |
-| Mostrar las órdenes canceladas | `C` |
+| Mostrar las órdenes canceladas, los intentos fallidos | `C`, `F` |
 | Mostrar las duraciones | `D` |
 | Límite de tiempo (4, 6, 8, 10 o 15 minutos) | `T` |
 | Mostrar u ocultar un jugador | `1`–`8` |
@@ -129,6 +149,10 @@ buildbase.exe "C:\Replays\partida.rep"
 | Desplazarse | Rueda, flechas, `RePág`, `AvPág`, `Inicio`, `Fin` |
 | Abrir un replay o un build order, cerrar su pestaña | `Ctrl+O`, `Ctrl+W` |
 | Guardar el build order de un jugador como `.bo` | `Ctrl+Mayús+S` |
+| Nuevo build order, guardarlo | `Ctrl+N`, `Ctrl+S` |
+| Deshacer, rehacer | `Ctrl+Z`, `Ctrl+Y` |
+| Borrar el paso seleccionado, quitar la selección | `Supr`, `Esc` |
+| Mostrar u ocultar el editor del build order | `F4` |
 | Pestaña siguiente o anterior | `Ctrl+Tab`, `Ctrl+Mayús+Tab` |
 | Mostrar u ocultar el explorador | `Ctrl+B` |
 | Moverse por el explorador, abrir el archivo | Flechas, `Intro` (o doble clic) |
@@ -159,7 +183,9 @@ esos comandos y descarta los que el juego habría rechazado, con heurísticas li
 - falta de larvas;
 - falta de suministro;
 - colocaciones repetidas;
-- órdenes canceladas después (se conservan, marcadas).
+- órdenes canceladas después (se conservan, marcadas);
+- edificios colocados otra vez en el mismo sitio (el primero se perdió);
+- órdenes que rompen el árbol tecnológico (los requisitos de BWAPI, en `rep-core/src/tech.rs`).
 
 No se simula la partida, así que el suministro y el fin de cada orden son **estimaciones**, exactas en
 el tramo temprano. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (en inglés) describe el lector, el
@@ -259,6 +285,7 @@ cargo run --release -p rep-core --example header -- tests\corpus\scr121_1v1_pvz_
 | `scripts\bench-render.ps1` | Mide los fotogramas por segundo recorriendo todo el corpus |
 | `scripts\capture-window.ps1` | Abre un replay (o la página de inicio) y guarda una captura de la ventana |
 | `scripts\make-icons.ps1` | Regenera el atlas de iconos y `app/src/icon_map.rs` |
+| `scripts/match-icon.py` | Adapta una imagen al estilo de los iconos del juego (necesita Pillow; ver docs/ICONS.md) |
 | `scripts\make-app-icon.ps1` | Dibuja el icono de la aplicación |
 | `scripts\make-reference.ps1` | Regenera la salida de referencia de screp para los tests |
 
@@ -298,7 +325,7 @@ cargo test --workspace
 - [ ] Nombres de unidades y mejoras traducidos
 - [ ] Versiones ya compiladas
 - [x] Guardar y abrir build orders en el formato propio `.bo`
-- [ ] Editar build orders y crearlos desde cero
+- [x] Editar build orders y crearlos desde cero
 - [ ] Vista de impresión
 - [ ] Estudios: repertorios de build orders organizados por raza y enfrentamiento
 - [ ] Búsqueda inteligente de replays para crear un repertorio a partir de un conjunto de replays

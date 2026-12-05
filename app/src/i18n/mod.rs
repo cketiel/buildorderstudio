@@ -181,6 +181,8 @@ pub struct Catalog {
     pub card_detail: &'static str,
     /// {0} = game time.
     pub card_cancelled: &'static str,
+    /// {0} = game time of the order, {1} = when it was known to be gone.
+    pub card_lost: &'static str,
 
     // Tooltip.
     pub tip_order: &'static str,
@@ -191,6 +193,12 @@ pub struct Catalog {
     pub tip_status: &'static str,
     pub tip_player: &'static str,
     pub tip_cancelled: &'static str,
+    /// {0} = game time of the cancel.
+    pub tip_cancelled_at: &'static str,
+    /// {0} = game time by which it was gone.
+    pub tip_lost: &'static str,
+    /// Planned completion of an order that was cancelled or lost first.
+    pub tip_would_finish: &'static str,
     /// {0} = upgrade name, {1} = level.
     pub upgrade_level: &'static str,
     /// {0} = game time, {1} = frame number.
@@ -367,6 +375,100 @@ pub struct Catalog {
     pub bo_unknown_item: &'static str,
     /// Details of a build order. {0} = number of steps.
     pub bo_steps: &'static str,
+    /// Edit menu and its commands.
+    pub menu_edit: &'static str,
+    pub cmd_undo: &'static str,
+    pub cmd_redo: &'static str,
+    pub cmd_delete_step: &'static str,
+    /// View menu: shows or hides the editor panel.
+    pub cmd_editor: &'static str,
+    /// Heading of the menu that picks the race of a new build order.
+    pub new_race: &'static str,
+    /// Name of a new build order not saved yet.
+    pub untitled: &'static str,
+    /// Asked before closing a changed build order. {0} = file name.
+    pub save_changes: &'static str,
+    /// Editor panel: section headings, labels and buttons.
+    pub editor_build_order: &'static str,
+    pub editor_title: &'static str,
+    pub editor_matchup: &'static str,
+    pub editor_tags: &'static str,
+    pub editor_notes: &'static str,
+    /// {0} = step number, {1} = number of steps.
+    pub editor_step: &'static str,
+    pub editor_step_none: &'static str,
+    pub editor_step_hint: &'static str,
+    pub editor_time: &'static str,
+    pub editor_supply: &'static str,
+    pub editor_note: &'static str,
+    pub editor_delete: &'static str,
+    pub editor_duplicate: &'static str,
+    pub editor_add: &'static str,
+    pub editor_add_hint: &'static str,
+    /// Groups of the editor's palette.
+    pub group_units: &'static str,
+    pub group_buildings: &'static str,
+    pub group_research: &'static str,
+    /// Notice for a time that does not read.
+    pub editor_bad_time: &'static str,
+    /// Viewer of a build order with no steps yet.
+    pub bo_empty: &'static str,
+    /// Editor banner of a .bo saved from a replay and untouched.
+    pub origin_replay: &'static str,
+    /// Editor banner of a .bo saved from a replay and changed.
+    pub origin_edited: &'static str,
+    /// Editor banner of a hand-made .bo.
+    pub origin_scratch: &'static str,
+    /// Heading badge of a faithful .bo.
+    pub badge_replay: &'static str,
+    /// Heading badge of an edited .bo.
+    pub badge_edited: &'static str,
+    /// Heading badge of a hand-made .bo.
+    pub badge_scratch: &'static str,
+    /// Editor heading for a replay tab.
+    pub editor_replay: &'static str,
+    /// Why a replay cannot be edited.
+    pub editor_replay_text: &'static str,
+    /// Button of the replay panel.
+    pub editor_save_as_bo: &'static str,
+    /// Notice for a supply that does not read.
+    pub editor_bad_supply: &'static str,
+    /// Warning under a typed supply. {0} = the supply the steps give.
+    pub supply_differs: &'static str,
+    /// Warning: the order needs more supply than available.
+    pub supply_over: &'static str,
+    /// {0} = item, {1} = requirement, {2} = time.
+    pub needs_unit: &'static str,
+    /// {0} = item, {1} = tech, {2} = time.
+    pub needs_tech: &'static str,
+    /// {0} = item, {1} = what it comes from.
+    pub needs_source: &'static str,
+    /// {0} = item, {1} = what it comes from, {2} = how many.
+    pub needs_sources: &'static str,
+    /// {0} = add-on, {1} = building.
+    pub needs_parent: &'static str,
+    /// {0} = upgrade, {1} = previous level.
+    pub needs_level: &'static str,
+    /// Notice when an edit breaks the tech tree. {0} = why.
+    pub edit_blocked: &'static str,
+    /// Filter of orders that did not go through.
+    pub filter_failed: &'static str,
+    /// Tooltip status.
+    pub status_rejected: &'static str,
+    /// Tooltip status.
+    pub status_blocked: &'static str,
+    /// Tooltip status.
+    pub status_impossible: &'static str,
+    /// Card detail of a failed order. {0} = time, {1} = reason.
+    pub card_failed: &'static str,
+    /// Short reason on a card.
+    pub reason_rejected: &'static str,
+    /// Short reason on a card.
+    pub reason_blocked: &'static str,
+    /// Short reason on a card.
+    pub reason_impossible: &'static str,
+    /// Badge of repeated identical attempts. {0} = count.
+    pub repeats: &'static str,
 }
 
 #[cfg(test)]
@@ -391,6 +493,7 @@ mod tests {
             ("player_left", c.player_left),
             ("card_detail", c.card_detail),
             ("card_cancelled", c.card_cancelled),
+            ("card_lost", c.card_lost),
             ("tip_order", c.tip_order),
             ("tip_done", c.tip_done),
             ("tip_supply", c.tip_supply),
@@ -399,6 +502,9 @@ mod tests {
             ("tip_status", c.tip_status),
             ("tip_player", c.tip_player),
             ("tip_cancelled", c.tip_cancelled),
+            ("tip_cancelled_at", c.tip_cancelled_at),
+            ("tip_lost", c.tip_lost),
+            ("tip_would_finish", c.tip_would_finish),
             ("upgrade_level", c.upgrade_level),
             ("order_time", c.order_time),
             ("cost_minerals", c.cost_minerals),
@@ -520,6 +626,62 @@ mod tests {
             ("bo_bad_step", c.bo_bad_step),
             ("bo_unknown_item", c.bo_unknown_item),
             ("bo_steps", c.bo_steps),
+            ("menu_edit", c.menu_edit),
+            ("cmd_undo", c.cmd_undo),
+            ("cmd_redo", c.cmd_redo),
+            ("cmd_delete_step", c.cmd_delete_step),
+            ("cmd_editor", c.cmd_editor),
+            ("new_race", c.new_race),
+            ("untitled", c.untitled),
+            ("save_changes", c.save_changes),
+            ("editor_build_order", c.editor_build_order),
+            ("editor_title", c.editor_title),
+            ("editor_matchup", c.editor_matchup),
+            ("editor_tags", c.editor_tags),
+            ("editor_notes", c.editor_notes),
+            ("editor_step", c.editor_step),
+            ("editor_step_none", c.editor_step_none),
+            ("editor_step_hint", c.editor_step_hint),
+            ("editor_time", c.editor_time),
+            ("editor_supply", c.editor_supply),
+            ("editor_note", c.editor_note),
+            ("editor_delete", c.editor_delete),
+            ("editor_duplicate", c.editor_duplicate),
+            ("editor_add", c.editor_add),
+            ("editor_add_hint", c.editor_add_hint),
+            ("group_units", c.group_units),
+            ("group_buildings", c.group_buildings),
+            ("group_research", c.group_research),
+            ("editor_bad_time", c.editor_bad_time),
+            ("bo_empty", c.bo_empty),
+            ("origin_replay", c.origin_replay),
+            ("origin_edited", c.origin_edited),
+            ("origin_scratch", c.origin_scratch),
+            ("badge_replay", c.badge_replay),
+            ("badge_edited", c.badge_edited),
+            ("badge_scratch", c.badge_scratch),
+            ("editor_replay", c.editor_replay),
+            ("editor_replay_text", c.editor_replay_text),
+            ("editor_save_as_bo", c.editor_save_as_bo),
+            ("editor_bad_supply", c.editor_bad_supply),
+            ("supply_differs", c.supply_differs),
+            ("supply_over", c.supply_over),
+            ("needs_unit", c.needs_unit),
+            ("needs_tech", c.needs_tech),
+            ("needs_source", c.needs_source),
+            ("needs_sources", c.needs_sources),
+            ("needs_parent", c.needs_parent),
+            ("needs_level", c.needs_level),
+            ("edit_blocked", c.edit_blocked),
+            ("filter_failed", c.filter_failed),
+            ("status_rejected", c.status_rejected),
+            ("status_blocked", c.status_blocked),
+            ("status_impossible", c.status_impossible),
+            ("card_failed", c.card_failed),
+            ("reason_rejected", c.reason_rejected),
+            ("reason_blocked", c.reason_blocked),
+            ("reason_impossible", c.reason_impossible),
+            ("repeats", c.repeats),
         ]
     }
 

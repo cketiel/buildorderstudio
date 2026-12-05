@@ -92,9 +92,66 @@ impl App {
         out
     }
 
+    /// Opens the help page of the open build order in the interface language
+    /// (`help/<lang>/builds/<id>.md` of its database copy), creating it with
+    /// the title when it does not exist yet.
+    pub fn edit_help(&mut self) {
+        let t = s::tr();
+        let Some(d) = self.bo_doc() else { return };
+        let id = d.file.as_ref().and_then(|f| f.values("id").next());
+        let (Some(root), Some(id)) = (crate::proposal::database_root(&d.path), id) else {
+            self.set_notice(t.help_needs_copy.to_owned());
+            return;
+        };
+        let lang = &crate::i18n::active().locale()[..2];
+        let page = root.join("help").join(lang).join("builds").join(format!("{id}.md"));
+        if !page.exists() {
+            let title = d.file.as_ref().map(|f| f.title.clone()).unwrap_or_default();
+            let made = page.parent().is_some_and(|p| std::fs::create_dir_all(p).is_ok()) && std::fs::write(&page, format!("# {title}\n\n")).is_ok();
+            if !made {
+                self.set_notice(t.help_not_created.to_owned());
+                return;
+            }
+        }
+        crate::app::open_in_editor(&page);
+        self.set_notice(crate::i18n::fill(t.help_opened, &[&page.display()]));
+    }
+
+    /// Loads the copy of the database the open file is in (once per copy),
+    /// unless it is one of the loaded databases.
+    fn load_db_copy(&mut self) {
+        let root = self.bo_doc().and_then(|d| crate::proposal::database_root(&d.path)).filter(|root| !self.library.dbs.iter().any(|db| &db.root == root));
+        match root {
+            None => self.editor.db_copy = None,
+            Some(r) if self.editor.db_copy.as_ref().is_some_and(|db| db.root == r) => {}
+            Some(r) => self.editor.db_copy = crate::database::Database::load(&r).ok(),
+        }
+    }
+
+    /// What beats the open build order, from the other build orders' `counters`
+    /// (clear first, then those with an edge).
+    fn weak_vs(&self) -> String {
+        let Some(id) = self.bo_doc().and_then(|d| d.file.as_ref()).and_then(|f| f.values("id").next()) else { return String::new() };
+        let (mut hard, mut soft) = (Vec::new(), Vec::new());
+        for db in self.library.dbs.iter().chain(self.editor.db_copy.as_ref()) {
+            for (e, strength) in db.countered_by(&id) {
+                let list = if strength == crate::database::Strength::Hard { &mut hard } else { &mut soft };
+                if !list.contains(&e.id) {
+                    list.push(e.id.clone());
+                }
+            }
+        }
+        let soft = soft.into_iter().map(|i| format!("{i} ({})", s::tr().weak_edge));
+        hard.into_iter().chain(soft).collect::<Vec<_>>().join(", ")
+    }
+
     /// Lays out the editor panel again (after a change of size, document,
     /// selection or palette group).
     pub fn layout_editor(&mut self) {
+        if self.bo_doc().is_some() {
+            self.load_db_copy();
+            self.editor.weak_vs = self.weak_vs();
+        }
         self.editor_rects = match (self.shell.editor, self.docs.get(self.active)) {
             (Some(r), Some(d)) if d.file.is_some() => {
                 let f = d.file.as_ref().expect("checked");
@@ -526,17 +583,12 @@ impl App {
         let text = editor::value(f, f.side(d.side), d.selected, field);
         self.editor.begin(field, text);
         if matches!(field, Field::Key("id" | "counters" | "counters-soft")) {
-            // The loaded databases, and the copy of the database the file is in.
-            let own_copy = self
-                .bo_doc()
-                .and_then(|d| crate::proposal::database_root(&d.path))
-                .filter(|root| !self.library.dbs.iter().any(|db| &db.root == root))
-                .and_then(|root| crate::database::Database::load(&root).ok());
+            self.load_db_copy();
             self.editor.candidates = self
                 .library
                 .dbs
                 .iter()
-                .chain(own_copy.as_ref())
+                .chain(self.editor.db_copy.as_ref())
                 .flat_map(|db| db.entries.iter())
                 .map(|e| crate::suggest::Candidate { id: e.id.clone(), title: e.bo.title.clone(), aliases: e.aliases() })
                 .collect();

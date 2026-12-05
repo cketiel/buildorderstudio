@@ -282,6 +282,27 @@ fn open_in_explorer(dir: &Path) {
     }
 }
 
+/// Opens a text file in the program Windows has for its extension, or in
+/// Notepad when there is none (instead of the "Open with" dialog).
+pub fn open_in_editor(path: &Path) {
+    use windows::Win32::UI::Shell::{ASSOCF_NONE, ASSOCSTR_EXECUTABLE, AssocQueryStringW, ShellExecuteW};
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    use windows::core::PWSTR;
+    let ext = HSTRING::from(format!(".{}", path.extension().unwrap_or_default().to_string_lossy()));
+    let mut buf = [0u16; 512];
+    let mut len = buf.len() as u32;
+    let associated = unsafe { AssocQueryStringW(ASSOCF_NONE, ASSOCSTR_EXECUTABLE, &ext, None, Some(PWSTR(buf.as_mut_ptr())), &mut len) }.is_ok();
+    let file = HSTRING::from(path.as_os_str());
+    unsafe {
+        if associated {
+            ShellExecuteW(None, windows::core::w!("open"), &file, None, None, SW_SHOWNORMAL);
+        } else {
+            let args = HSTRING::from(format!("\"{}\"", path.display()));
+            ShellExecuteW(None, windows::core::w!("open"), windows::core::w!("notepad.exe"), &args, None, SW_SHOWNORMAL);
+        }
+    }
+}
+
 /// Opens a file in another instance of the application.
 fn open_in_new_window(path: &Path) {
     use windows::Win32::UI::Shell::ShellExecuteW;
@@ -1032,6 +1053,7 @@ impl App {
             }
             Command::ProposalImport => return Some(Deferred::ProposalImportDialog),
             Command::MissingHelp => return Some(Deferred::MissingHelpDialog),
+            Command::EditHelp => self.edit_help(),
             Command::StudyAddExisting => {
                 self.study_target = Some(self.study_folder_target());
                 return Some(Deferred::StudyAddDialog);

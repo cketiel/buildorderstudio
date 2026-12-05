@@ -33,6 +33,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   of the loaded databases (and of the database copy the file is in) as you type: every word typed can
   be anywhere in the id, the title or another name, so "muta" finds `zvt-2-hatch-muta`. Arrows choose,
   Enter or Tab takes one, and a comma starts the next.
+- **Weak vs** in the editor panel: what beats the build order, worked out from the other build orders'
+  `counters` (clear first, then those with an edge). It is not written in the file, so the two sides
+  never disagree; it stays empty when nothing is known.
+- **Database → Edit help page** opens `help/<lang>/builds/<id>.md` of the database copy in the
+  interface language, created with the title when missing, in the program Windows has for `.md` files
+  or Notepad.
 - **Edit** menu commands for variations: **Add variation here** (after the selected step, opened beside
   the main line), **Variation starts here**, **Promote variation to main line** (the old main line
   becomes a variation) and **Delete variation** (with its sub-variations). Ids are renumbered; Undo

@@ -111,10 +111,12 @@ pub enum Command {
     ProposalImport,
     /// Lists build orders without help in a database copy.
     MissingHelp,
+    /// Opens the help page of the open build order, in the interface language.
+    EditHelp,
 }
 
 /// Commands with a fixed menu ID, in ID order from [`FIRST_ID`].
-const FIXED: [Command; 54] = [
+const FIXED: [Command; 55] = [
     Command::New,
     Command::Open,
     Command::Save,
@@ -169,6 +171,7 @@ const FIXED: [Command; 54] = [
     Command::ProposalExport,
     Command::ProposalImport,
     Command::MissingHelp,
+    Command::EditHelp,
 ];
 const FIRST_ID: u32 = 100;
 const ZOOM_OUT_ID: u32 = 200;
@@ -300,6 +303,7 @@ impl Command {
             Command::ProposalExport => t.cmd_proposal_export.into(),
             Command::ProposalImport => t.cmd_proposal_import.into(),
             Command::MissingHelp => t.cmd_missing_help.into(),
+            Command::EditHelp => t.cmd_edit_help.into(),
         }
     }
 
@@ -515,6 +519,7 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
             Entry::Item { command: Command::DbAddToStudy, checked: false, radio: false, enabled: st.study },
             Entry::Item { command: Command::DbSuggest, checked: false, radio: false, enabled: st.is_bo },
             Entry::Item { command: Command::ProposalExport, checked: false, radio: false, enabled: st.is_bo },
+            Entry::Item { command: Command::EditHelp, checked: false, radio: false, enabled: st.is_bo },
             Entry::Separator,
             item(Command::ProposalImport),
             item(Command::MissingHelp),

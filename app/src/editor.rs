@@ -178,6 +178,12 @@ pub struct Editor {
     pub suggestions: Vec<(String, String)>,
     /// The suggestion Enter or Tab would take.
     pub pick: usize,
+    /// What beats the build order, worked out from the other build orders'
+    /// `counters` (never written in its own file).
+    pub weak_vs: String,
+    /// The copy of the database the open file is in, when it is not one of
+    /// the loaded databases.
+    pub db_copy: Option<crate::database::Database>,
 }
 
 impl Default for Editor {
@@ -193,6 +199,8 @@ impl Default for Editor {
             candidates: Vec::new(),
             suggestions: Vec::new(),
             pick: 0,
+            weak_vs: String::new(),
+            db_copy: None,
         }
     }
 }
@@ -341,6 +349,9 @@ pub fn layout(
             }
         }
     }
+    let weak = if ed.weak_vs.is_empty() { t.weak_unknown.to_owned() } else { ed.weak_vs.clone() };
+    r.rows.push((t.key_weak_vs, weak, y));
+    y += ROW_H + 4.0;
 
     // The players: whose steps are edited, or the button that adds the opponent.
     y += 10.0;

@@ -666,6 +666,20 @@ pub struct Catalog {
     pub key_counters_soft: &'static str,
     /// Notice for a value the database rejects. {0} = key, {1} = what it accepts.
     pub editor_bad_key: &'static str,
+    /// Label of what beats the build order (worked out, read-only).
+    pub key_weak_vs: &'static str,
+    /// When nothing is known to beat it.
+    pub weak_unknown: &'static str,
+    /// Mark of a build order that only has an edge.
+    pub weak_edge: &'static str,
+    /// Database menu: open the help page of the open build order.
+    pub cmd_edit_help: &'static str,
+    /// Notice when the build order is not in a database copy or has no id.
+    pub help_needs_copy: &'static str,
+    /// Notice when the page cannot be created.
+    pub help_not_created: &'static str,
+    /// Notice after opening the page. {0} = its path.
+    pub help_opened: &'static str,
     /// Name of the main line next to an open variation.
     pub var_main: &'static str,
     /// Label of a variation's trigger: what is seen of the opponent.
@@ -1052,6 +1066,13 @@ mod tests {
             ("key_counters", c.key_counters),
             ("key_counters_soft", c.key_counters_soft),
             ("editor_bad_key", c.editor_bad_key),
+            ("key_weak_vs", c.key_weak_vs),
+            ("weak_unknown", c.weak_unknown),
+            ("weak_edge", c.weak_edge),
+            ("cmd_edit_help", c.cmd_edit_help),
+            ("help_needs_copy", c.help_needs_copy),
+            ("help_not_created", c.help_not_created),
+            ("help_opened", c.help_opened),
             ("var_main", c.var_main),
             ("var_seen", c.var_seen),
             ("var_more", c.var_more),

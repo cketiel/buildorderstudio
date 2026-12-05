@@ -14,6 +14,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::VIRTUAL_KEY;
 use crate::app::{App, Deferred, Doc, Focus};
 use crate::bo::{self, BoFile, Step};
 use crate::editor::{self, Field, Hit, KeyResult};
+use windows::Win32::UI::Input::KeyboardAndMouse::{VK_DOWN, VK_ESCAPE, VK_RETURN, VK_TAB, VK_UP};
 use crate::explorer::Kind;
 use crate::layout;
 use crate::settings;
@@ -524,6 +525,22 @@ impl App {
         let f = d.file.as_ref().expect("bo doc");
         let text = editor::value(f, f.side(d.side), d.selected, field);
         self.editor.begin(field, text);
+        if matches!(field, Field::Key("id" | "counters" | "counters-soft")) {
+            // The loaded databases, and the copy of the database the file is in.
+            let own_copy = self
+                .bo_doc()
+                .and_then(|d| crate::proposal::database_root(&d.path))
+                .filter(|root| !self.library.dbs.iter().any(|db| &db.root == root))
+                .and_then(|root| crate::database::Database::load(&root).ok());
+            self.editor.candidates = self
+                .library
+                .dbs
+                .iter()
+                .chain(own_copy.as_ref())
+                .flat_map(|db| db.entries.iter())
+                .map(|e| crate::suggest::Candidate { id: e.id.clone(), title: e.bo.title.clone(), aliases: e.aliases() })
+                .collect();
+        }
         self.invalidate();
     }
 
@@ -563,6 +580,10 @@ impl App {
             Hit::AddOpponent => self.open_players_dialog(true, None),
             Hit::Delete => self.delete_step(),
             Hit::Duplicate => self.duplicate_step(),
+            Hit::Suggest(i) => {
+                self.editor.accept_suggestion(i);
+                self.layout_editor();
+            }
             Hit::Panel => {
                 self.commit_field();
             }
@@ -575,9 +596,31 @@ impl App {
     /// when the key is not the field's, so the window handles it.
     pub fn editor_key(&mut self, key: VIRTUAL_KEY, ctrl: bool, shift: bool) -> Option<Option<Deferred>> {
         let field = self.editor.focus?;
+        if !self.editor.suggestions.is_empty() {
+            let n = self.editor.suggestions.len();
+            match key {
+                VK_DOWN => self.editor.pick = (self.editor.pick + 1) % n,
+                VK_UP => self.editor.pick = (self.editor.pick + n - 1) % n,
+                VK_RETURN | VK_TAB => {
+                    self.editor.accept_suggestion(self.editor.pick);
+                    self.layout_editor();
+                }
+                VK_ESCAPE => {
+                    self.editor.suggestions.clear();
+                    self.layout_editor();
+                }
+                _ => return self.editor_key_plain(field, key, ctrl, shift),
+            }
+            self.invalidate();
+            return Some(None);
+        }
+        self.editor_key_plain(field, key, ctrl, shift)
+    }
+
+    fn editor_key_plain(&mut self, field: Field, key: VIRTUAL_KEY, ctrl: bool, shift: bool) -> Option<Option<Deferred>> {
         match self.editor.on_key(key, ctrl, shift) {
             KeyResult::Ignored => return None,
-            KeyResult::Handled => {}
+            KeyResult::Handled => self.refresh_suggestions(),
             KeyResult::Commit => {
                 self.commit_field();
             }
@@ -607,7 +650,18 @@ impl App {
         }
         if self.editor.focus.is_some() {
             self.editor.on_char(c);
+            self.refresh_suggestions();
             self.invalidate();
+        }
+    }
+
+    /// Suggestions for what the field holds now, and the panel laid out for them.
+    fn refresh_suggestions(&mut self) {
+        let before = self.editor.suggestions.len();
+        let own = self.bo_doc().and_then(|d| d.file.as_ref()).and_then(|f| f.values("id").next()).unwrap_or_default();
+        self.editor.update_suggestions(&own);
+        if before != 0 || !self.editor.suggestions.is_empty() {
+            self.layout_editor();
         }
     }
 

@@ -43,6 +43,10 @@ const WARN_H: f32 = 36.0;
 const STEP_H: f32 = 40.0 + 3.0 * (ROW_H + 4.0) + WARN_H + 40.0;
 /// Height of the box that explains the palette item pointed at.
 const STATUS_H: f32 = 74.0;
+/// Height of a suggested id under a field.
+const SUGGEST_H: f32 = 24.0;
+/// Most ids suggested at once.
+pub const MAX_SUGGESTIONS: usize = 8;
 /// Units that are not ordered on their own.
 const NOT_ORDERED: [u16; 1] = [14];
 
@@ -133,6 +137,8 @@ pub enum Hit {
     Side(usize),
     /// Add the opponent to a one-player build order.
     AddOpponent,
+    /// A suggested id under the field being edited.
+    Suggest(usize),
     /// Anywhere else in the panel.
     Panel,
 }
@@ -166,11 +172,28 @@ pub struct Editor {
     pub invalid: bool,
     /// Scroll offset of the panel.
     pub scroll: f32,
+    /// Build orders of the loaded databases, to suggest ids from.
+    pub candidates: Vec<crate::suggest::Candidate>,
+    /// Ids suggested for what is being typed: id and title.
+    pub suggestions: Vec<(String, String)>,
+    /// The suggestion Enter or Tab would take.
+    pub pick: usize,
 }
 
 impl Default for Editor {
     fn default() -> Self {
-        Self { group: Group::Units, focus: None, text: String::new(), caret: 0, anchor: 0, invalid: false, scroll: 0.0 }
+        Self {
+            group: Group::Units,
+            focus: None,
+            text: String::new(),
+            caret: 0,
+            anchor: 0,
+            invalid: false,
+            scroll: 0.0,
+            candidates: Vec::new(),
+            suggestions: Vec::new(),
+            pick: 0,
+        }
     }
 }
 
@@ -311,6 +334,12 @@ pub fn layout(
     y += 26.0;
     for k in DB_KEYS {
         field_row(&mut r, &mut y, Field::Key(k));
+        if ed.focus == Some(Field::Key(k)) {
+            for i in 0..ed.suggestions.len() {
+                r.hits.push((Hit::Suggest(i), rect(x0 + LABEL_W, y - 4.0, x1, y + SUGGEST_H - 5.0)));
+                y += SUGGEST_H;
+            }
+        }
     }
 
     // The players: whose steps are edited, or the button that adds the opponent.
@@ -553,6 +582,17 @@ pub fn paint(
                 let color = if h == Hit::Delete && on { DANGER } else { TEXT };
                 crate::view::centered(p, g, text, &fonts.body, b, rgba(color, 1.0));
             }
+            Hit::Suggest(i) => {
+                let Some((id, title)) = ed.suggestions.get(i) else { continue };
+                let picked = i == ed.pick;
+                p.fill(b, rgba(if on || picked { CARD_HOVER } else { CARD }, 1.0));
+                if picked {
+                    p.fill(rect(b.left, b.top, b.left + 2.0, b.bottom), rgba(ACCENT, 1.0));
+                }
+                let w = b.right - b.left;
+                p.text(id, &fonts.small, rect(b.left + 8.0, b.top, b.left + w * 0.62, b.bottom), rgba(TEXT, 1.0));
+                p.text(title, &fonts.small, rect(b.left + w * 0.62, b.top, b.right - 6.0, b.bottom), rgba(MUTED, 1.0));
+            }
             Hit::Panel => {}
         }
     }
@@ -654,6 +694,40 @@ impl Editor {
     pub fn end(&mut self) {
         self.focus = None;
         self.invalid = false;
+        self.suggestions.clear();
+    }
+
+    /// Works out the suggestions for the field being edited: ids that match
+    /// the part typed after the last comma. `own` is the build order's own id.
+    pub fn update_suggestions(&mut self, own: &str) {
+        self.suggestions.clear();
+        self.pick = 0;
+        let Some(Field::Key(k)) = self.focus else { return };
+        if !matches!(k, "id" | "counters" | "counters-soft") {
+            return;
+        }
+        let typed: Vec<&str> = self.text.split(',').map(str::trim).collect();
+        let segment = crate::suggest::segment(&self.text);
+        let mut exclude: Vec<&str> = typed[..typed.len().saturating_sub(1)].to_vec();
+        if k != "id" {
+            exclude.push(own);
+        }
+        self.suggestions = crate::suggest::rank(segment, &self.candidates, &exclude, MAX_SUGGESTIONS)
+            .into_iter()
+            .filter(|c| c.id != segment || k == "id")
+            .map(|c| (c.id.clone(), c.title.clone()))
+            .collect();
+    }
+
+    /// Takes a suggestion into the field, in place of the part being typed.
+    pub fn accept_suggestion(&mut self, i: usize) -> bool {
+        let Some((id, _)) = self.suggestions.get(i).cloned() else { return false };
+        self.text = crate::suggest::accept(&self.text, &id);
+        self.caret = self.text.len();
+        self.anchor = self.caret;
+        self.suggestions.clear();
+        self.invalid = false;
+        true
     }
 
     /// Places the caret at a pointer position `x` inside the field box `b`.

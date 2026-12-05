@@ -29,7 +29,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   changes an id in the file name, the help pages and every `counters`, `counters-soft` and `parent`;
   `--missing-help` lists build orders without help per language.
 - The editor panel shows the keys of the official database (id, type, difficulty, era, aliases, what it
-  beats) and checks each value with the database's rules before keeping it.
+  beats) and checks each value with the database's rules before keeping it. The id fields suggest ids
+  of the loaded databases (and of the database copy the file is in) as you type: every word typed can
+  be anywhere in the id, the title or another name, so "muta" finds `zvt-2-hatch-muta`. Arrows choose,
+  Enter or Tab takes one, and a comma starts the next.
 - **Edit** menu commands for variations: **Add variation here** (after the selected step, opened beside
   the main line), **Variation starts here**, **Promote variation to main line** (the old main line
   becomes a variation) and **Delete variation** (with its sub-variations). Ids are renumbered; Undo

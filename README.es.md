@@ -352,7 +352,7 @@ cargo test --workspace
 - [ ] Búsqueda inteligente de replays para crear un repertorio a partir de un conjunto de replays
 - [ ] Búsqueda de jugadores en Battle.net, ShieldBattery y Liquipedia
 - [x] Árboles de variantes de build orders (variantes con lo que se ve del rival, y **Recalcular tiempos**)
-- [x] Claves de la base en el panel del editor, comprobadas al guardarlas
+- [x] Claves de la base en el panel del editor, comprobadas al guardarlas, con sugerencias de ids al escribir
 - [x] Editar el árbol de variantes desde el menú Edición: añadir, mover el punto de salida, promover, borrar
 - [ ] Referencias a partidas profesionales en cada variante
 - [ ] Guía de estrategias basada en build orders

@@ -52,6 +52,7 @@ mod sha256;
 mod shell;
 mod strings;
 mod study;
+mod suggest;
 mod theme;
 mod variations;
 mod view;

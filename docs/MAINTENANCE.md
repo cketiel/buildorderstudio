@@ -86,7 +86,7 @@ moves and promotes variations, renumbering ids. `maintainer.rs` changes an id ev
 (`buildorderstudio --rename-id <old> <new> --db <root>`) and lists missing help
 (`--missing-help --db <root>`). The Edit menu already adds, moves, promotes and deletes variations; the editor panel edits the main database
 keys and the Database menu exports and imports proposals. Still to come: maps, checkpoints, scouting,
-references and contributors in the panel, a picker for `counters`, the help tab, editing a variation's
+references and contributors in the panel, the help tab, editing a variation's
 own steps and a dialog for changing an id.
 
 ## Stage 3: replay identifier

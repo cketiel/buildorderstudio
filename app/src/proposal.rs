@@ -201,6 +201,49 @@ impl Proposal {
     }
 }
 
+/// The database checkout a file belongs to: the nearest folder above it with
+/// a `database.txt` and a `builds` folder.
+pub fn database_root(path: &Path) -> Option<std::path::PathBuf> {
+    path.ancestors().skip(1).find(|d| d.join("database.txt").is_file() && d.join("builds").is_dir()).map(Path::to_path_buf)
+}
+
+/// Name to credit when the app exports a proposal: the Windows user name
+/// until the editor has a field for it.
+pub fn default_contributor() -> String {
+    std::env::var("USERNAME").unwrap_or_default()
+}
+
+/// Packs one build order of a database checkout, with its help pages in every
+/// language, into a proposal file. Returns the number of files packed.
+pub fn export_build_order(bo_path: &Path, out: &Path, name: &str) -> Result<usize, String> {
+    let root = database_root(bo_path).ok_or("the build order is not inside a copy of the database")?;
+    let rel = bo_path.strip_prefix(&root).map_err(|e| e.to_string())?.to_string_lossy().replace('\\', "/");
+    let stem = bo_path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    let mut p = Proposal { contributor: name.to_owned(), base_version: base_version(&root), app_version: env!("CARGO_PKG_VERSION").into(), date: today(), ..Default::default() };
+    p.files.push(zip::File { path: rel, data: std::fs::read(bo_path).map_err(|e| e.to_string())? });
+    if let Ok(langs) = std::fs::read_dir(root.join("help")) {
+        for lang in langs.flatten() {
+            let page = lang.path().join("builds").join(format!("{stem}.md"));
+            if let Ok(data) = std::fs::read(&page) {
+                p.files.push(zip::File { path: format!("help/{}/builds/{stem}.md", lang.file_name().to_string_lossy()), data });
+            }
+        }
+    }
+    let n = p.files.len();
+    std::fs::write(out, p.to_bytes()?).map_err(|e| e.to_string())?;
+    Ok(n)
+}
+
+/// What a proposal holds, for the confirmation before importing it.
+pub fn describe(p: &Proposal, root: &Path) -> String {
+    let mut out = format!("{}\n{}\n{} → {}\n\n", p.contributor, p.comment, p.base_version, base_version(root));
+    for line in p.changes(root) {
+        out += &line;
+        out.push('\n');
+    }
+    out
+}
+
 fn flag(args: &[String], name: &str) -> Option<String> {
     args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned()
 }

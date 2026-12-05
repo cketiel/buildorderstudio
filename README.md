@@ -341,6 +341,8 @@ cargo test --workspace
 - [ ] Smart replay search to build a repertoire from a set of replays
 - [ ] Player search across Battle.net, ShieldBattery and Liquipedia
 - [x] Variant trees of build orders (variations with what is seen of the opponent, and **Recalculate times**)
+- [x] Database keys in the editor panel, checked as they are kept
+- [x] Editing the variation tree from the Edit menu: add, move the branch point, promote, delete
 - [ ] References to professional games in each variation
 - [ ] Strategy guide based on build orders
 
@@ -356,8 +358,9 @@ to add a language.
 
 Build orders for the official database, [Build Order Base](https://github.com/cketiel/buildorderbase),
 go through its own guide. Without a GitHub account, pack the changed files into a proposal file
-(`buildorderstudio --export-proposal`, see [FILE-FORMATS.md](docs/FILE-FORMATS.md)) and send it to the
-maintainers.
+(**Database → Export proposal…** or `buildorderstudio --export-proposal`, see [FILE-FORMATS.md](docs/FILE-FORMATS.md)) and send it to the
+maintainers. Maintainers import it with `--import-proposal`, change an id everywhere with
+`--rename-id` and list missing help with `--missing-help`.
 
 ## Acknowledgements
 

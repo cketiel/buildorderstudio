@@ -61,7 +61,8 @@ the contributor's `contributor` line in the files. From there it is reviewed lik
 It needs no account, no server and no setup, so it is how the project starts.
 
 Implemented (2026-12-05) as `buildorderstudio --export-proposal` and `--import-proposal`
-([FILE-FORMATS.md](FILE-FORMATS.md)); the menu entries come with the stage 2 editor.
+([FILE-FORMATS.md](FILE-FORMATS.md)) and in the Database menu (**Export proposal…**, **Import proposal…**).
+The *Open pull request* button is still to come: after importing, the maintainer commits and opens it with git.
 
 ### 2, later: collaborator keys through a Worker
 
@@ -105,6 +106,10 @@ account or a token. So something on the internet must hold the credential and ch
 | Mail or form automation (Zapier, Make) | Their storage | No code, but file handling needs paid plans |
 
 ## The GitHub organisation
+
+> **Decision (2026-12-05):** the organisation `buildorderstudio` is created now, empty. The repositories
+> `cketiel/buildorderstudio` and `cketiel/buildorderbase` stay in the owner's account and are transferred
+> to it only when the first collaborators arrive. GitHub redirects the old URLs after a transfer.
 
 An organisation is a shared GitHub account for a project, free for public repositories. It gives teams,
 permissions and one place to manage people.

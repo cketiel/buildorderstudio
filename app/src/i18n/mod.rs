@@ -608,6 +608,64 @@ pub struct Catalog {
     pub retimed: &'static str,
     /// Notice when the build order comes from a replay, whose times are the game's.
     pub retime_replay: &'static str,
+    /// Edit menu: a variation that leaves the main line after the selected step.
+    pub cmd_var_add: &'static str,
+    /// Edit menu: the open variation leaves the main line after the selected step.
+    pub cmd_var_branch: &'static str,
+    /// Edit menu: the open variation becomes the main line.
+    pub cmd_var_promote: &'static str,
+    /// Edit menu: delete the open variation and its sub-variations.
+    pub cmd_var_delete: &'static str,
+    /// Name the old main line takes when a variation is promoted.
+    pub var_old_main: &'static str,
+    /// Name of a variation just added.
+    pub var_new_name: &'static str,
+    /// Notice after deleting. {0} = number of variations.
+    pub var_deleted: &'static str,
+    /// Notice when a variation cannot start at the selected step.
+    pub var_bad_step: &'static str,
+    /// Database menu: pack the open build order as a proposal file.
+    pub cmd_proposal_export: &'static str,
+    /// Database menu (maintainers): read a proposal file into a database copy.
+    pub cmd_proposal_import: &'static str,
+    /// Database menu (maintainers): list build orders without help.
+    pub cmd_missing_help: &'static str,
+    /// File type of proposal files.
+    pub proposal_filter: &'static str,
+    /// Title of the Save dialog of a proposal.
+    pub proposal_export_title: &'static str,
+    /// Title of the Open dialog of a proposal.
+    pub proposal_import_title: &'static str,
+    /// Button of that dialog.
+    pub proposal_import_button: &'static str,
+    /// Notice after exporting. {0} = number of files.
+    pub proposal_exported: &'static str,
+    /// Question before writing an imported proposal.
+    pub proposal_confirm: &'static str,
+    /// Notice after importing.
+    pub proposal_imported: &'static str,
+    /// Notice when the folder is not a database copy.
+    pub proposal_not_db: &'static str,
+    /// Notice when the build order has no file in a database copy.
+    pub proposal_save_first: &'static str,
+    /// Title of the missing help report.
+    pub missing_help_title: &'static str,
+    /// Heading of the keys of the official database.
+    pub editor_database: &'static str,
+    /// Label of the type key.
+    pub key_type: &'static str,
+    /// Label of the difficulty key.
+    pub key_difficulty: &'static str,
+    /// Label of the era key.
+    pub key_era: &'static str,
+    /// Label of the other names.
+    pub key_alias: &'static str,
+    /// Label of what the build order beats.
+    pub key_counters: &'static str,
+    /// Label of what it beats with an edge.
+    pub key_counters_soft: &'static str,
+    /// Notice for a value the database rejects. {0} = key, {1} = what it accepts.
+    pub editor_bad_key: &'static str,
     /// Name of the main line next to an open variation.
     pub var_main: &'static str,
     /// Label of a variation's trigger: what is seen of the opponent.
@@ -965,6 +1023,35 @@ mod tests {
             ("cmd_retime", c.cmd_retime),
             ("retimed", c.retimed),
             ("retime_replay", c.retime_replay),
+            ("cmd_var_add", c.cmd_var_add),
+            ("cmd_var_branch", c.cmd_var_branch),
+            ("cmd_var_promote", c.cmd_var_promote),
+            ("cmd_var_delete", c.cmd_var_delete),
+            ("var_old_main", c.var_old_main),
+            ("var_new_name", c.var_new_name),
+            ("var_deleted", c.var_deleted),
+            ("var_bad_step", c.var_bad_step),
+            ("cmd_proposal_export", c.cmd_proposal_export),
+            ("cmd_proposal_import", c.cmd_proposal_import),
+            ("cmd_missing_help", c.cmd_missing_help),
+            ("proposal_filter", c.proposal_filter),
+            ("proposal_export_title", c.proposal_export_title),
+            ("proposal_import_title", c.proposal_import_title),
+            ("proposal_import_button", c.proposal_import_button),
+            ("proposal_exported", c.proposal_exported),
+            ("proposal_confirm", c.proposal_confirm),
+            ("proposal_imported", c.proposal_imported),
+            ("proposal_not_db", c.proposal_not_db),
+            ("proposal_save_first", c.proposal_save_first),
+            ("missing_help_title", c.missing_help_title),
+            ("editor_database", c.editor_database),
+            ("key_type", c.key_type),
+            ("key_difficulty", c.key_difficulty),
+            ("key_era", c.key_era),
+            ("key_alias", c.key_alias),
+            ("key_counters", c.key_counters),
+            ("key_counters_soft", c.key_counters_soft),
+            ("editor_bad_key", c.editor_bad_key),
             ("var_main", c.var_main),
             ("var_seen", c.var_seen),
             ("var_more", c.var_more),

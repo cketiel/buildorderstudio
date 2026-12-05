@@ -188,7 +188,10 @@ file at its repository path, and only two kinds are accepted: `builds/<race>/<ma
 `help/<lang>/builds/<id>.md`. Anything else (scripts, workflows, `..`) rejects the whole file. On
 export, each build order that does not credit the contributor yet gets their `contributor` line.
 
-Until the editor has its menu entries, the command line does it without opening a window:
+In the app, **Database → Export proposal…** packs the open build order (saved inside a copy of the
+database) with its help pages, and **Database → Import proposal…** shows the changes and writes them
+into a copy after a confirmation. The credited name is the Windows user name until the properties
+panel has a field for it. The command line does the same without opening a window:
 
 ```text
 buildorderstudio --export-proposal ana.bop --db <database folder> --name Ana --comment "faster gate" builds/protoss/pvz/pvz-2-gateway.bo

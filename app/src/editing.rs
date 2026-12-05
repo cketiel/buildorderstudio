@@ -247,6 +247,52 @@ impl App {
         self.set_notice(crate::i18n::fill(s::tr().retimed, &[&n]));
     }
 
+    /// Adds a variation that leaves the main line after the selected step (or
+    /// at the end) and opens it beside the main line.
+    pub fn variation_add(&mut self) {
+        let Some(d) = self.bo_doc() else { return };
+        let len = d.file.as_ref().map_or(0, |f| f.steps.len());
+        let from = d.selected.map_or(len + 1, |i| i + 2).min(len + 1);
+        let mut id = None;
+        self.edit(false, |f, _| id = f.add_variation(None, from, s::tr().var_new_name).ok());
+        if id.is_some() {
+            self.show_variation(id);
+        }
+    }
+
+    /// The open variation leaves the main line after the selected step.
+    pub fn variation_branch(&mut self) {
+        let Some(d) = self.bo_doc() else { return };
+        let (Some(id), Some(i)) = (d.variation.clone(), d.selected) else { return };
+        let mut ok = true;
+        self.edit(false, |f, _| ok = f.move_branch(&id, i + 2).is_ok());
+        if !ok {
+            self.set_notice(s::tr().var_bad_step.to_owned());
+        }
+    }
+
+    /// The open variation becomes the main line; the old main line, a variation.
+    pub fn variation_promote(&mut self) {
+        let Some(id) = self.bo_doc().and_then(|d| d.variation.clone()) else { return };
+        let mut demoted = None;
+        self.edit(true, |f, sel| {
+            demoted = f.promote(&id, s::tr().var_old_main).ok();
+            *sel = None;
+        });
+        if demoted.is_some() {
+            self.show_variation(demoted);
+        }
+    }
+
+    /// Deletes the open variation and its sub-variations (Undo brings them back).
+    pub fn variation_delete(&mut self) {
+        let Some(id) = self.bo_doc().and_then(|d| d.variation.clone()) else { return };
+        let mut n = 0;
+        self.edit(false, |f, _| n = f.delete_variation(&id).unwrap_or(0));
+        self.show_variation(None);
+        self.set_notice(crate::i18n::fill(s::tr().var_deleted, &[&n]));
+    }
+
     /// Undoes the last change of the active build order.
     pub fn undo(&mut self) {
         self.history(true);
@@ -441,6 +487,13 @@ impl App {
             });
             return true;
         }
+        if let Field::Key(k) = field
+            && let Some(why) = editor::key_problem(k, &text)
+        {
+            self.editor.invalid = true;
+            self.set_notice(crate::i18n::fill(s::tr().editor_bad_key, &[&k, &why]));
+            return false;
+        }
         self.editor.end();
         let side = self.doc().map_or(0, |d| d.side);
         self.edit(false, |f, sel| match field {
@@ -454,6 +507,11 @@ impl App {
                 if let Some(st) = sel.and_then(|i| f.side_mut(side).steps.get_mut(i)) {
                     st.note = text;
                 }
+            }
+            Field::Key(k) => {
+                let values: Vec<&str> = if editor::key_single(k) { vec![text.as_str()] } else { text.split(',').map(str::trim).collect() };
+                let values: Vec<&str> = values.into_iter().filter(|v| !v.is_empty()).collect();
+                f.set_values(k, &values);
             }
             Field::Time | Field::Supply => {}
         });

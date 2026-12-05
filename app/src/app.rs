@@ -83,6 +83,12 @@ pub enum Deferred {
     /// The system's Save dialog for the build order the Save dialog left
     /// waiting (`App::pending_save`): folder and file name suggested.
     SaveFileDialog(PathBuf, String),
+    /// Ask where to save the open build order as a proposal file.
+    ProposalExportDialog,
+    /// Ask for a proposal file and the database copy it goes into.
+    ProposalImportDialog,
+    /// Ask for a database copy and list its missing help.
+    MissingHelpDialog,
 }
 
 /// An open document (a replay, for now) and how it was being viewed.
@@ -1012,6 +1018,20 @@ impl App {
             Command::New => self.open_players_dialog(false, None),
             Command::AddOpponent => self.open_players_dialog(true, None),
             Command::Retime => self.retime(),
+            Command::VarAdd => self.variation_add(),
+            Command::VarBranch => self.variation_branch(),
+            Command::VarPromote => self.variation_promote(),
+            Command::VarDelete => self.variation_delete(),
+            Command::ProposalExport => {
+                let inside = self.bo_doc().is_some_and(|d| crate::proposal::database_root(&d.path).is_some());
+                if !inside {
+                    self.set_notice(s::tr().proposal_save_first.to_owned());
+                    return None;
+                }
+                return Some(Deferred::ProposalExportDialog);
+            }
+            Command::ProposalImport => return Some(Deferred::ProposalImportDialog),
+            Command::MissingHelp => return Some(Deferred::MissingHelpDialog),
             Command::StudyAddExisting => {
                 self.study_target = Some(self.study_folder_target());
                 return Some(Deferred::StudyAddDialog);
@@ -1089,6 +1109,7 @@ impl App {
             editor: self.settings.editor_visible,
             study: self.library.study.is_some(),
             two_players: self.bo_doc().and_then(|d| d.file.as_ref()).is_some_and(|f| f.sides() > 1),
+            variation: self.bo_doc().is_some_and(|d| d.variation.is_some()),
         }
     }
 

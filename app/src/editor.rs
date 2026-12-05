@@ -56,6 +56,47 @@ pub enum Field {
     Time,
     Supply,
     Note,
+    /// A key of the database format, kept as written in the file
+    /// (several values are shown separated by commas).
+    Key(&'static str),
+}
+
+/// Keys of the database format shown in the panel, in order.
+pub const DB_KEYS: [&str; 7] = ["id", "type", "difficulty", "era", "alias", "counters", "counters-soft"];
+
+/// Values a key accepts, when it has a fixed list.
+pub fn key_choices(key: &str) -> Option<&'static [&'static str]> {
+    match key {
+        "type" => Some(&["cheese", "aggressive", "all-in", "balanced", "economic", "defensive"]),
+        "difficulty" => Some(&["beginner", "intermediate", "advanced"]),
+        "era" => Some(&["classic", "modern", "both"]),
+        _ => None,
+    }
+}
+
+/// Keys that take one value; the others take a list.
+pub fn key_single(key: &str) -> bool {
+    matches!(key, "id" | "type" | "difficulty" | "era")
+}
+
+/// Checks a typed value with the rules of the database's `check.py`. `None` = valid.
+pub fn key_problem(key: &str, text: &str) -> Option<String> {
+    let text = text.trim();
+    if text.is_empty() {
+        return None;
+    }
+    if let Some(choices) = key_choices(key) {
+        return (!choices.contains(&text)).then(|| choices.join(", "));
+    }
+    let is_id = |v: &str| {
+        let b = v.as_bytes();
+        b.len() > 4 && b[0].is_ascii_lowercase() && b[1] == b'v' && b[2].is_ascii_lowercase() && b[3] == b'-'
+            && v[4..].split('-').all(|p| !p.is_empty() && p.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()))
+    };
+    match key {
+        "id" | "counters" | "counters-soft" => text.split(',').map(str::trim).find(|v| !is_id(v)).map(|v| format!("{v}: zvt-2-hatch-muta")),
+        _ => None,
+    }
 }
 
 /// Groups of the palette.
@@ -203,6 +244,7 @@ pub fn value(f: &BoFile, side: &BoFile, step: Option<usize>, field: Field) -> St
         Field::Time => st.map_or(String::new(), |s| bo::clock(s.frame)),
         Field::Supply => st.map_or(String::new(), |s| bo::supply_text(s.supply_x2, s.cap_x2)),
         Field::Note => st.map_or(String::new(), |s| s.note.clone()),
+        Field::Key(k) => f.values(k).collect::<Vec<_>>().join(", "),
     }
 }
 
@@ -261,6 +303,14 @@ pub fn layout(
     y += h + 10.0;
     for field in [Field::Title, Field::Matchup, Field::Tags, Field::Notes] {
         field_row(&mut r, &mut y, field);
+    }
+
+    // The keys of the official database, for build orders meant for it.
+    y += 10.0;
+    r.headings.push((t.editor_database.to_owned(), y));
+    y += 26.0;
+    for k in DB_KEYS {
+        field_row(&mut r, &mut y, Field::Key(k));
     }
 
     // The players: whose steps are edited, or the button that adds the opponent.
@@ -360,6 +410,14 @@ fn label(field: Field) -> &'static str {
         Field::Time => t.editor_time,
         Field::Supply => t.editor_supply,
         Field::Note => t.editor_note,
+        Field::Key("id") => "id",
+        Field::Key("type") => t.key_type,
+        Field::Key("difficulty") => t.key_difficulty,
+        Field::Key("era") => t.key_era,
+        Field::Key("alias") => t.key_alias,
+        Field::Key("counters") => t.key_counters,
+        Field::Key("counters-soft") => t.key_counters_soft,
+        Field::Key(k) => k,
     }
 }
 
@@ -701,11 +759,11 @@ impl Editor {
 
 /// The field after another one, in the panel's order (Tab).
 pub fn next_field(field: Field, has_step: bool) -> Option<Field> {
-    let order: &[Field] = if has_step {
-        &[Field::Title, Field::Matchup, Field::Tags, Field::Notes, Field::Time, Field::Supply, Field::Note]
-    } else {
-        &[Field::Title, Field::Matchup, Field::Tags, Field::Notes]
-    };
+    let mut order = vec![Field::Title, Field::Matchup, Field::Tags, Field::Notes];
+    order.extend(DB_KEYS.map(Field::Key));
+    if has_step {
+        order.extend([Field::Time, Field::Supply, Field::Note]);
+    }
     let i = order.iter().position(|&f| f == field)?;
     order.get(i + 1).copied()
 }
@@ -787,7 +845,8 @@ mod tests {
         assert!(!palette(Race::Terran, Group::Units).contains(&Item::Unit(14)));
         assert!(palette(Race::Zerg, Group::Buildings).contains(&Item::Building(142)));
         assert!(palette(Race::Terran, Group::Research).contains(&Item::Tech(0)));
-        assert_eq!(next_field(Field::Notes, false), None);
-        assert_eq!(next_field(Field::Notes, true), Some(Field::Time));
+        assert_eq!(next_field(Field::Notes, false), Some(Field::Key("id")));
+        assert_eq!(next_field(Field::Key("counters-soft"), false), None);
+        assert_eq!(next_field(Field::Key("counters-soft"), true), Some(Field::Time));
     }
 }

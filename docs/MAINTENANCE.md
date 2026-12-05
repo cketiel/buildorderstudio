@@ -81,6 +81,14 @@ Dos Gateways y Zealots antes de que el muro se cierre.
   file and help pages and every `counters`, `counters-soft` and `parent` that names it), list missing
   help per language, run the full check.
 
+Progress (2026-12-05): the logic under the editor is in place and tested. `variations.rs` adds, deletes,
+moves and promotes variations, renumbering ids. `maintainer.rs` changes an id everywhere
+(`buildorderstudio --rename-id <old> <new> --db <root>`) and lists missing help
+(`--missing-help --db <root>`). The Edit menu already adds, moves, promotes and deletes variations; the editor panel edits the main database
+keys and the Database menu exports and imports proposals. Still to come: maps, checkpoints, scouting,
+references and contributors in the panel, a picker for `counters`, the help tab, editing a variation's
+own steps and a dialog for changing an id.
+
 ## Stage 3: replay identifier
 
 One Rust module on `rep-core`, used as `buildorderstudio --identify <folder> [--build <id>] [--min-score 0.7]`

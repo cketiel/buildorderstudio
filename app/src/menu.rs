@@ -97,10 +97,24 @@ pub enum Command {
     StudyAddReplay,
     /// Works out the step times of a build order written by hand again.
     Retime,
+    /// Adds a variation after the selected step and opens it.
+    VarAdd,
+    /// The open variation leaves the main line after the selected step.
+    VarBranch,
+    /// The open variation becomes the main line.
+    VarPromote,
+    /// Deletes the open variation and its sub-variations.
+    VarDelete,
+    /// Packs the open build order as a proposal file.
+    ProposalExport,
+    /// Reads a proposal file into a database copy.
+    ProposalImport,
+    /// Lists build orders without help in a database copy.
+    MissingHelp,
 }
 
 /// Commands with a fixed menu ID, in ID order from [`FIRST_ID`].
-const FIXED: [Command; 47] = [
+const FIXED: [Command; 54] = [
     Command::New,
     Command::Open,
     Command::Save,
@@ -148,6 +162,13 @@ const FIXED: [Command; 47] = [
     Command::StudyAddNew,
     Command::StudyAddReplay,
     Command::Retime,
+    Command::VarAdd,
+    Command::VarBranch,
+    Command::VarPromote,
+    Command::VarDelete,
+    Command::ProposalExport,
+    Command::ProposalImport,
+    Command::MissingHelp,
 ];
 const FIRST_ID: u32 = 100;
 const ZOOM_OUT_ID: u32 = 200;
@@ -272,6 +293,13 @@ impl Command {
             Command::StudyAddNew => t.cmd_study_add_new.into(),
             Command::StudyAddReplay => t.cmd_study_add_replay.into(),
             Command::Retime => t.cmd_retime.into(),
+            Command::VarAdd => t.cmd_var_add.into(),
+            Command::VarBranch => t.cmd_var_branch.into(),
+            Command::VarPromote => t.cmd_var_promote.into(),
+            Command::VarDelete => t.cmd_var_delete.into(),
+            Command::ProposalExport => t.cmd_proposal_export.into(),
+            Command::ProposalImport => t.cmd_proposal_import.into(),
+            Command::MissingHelp => t.cmd_missing_help.into(),
         }
     }
 
@@ -390,6 +418,8 @@ pub struct State {
     pub study: bool,
     /// The active build order already holds two players.
     pub two_players: bool,
+    /// A variation is open next to the main line.
+    pub variation: bool,
 }
 
 /// An entry of a menu, before it becomes a native menu.
@@ -456,6 +486,11 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
             Entry::Separator,
             Entry::Item { command: Command::AddOpponent, checked: false, radio: false, enabled: st.is_bo && !st.two_players },
             Entry::Item { command: Command::Retime, checked: false, radio: false, enabled: st.is_bo },
+            Entry::Separator,
+            Entry::Item { command: Command::VarAdd, checked: false, radio: false, enabled: st.is_bo && !st.two_players },
+            Entry::Item { command: Command::VarBranch, checked: false, radio: false, enabled: st.variation && st.has_step },
+            Entry::Item { command: Command::VarPromote, checked: false, radio: false, enabled: st.variation },
+            Entry::Item { command: Command::VarDelete, checked: false, radio: false, enabled: st.variation },
         ],
         Menu::Study => vec![
             item(Command::StudyNew),
@@ -479,6 +514,10 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
             Entry::Item { command: Command::DbAddMine, checked: false, radio: false, enabled: st.is_bo },
             Entry::Item { command: Command::DbAddToStudy, checked: false, radio: false, enabled: st.study },
             Entry::Item { command: Command::DbSuggest, checked: false, radio: false, enabled: st.is_bo },
+            Entry::Item { command: Command::ProposalExport, checked: false, radio: false, enabled: st.is_bo },
+            Entry::Separator,
+            item(Command::ProposalImport),
+            item(Command::MissingHelp),
             Entry::Separator,
             item(Command::DbOpenFolder),
         ],

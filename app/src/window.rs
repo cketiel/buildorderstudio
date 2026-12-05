@@ -377,6 +377,60 @@ fn run_deferred(hwnd: HWND, mut next: Option<Deferred>) {
                 };
                 None
             }
+            Deferred::ProposalExportDialog => {
+                let t = s::tr();
+                let Some(path) = with_app(|app| app.bo_doc().map(|d| d.path.clone())).flatten() else { return };
+                let name = crate::proposal::default_contributor();
+                let file = format!("{}-{}-{}.bop", name, path.file_stem().unwrap_or_default().to_string_lossy(), crate::proposal::today());
+                if let Some(out) = save_dialog_for(hwnd, t.proposal_export_title, &[(t.proposal_filter, "*.bop")], "bop", &known_documents(), &file) {
+                    let text = match crate::proposal::export_build_order(&path, &out, &name) {
+                        Ok(n) => crate::i18n::fill(t.proposal_exported, &[&n]),
+                        Err(e) => e,
+                    };
+                    with_app(|app| app.set_notice(text));
+                }
+                None
+            }
+            Deferred::ProposalImportDialog => {
+                let t = s::tr();
+                let Some(file) = open_dialog_for(hwnd, t.proposal_import_title, t.proposal_import_button, &[(t.proposal_filter, "*.bop")], &known_documents()) else { return };
+                let proposal = match std::fs::read(&file).map_err(|e| e.to_string()).and_then(|b| crate::proposal::Proposal::from_bytes(&b)) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        show_error(&e);
+                        return;
+                    }
+                };
+                let Some(root) = pick_database(hwnd) else { return };
+                let text = format!("{}\n\n{}", crate::proposal::describe(&proposal, &root), t.proposal_confirm);
+                let answer = unsafe { MessageBoxW(Some(hwnd), &HSTRING::from(text), &HSTRING::from(t.proposal_import_title), MB_OKCANCEL | MB_ICONQUESTION) };
+                if answer == IDOK {
+                    let note = match proposal.apply(&root) {
+                        Ok(()) => t.proposal_imported.to_owned(),
+                        Err(e) => e.to_string(),
+                    };
+                    with_app(|app| app.set_notice(note));
+                }
+                None
+            }
+            Deferred::MissingHelpDialog => {
+                let t = s::tr();
+                let Some(root) = pick_database(hwnd) else { return };
+                let mut text = String::new();
+                for (lang, ids) in crate::maintainer::missing_help(&root) {
+                    text += &format!("{lang}: {}\n", ids.len());
+                    for id in ids.iter().take(12) {
+                        text += &format!("    {id}\n");
+                    }
+                    if ids.len() > 12 {
+                        text += &format!("    … +{}\n", ids.len() - 12);
+                    }
+                }
+                unsafe {
+                    MessageBoxW(Some(hwnd), &HSTRING::from(text), &HSTRING::from(t.missing_help_title), MB_ICONINFORMATION);
+                }
+                None
+            }
             Deferred::StudyAddDialog => {
                 let t = s::tr();
                 if let Some(path) = open_dialog_for(
@@ -391,6 +445,19 @@ fn run_deferred(hwnd: HWND, mut next: Option<Deferred>) {
                 None
             }
         };
+    }
+}
+
+/// Asks for a copy of the database (a folder with `database.txt`); says so
+/// when the folder chosen is not one.
+fn pick_database(hwnd: HWND) -> Option<PathBuf> {
+    let start = with_app(|app| app.explorer.root().to_path_buf()).unwrap_or_default();
+    let root = file_dialog(hwnd, true, &start)?;
+    if root.join("database.txt").is_file() {
+        Some(root)
+    } else {
+        show_error(s::tr().proposal_not_db);
+        None
     }
 }
 

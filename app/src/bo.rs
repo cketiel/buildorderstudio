@@ -405,9 +405,14 @@ impl BoFile {
     }
 
     /// Replaces the values of a kept header key (see [`Self::values`]).
+    /// They take the place of the first old value, so the file keeps its order.
     pub fn set_values(&mut self, key: &str, values: &[&str]) {
+        let at = self.extra_keys.iter().position(|(k, _)| k == key).unwrap_or(self.extra_keys.len());
+        let before = self.extra_keys[..at].iter().filter(|(k, _)| k == key).count();
         self.extra_keys.retain(|(k, _)| k != key);
-        self.extra_keys.extend(values.iter().map(|v| (key.to_owned(), escape(v))));
+        let at = at - before;
+        let new: Vec<(String, String)> = values.iter().map(|v| (key.to_owned(), escape(v))).collect();
+        self.extra_keys.splice(at..at, new);
     }
 
     /// The people credited on the build order (`contributor` keys), in
@@ -1432,5 +1437,21 @@ opponent-color = red
         assert_eq!(file_name("  "), "build order.bo");
         assert_eq!(default_name("Krasnov", "Apolo"), "Krasnov - Apolo");
         assert_eq!(default_name("Krasnov", ""), "Krasnov");
+    }
+
+    #[test]
+    fn set_values_keeps_the_place() {
+        let mut f = BoFile::parse("BuildOrderStudio build-order 1
+id = a
+type = aggressive
+era = both
+
+[steps]
+").unwrap();
+        f.set_values("type", &["all-in"]);
+        assert!(f.to_text().contains("id = a
+type = all-in
+era = both
+"));
     }
 }

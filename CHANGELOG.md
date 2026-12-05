@@ -22,7 +22,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   ([MAINTENANCE.md](docs/MAINTENANCE.md)).
 - Proposal files (`.bop`): changes to the official database packed for contributors without GitHub,
   with `buildorderstudio --export-proposal` and `--import-proposal` (checks every path and build order;
-  `--dry-run` lists the changes).
+  `--dry-run` lists the changes), and in the **Database** menu: **Export proposal…** and **Import
+  proposal…** (shows the changes and asks before writing). **Missing help…** lists build orders without
+  help in a copy of the database.
+- Maintainer tools for a clone of the official database: `buildorderstudio --rename-id <old> <new>`
+  changes an id in the file name, the help pages and every `counters`, `counters-soft` and `parent`;
+  `--missing-help` lists build orders without help per language.
+- The editor panel shows the keys of the official database (id, type, difficulty, era, aliases, what it
+  beats) and checks each value with the database's rules before keeping it.
+- **Edit** menu commands for variations: **Add variation here** (after the selected step, opened beside
+  the main line), **Variation starts here**, **Promote variation to main line** (the old main line
+  becomes a variation) and **Delete variation** (with its sub-variations). Ids are renumbered; Undo
+  brings back any of them.
 
 ### Changed
 

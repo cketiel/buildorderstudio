@@ -38,6 +38,7 @@ mod i18n;
 mod icon_map;
 mod icons;
 mod layout;
+mod maintainer;
 mod library;
 mod menu;
 mod net;
@@ -52,6 +53,7 @@ mod shell;
 mod strings;
 mod study;
 mod theme;
+mod variations;
 mod view;
 mod window;
 mod zip;
@@ -87,6 +89,12 @@ fn run() -> Result<()> {
     let raw: Vec<String> = std::env::args().skip(1).collect();
     if raw.first().map(String::as_str) == Some("--retime") {
         std::process::exit(retime_files(&raw[1..]));
+    }
+    if raw.first().map(String::as_str) == Some("--rename-id") {
+        std::process::exit(maintainer::rename_cli(&raw[1..]));
+    }
+    if raw.first().map(String::as_str) == Some("--missing-help") {
+        std::process::exit(maintainer::missing_help_cli(&raw[1..]));
     }
     if raw.first().map(String::as_str) == Some("--export-proposal") {
         std::process::exit(proposal::export_cli(&raw[1..]));

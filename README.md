@@ -73,8 +73,10 @@ link each line to the professional games that played it. See the [roadmap](#road
   are all always there.
 - **Order details** on hover: time and frame, duration, estimated completion, supply, cost and source
   command.
-- **Build order files (`.bo`)**: **File → Save as…** keeps one player's build order from a replay as a
-  small text file you can read, compare and share, and `.bo` files open in their own tab like replays.
+- **Build order files (`.bo`)**: **Save as build order…**, at the top right of a replay, keeps one
+  player's build order, or both players', as a small text file you can read, compare and share. The
+  Save dialog opens in the middle of the window and saves to a folder of the PC, a folder of the open
+  study or your database. `.bo` files open in their own tab like replays.
   They are saved by default in your library, `Documents\BuildBase\Build orders`, which the explorer
   shows below the replays folder. The format is described in [docs/FILE-FORMATS.md](docs/FILE-FORMATS.md).
 - **A build order editor**, in the manner of Visual Studio's Properties window: next to an open `.bo`
@@ -83,12 +85,17 @@ link each line to the professional games that played it. See the [roadmap](#road
   step. The supply is worked out from the steps and can be typed by hand; a supply that looks wrong is
   pointed out, never blocked. Drag a card to move its step to another moment. Edits that break the tech
   tree (a Gateway before any Pylon is finished) are not made. Undo and Redo, and a dot on the tab until
-  it is saved. **File → New** (`Ctrl+N`) starts a build order from scratch for a race.
+  it is saved. **Save** sits in the header, next to the title. **File → New** (`Ctrl+N`) starts a build
+  order from scratch with one or two players (name, race and colour; the names can stay generic, such as
+  "Protoss X"), and **+ Opponent** adds the second player to a one-player build order. The editor edits
+  one player at a time, in their colour. Its palette shows what can be ordered at that moment: in colour
+  when it can, with an hourglass when what it needs is under way but not finished, and with a padlock
+  when a requirement is missing, with the reason and how to make it possible.
 - **Faithful, edited or hand-made**: a replay is never edited (its tab explains why and offers to save
   it as `.bo`). A `.bo` saved from a replay is faithful to it, keeps every order with what happened to
   it, and says it was edited from its first change; one written by hand says so too.
-- **Studies**: a repertoire of build orders for your race, with a folder per matchup. Create one,
-  add build orders (copied next to the study), open them from the Study panel, and share the whole
+- **Studies**: a repertoire of build orders for your race, with a folder per matchup (real folders on
+  disk). Create one, add build orders (an existing one, a new one, or one from a replay), open them from the Study panel, and share the whole
   study as one `.bosz` file that anyone can open in BuildBase.
 - **Build order databases**: the Database panel lists the official database
   ([buildorders-db](https://github.com/cketiel/buildorders-db)) and your own, grouped by race and

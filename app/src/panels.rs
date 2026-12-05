@@ -85,7 +85,8 @@ impl App {
             self.set_notice(s::tr().study_none_open.into());
             return;
         }
-        match self.library.add_to_study(file) {
+        let target = self.study_target.take().filter(|f| !f.is_empty());
+        match self.library.add_to_study_in(file, target.as_deref()) {
             Ok(folder) => {
                 let name = file.file_stem().unwrap_or_default().to_string_lossy().into_owned();
                 self.set_notice(s::added_to_study(&name, &folder));
@@ -96,12 +97,18 @@ impl App {
         self.after_list_change();
     }
 
-    /// Study → Add: the active build order if it is saved, otherwise asks for a file.
+    /// Study → Add: what to add, in a menu next to the button.
     pub fn study_add(&mut self) -> Option<Deferred> {
         if self.library.study.is_none() {
             self.set_notice(s::tr().study_none_open.into());
             return None;
         }
+        Some(Deferred::Menu(crate::menu::Menu::StudyAdd))
+    }
+
+    /// Adds the active build order to the study, or asks for one.
+    #[allow(dead_code)]
+    pub fn study_add_active(&mut self) -> Option<Deferred> {
         match self.doc() {
             Some(d) if d.kind == Kind::BuildOrder && !d.path.as_os_str().is_empty() && !d.dirty => {
                 let p = d.path.clone();
@@ -109,6 +116,27 @@ impl App {
                 None
             }
             _ => Some(Deferred::StudyAddDialog),
+        }
+    }
+
+    /// Study folder new build orders go into: the one selected in the Study
+    /// panel (or the folder of the selected entry), else the top level.
+    pub fn study_folder_target(&self) -> String {
+        let folders = self.library.study_folders();
+        match self.library.selected.and_then(|i| self.library.rows.get(i)).map(|r| r.target.clone()) {
+            Some(Target::Folder(f)) => f,
+            Some(Target::Entry(k, _)) => folders.get(k).cloned().unwrap_or_default(),
+            _ => String::new(),
+        }
+    }
+
+    /// Adds the build order of a replay to the study: the replay opens, and
+    /// the Save dialog comes up with the study folder chosen.
+    pub fn study_add_replay(&mut self, path: &Path) {
+        let folder = self.study_target.take();
+        self.open(&path.to_string_lossy());
+        if self.doc().is_some_and(|d| d.file.is_none()) {
+            self.open_save_dialog(folder);
         }
     }
 

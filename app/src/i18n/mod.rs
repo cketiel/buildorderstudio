@@ -425,8 +425,6 @@ pub struct Catalog {
     /// Title and button of the Save dialog.
     pub save_title: &'static str,
     pub save_button: &'static str,
-    /// Heading of the menu that picks the player whose build order is saved.
-    pub save_whose: &'static str,
     /// Notice after saving. {0} = file name.
     pub saved: &'static str,
     /// {0} = file name, {1} = reason.
@@ -448,8 +446,6 @@ pub struct Catalog {
     pub cmd_delete_step: &'static str,
     /// View menu: shows or hides the editor panel.
     pub cmd_editor: &'static str,
-    /// Heading of the menu that picks the race of a new build order.
-    pub new_race: &'static str,
     /// Name of a new build order not saved yet.
     pub untitled: &'static str,
     /// Asked before closing a changed build order. {0} = file name.
@@ -470,7 +466,6 @@ pub struct Catalog {
     pub editor_delete: &'static str,
     pub editor_duplicate: &'static str,
     pub editor_add: &'static str,
-    pub editor_add_hint: &'static str,
     /// Groups of the editor's palette.
     pub group_units: &'static str,
     pub group_buildings: &'static str,
@@ -495,8 +490,6 @@ pub struct Catalog {
     pub editor_replay: &'static str,
     /// Why a replay cannot be edited.
     pub editor_replay_text: &'static str,
-    /// Button of the replay panel.
-    pub editor_save_as_bo: &'static str,
     /// Notice for a supply that does not read.
     pub editor_bad_supply: &'static str,
     /// Warning under a typed supply. {0} = the supply the steps give.
@@ -535,6 +528,116 @@ pub struct Catalog {
     pub reason_impossible: &'static str,
     /// Badge of repeated identical attempts. {0} = count.
     pub repeats: &'static str,
+    /// Header chip: add the opponent.
+    pub btn_add_opponent: &'static str,
+    /// Header, instead of the folder of a build order never saved.
+    pub not_saved_yet: &'static str,
+    /// Header and dialog button: save.
+    pub btn_save: &'static str,
+    /// Header button: save somewhere else.
+    pub btn_save_as: &'static str,
+    /// Header button of a replay: save as a build order.
+    pub btn_save_bo: &'static str,
+    /// Dialog button.
+    pub btn_cancel: &'static str,
+    /// Dialog button.
+    pub btn_add: &'static str,
+    /// Dialog button.
+    pub btn_create: &'static str,
+    /// Save dialog button when saving to a folder of the PC.
+    pub btn_choose_folder: &'static str,
+    /// Save dialog section.
+    pub save_what: &'static str,
+    /// Save dialog: both players of a replay.
+    pub save_both: &'static str,
+    /// Save dialog section.
+    pub save_where: &'static str,
+    /// Save dialog destination.
+    pub save_pc: &'static str,
+    /// Under the PC destination.
+    pub save_pc_sub: &'static str,
+    /// Save dialog destination. {0} = study title.
+    pub save_study: &'static str,
+    /// Under the study destination.
+    pub save_study_sub: &'static str,
+    /// Study destination without a study open.
+    pub save_study_none: &'static str,
+    /// Why the study destination is disabled.
+    pub save_study_closed: &'static str,
+    /// The top level of a study, as a folder chip.
+    pub save_study_root: &'static str,
+    /// Save dialog destination.
+    pub save_mine: &'static str,
+    /// Under the database destination. {0} = matchup.
+    pub save_mine_sub: &'static str,
+    /// Save dialog section.
+    pub save_name: &'static str,
+    /// Notice. {0} = folder and file.
+    pub saved_in_study: &'static str,
+    /// Players dialog title for a new build order.
+    pub newbo_title: &'static str,
+    /// Players dialog text.
+    pub newbo_note: &'static str,
+    /// Players dialog title for adding the opponent.
+    pub addp_title: &'static str,
+    /// Players dialog text when adding the opponent.
+    pub addp_note: &'static str,
+    /// Players dialog section when adding the opponent.
+    pub addp_player: &'static str,
+    /// Players dialog section. {0} = number.
+    pub player_n: &'static str,
+    /// Players dialog choice.
+    pub form_one: &'static str,
+    /// Players dialog choice.
+    pub form_two: &'static str,
+    /// Players dialog label.
+    pub form_name: &'static str,
+    /// Players dialog label.
+    pub form_race: &'static str,
+    /// Players dialog label.
+    pub form_color: &'static str,
+    /// Editor section: the players of the build order.
+    pub editor_players: &'static str,
+    /// Under the players of a two-player build order.
+    pub editor_players_hint: &'static str,
+    /// Editor button.
+    pub editor_add_opponent: &'static str,
+    /// Palette status. {0} = item, {1} = time.
+    pub avail_ready: &'static str,
+    /// Palette status, second line.
+    pub avail_ready_how: &'static str,
+    /// Palette status. {0} = item, {1} = what it waits for, {2} = time.
+    pub avail_wait: &'static str,
+    /// Palette status, second line. {0} = time.
+    pub avail_wait_how: &'static str,
+    /// Palette status. {0} = item, {1} = requirement.
+    pub avail_locked: &'static str,
+    /// Palette status, second line. {0} = requirement.
+    pub avail_locked_how: &'static str,
+    /// Palette status with nothing pointed at.
+    pub avail_hint: &'static str,
+    /// Palette legend.
+    pub avail_legend: &'static str,
+    /// A tech that is needed. {0} = tech.
+    pub need_tech: &'static str,
+    /// A unit to morph from. {0} = unit.
+    pub need_source: &'static str,
+    /// Units to merge. {0} = unit, {1} = how many.
+    pub need_sources: &'static str,
+    /// A building for an add-on. {0} = building.
+    pub need_parent: &'static str,
+    /// The previous upgrade level. {0} = level.
+    pub need_level: &'static str,
+    /// Notice. {0} = item, {1} = time.
+    pub added_at: &'static str,
+    /// Study Add menu.
+    pub cmd_study_add_existing: &'static str,
+    /// Study Add menu.
+    pub cmd_study_add_new: &'static str,
+    /// Study Add menu.
+    pub cmd_study_add_replay: &'static str,
+    /// Open dialog title.
+    pub study_add_replay_title: &'static str,
 }
 
 #[cfg(test)]
@@ -750,7 +853,6 @@ mod tests {
             ("open_filter_bo", c.open_filter_bo),
             ("save_title", c.save_title),
             ("save_button", c.save_button),
-            ("save_whose", c.save_whose),
             ("saved", c.saved),
             ("save_error", c.save_error),
             ("bo_not_bo", c.bo_not_bo),
@@ -763,7 +865,6 @@ mod tests {
             ("cmd_redo", c.cmd_redo),
             ("cmd_delete_step", c.cmd_delete_step),
             ("cmd_editor", c.cmd_editor),
-            ("new_race", c.new_race),
             ("untitled", c.untitled),
             ("save_changes", c.save_changes),
             ("editor_build_order", c.editor_build_order),
@@ -780,7 +881,6 @@ mod tests {
             ("editor_delete", c.editor_delete),
             ("editor_duplicate", c.editor_duplicate),
             ("editor_add", c.editor_add),
-            ("editor_add_hint", c.editor_add_hint),
             ("group_units", c.group_units),
             ("group_buildings", c.group_buildings),
             ("group_research", c.group_research),
@@ -794,7 +894,6 @@ mod tests {
             ("badge_scratch", c.badge_scratch),
             ("editor_replay", c.editor_replay),
             ("editor_replay_text", c.editor_replay_text),
-            ("editor_save_as_bo", c.editor_save_as_bo),
             ("editor_bad_supply", c.editor_bad_supply),
             ("supply_differs", c.supply_differs),
             ("supply_over", c.supply_over),
@@ -814,6 +913,61 @@ mod tests {
             ("reason_blocked", c.reason_blocked),
             ("reason_impossible", c.reason_impossible),
             ("repeats", c.repeats),
+            ("btn_add_opponent", c.btn_add_opponent),
+            ("not_saved_yet", c.not_saved_yet),
+            ("btn_save", c.btn_save),
+            ("btn_save_as", c.btn_save_as),
+            ("btn_save_bo", c.btn_save_bo),
+            ("btn_cancel", c.btn_cancel),
+            ("btn_add", c.btn_add),
+            ("btn_create", c.btn_create),
+            ("btn_choose_folder", c.btn_choose_folder),
+            ("save_what", c.save_what),
+            ("save_both", c.save_both),
+            ("save_where", c.save_where),
+            ("save_pc", c.save_pc),
+            ("save_pc_sub", c.save_pc_sub),
+            ("save_study", c.save_study),
+            ("save_study_sub", c.save_study_sub),
+            ("save_study_none", c.save_study_none),
+            ("save_study_closed", c.save_study_closed),
+            ("save_study_root", c.save_study_root),
+            ("save_mine", c.save_mine),
+            ("save_mine_sub", c.save_mine_sub),
+            ("save_name", c.save_name),
+            ("saved_in_study", c.saved_in_study),
+            ("newbo_title", c.newbo_title),
+            ("newbo_note", c.newbo_note),
+            ("addp_title", c.addp_title),
+            ("addp_note", c.addp_note),
+            ("addp_player", c.addp_player),
+            ("player_n", c.player_n),
+            ("form_one", c.form_one),
+            ("form_two", c.form_two),
+            ("form_name", c.form_name),
+            ("form_race", c.form_race),
+            ("form_color", c.form_color),
+            ("editor_players", c.editor_players),
+            ("editor_players_hint", c.editor_players_hint),
+            ("editor_add_opponent", c.editor_add_opponent),
+            ("avail_ready", c.avail_ready),
+            ("avail_ready_how", c.avail_ready_how),
+            ("avail_wait", c.avail_wait),
+            ("avail_wait_how", c.avail_wait_how),
+            ("avail_locked", c.avail_locked),
+            ("avail_locked_how", c.avail_locked_how),
+            ("avail_hint", c.avail_hint),
+            ("avail_legend", c.avail_legend),
+            ("need_tech", c.need_tech),
+            ("need_source", c.need_source),
+            ("need_sources", c.need_sources),
+            ("need_parent", c.need_parent),
+            ("need_level", c.need_level),
+            ("added_at", c.added_at),
+            ("cmd_study_add_existing", c.cmd_study_add_existing),
+            ("cmd_study_add_new", c.cmd_study_add_new),
+            ("cmd_study_add_replay", c.cmd_study_add_replay),
+            ("study_add_replay_title", c.study_add_replay_title),
         ]
     }
 

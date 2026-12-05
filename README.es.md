@@ -75,8 +75,10 @@ está en la [hoja de ruta](#hoja-de-ruta).
   desplegables, así que siempre están todos.
 - **Detalle de cada orden** al pasar el ratón: momento y fotograma, duración, fin estimado,
   suministro, coste y comando de origen.
-- **Archivos de build order (`.bo`)**: **Archivo → Guardar como…** guarda el build order de un jugador
-  de un replay como un pequeño archivo de texto que se puede leer, comparar y compartir, y los `.bo` se
+- **Archivos de build order (`.bo`)**: **Guardar como build order…**, arriba a la derecha de un replay,
+  guarda el build order de un jugador, o el de los dos, como un pequeño archivo de texto que se puede
+  leer, comparar y compartir. El diálogo de guardar se abre en el centro de la ventana y guarda en una
+  carpeta del PC, en una carpeta del estudio abierto o en tu base de datos. Los `.bo` se
   abren en su propia pestaña como los replays. Por defecto se guardan en tu biblioteca,
   `Documentos\BuildBase\Build orders`, que el explorador muestra debajo de la carpeta de replays. El
   formato está descrito en [docs/FILE-FORMATS.md](docs/FILE-FORMATS.md) (en inglés).
@@ -87,13 +89,19 @@ está en la [hoja de ruta](#hoja-de-ruta).
   pasos y también se puede escribir a mano; si no cuadra se avisa, pero nunca se impide. Arrastra una
   tarjeta para mover su paso a otro momento. Los cambios que rompen el árbol tecnológico (una Gateway
   antes de que haya un Pylon terminado) no se hacen. Deshacer y Rehacer, y un punto en la pestaña hasta
-  que se guarda. **Archivo → Nuevo** (`Ctrl+N`) empieza un build order desde cero para una raza.
+  que se guarda. **Guardar** está en la cabecera, junto al título. **Archivo → Nuevo** (`Ctrl+N`) empieza
+  un build order desde cero con uno o dos jugadores (nombre, raza y color; los nombres pueden quedarse
+  genéricos, como «Protoss X»), y **+ Oponente** añade el segundo jugador a un build order de uno. El
+  editor edita un jugador cada vez, con su color. Su paleta muestra qué se puede pedir en ese momento: en
+  color si se puede, con un reloj si lo que necesita está en marcha pero no ha terminado, y con un
+  candado si falta un requisito, con la causa y la forma de habilitarlo.
 - **Fiel, editado o hecho a mano**: un replay nunca se edita (su pestaña explica por qué y ofrece
   guardarlo como `.bo`). Un `.bo` guardado de un replay es fiel a él, conserva todas las órdenes con lo
   que pasó con cada una, e indica que se editó desde el primer cambio; uno escrito a mano también lo
   dice.
-- **Estudios**: un repertorio de build orders para tu raza, con una carpeta por enfrentamiento. Crea
-  uno, añade build orders (se copian junto al estudio), ábrelos desde el panel Estudio y comparte el
+- **Estudios**: un repertorio de build orders para tu raza, con una carpeta por enfrentamiento
+  (carpetas reales en el disco). Crea uno, añade build orders (uno existente, uno nuevo o el de un
+  replay), ábrelos desde el panel Estudio y comparte el
   estudio entero como un único archivo `.bosz` que cualquiera puede abrir en BuildBase.
 - **Bases de datos de build orders**: el panel Base de datos muestra la base oficial
   ([buildorders-db](https://github.com/cketiel/buildorders-db)) y la tuya, agrupadas por raza y

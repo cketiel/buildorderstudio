@@ -16,7 +16,6 @@ use crate::bo::{self, BoFile, Step};
 use crate::editor::{self, Field, Hit, KeyResult};
 use crate::explorer::Kind;
 use crate::layout;
-use crate::menu::Menu;
 use crate::settings;
 use crate::strings as s;
 
@@ -28,7 +27,14 @@ const ADD_GAP: u32 = 24;
 /// The first tech tree problem `after` has that `before` did not, said for
 /// the user. Problems a file already had (a replay's oddities) do not count.
 fn new_tech_problem(before: &BoFile, after: &BoFile) -> Option<String> {
+    (0..after.sides()).find_map(|i| new_side_problem(before.side(i.min(before.sides() - 1)), after.side(i)))
+}
+
+/// [`new_tech_problem`] for one player of the file.
+fn new_side_problem(before: &BoFile, after: &BoFile) -> Option<String> {
     let problems = |f: &BoFile| {
+        let mut f = f.clone();
+        f.opponent = None;
         let bo = f.to_build_order();
         let events = &bo.players[0].events;
         rep_core::tech::check(f.race(), events)
@@ -69,11 +75,11 @@ impl App {
     /// Warnings about a step, with their colours: a broken tech tree (red),
     /// a supply that looks wrong (amber). They never stop saving.
     fn step_warnings(d: &Doc) -> Vec<(String, u32)> {
-        let (Some(f), Some(i)) = (d.file.as_ref(), d.selected) else { return Vec::new() };
+        let (Some(f), Some(i)) = (d.file.as_ref().map(|f| f.side(d.side)), d.selected) else { return Vec::new() };
         let Some(st) = f.steps.get(i) else { return Vec::new() };
         let mut out = Vec::new();
-        let race = d.bo.players[0].player.race;
-        for p in rep_core::tech::check(race, &d.bo.players[0].events).into_iter().filter(|p| p.event == i) {
+        let Some(pb) = d.bo.players.get(d.side) else { return Vec::new() };
+        for p in rep_core::tech::check(pb.player.race, &pb.events).into_iter().filter(|p| p.event == i) {
             out.push((s::tech_problem(&bo::item_name(st.item, st.level), p.missing, &bo::clock(st.frame)), crate::theme::DANGER));
         }
         if let Some(w) = f.supply_warnings().into_iter().find(|w| w.step == i) {
@@ -92,18 +98,51 @@ impl App {
             (Some(r), Some(d)) if d.file.is_some() => {
                 let f = d.file.as_ref().expect("checked");
                 let warnings = Self::step_warnings(d);
-                let mut rects = editor::layout(r, f, d.selected, &self.editor, &warnings);
+                let ctx = Self::palette_context(d, self.editor.group);
+                let mut rects = editor::layout(r, f, d.side, d.selected, &self.editor, &warnings, &ctx);
                 // Keep the scroll inside the content.
                 let max = (rects.content_h - (r.bottom - r.top)).max(0.0);
                 if self.editor.scroll > max {
                     self.editor.scroll = max;
-                    rects = editor::layout(r, f, d.selected, &self.editor, &warnings);
+                    rects = editor::layout(r, f, d.side, d.selected, &self.editor, &warnings, &ctx);
                 }
                 rects
             }
             (Some(r), Some(_)) => editor::layout_replay(r),
             _ => editor::Rects::default(),
         };
+    }
+
+    /// What the palette needs: the moment a new step would get, whether each
+    /// item can be ordered then, the players and their colours.
+    fn palette_context(d: &Doc, group: editor::Group) -> editor::PaletteContext {
+        let f = d.file.as_ref().expect("bo doc");
+        let sf = f.side(d.side);
+        let at = Self::insert_frame(sf, d.selected);
+        let events = d.bo.players.get(d.side).map_or(&[][..], |p| p.events.as_slice());
+        let race = sf.race();
+        let avail = editor::palette(race, group)
+            .into_iter()
+            .map(|item| {
+                let level = next_level(sf, item);
+                (item, rep_core::tech::availability(race, events, item, level, bo::build_time(item, level), at))
+            })
+            .collect();
+        let players = (0..f.sides())
+            .map(|i| {
+                let p = f.side(i);
+                let name = if p.player.trim().is_empty() { bo::generic_player(p.race()) } else { p.player.clone() };
+                (name, p.race(), crate::view::pcolor(&d.bo, i))
+            })
+            .collect();
+        editor::PaletteContext { at, avail, players, tint: crate::view::pcolor(&d.bo, d.side.min(d.bo.players.len().saturating_sub(1))) }
+    }
+
+    /// Frame a step added now would get: a second after the selected step,
+    /// or after the last one.
+    fn insert_frame(f: &BoFile, selected: Option<usize>) -> u32 {
+        let after = selected.or(f.steps.len().checked_sub(1));
+        after.and_then(|i| f.steps.get(i)).map_or(0, |s| s.frame + ADD_GAP)
     }
 
     /// Starts a new, empty build order for a race, in a tab of its own.
@@ -165,6 +204,12 @@ impl App {
         true
     }
 
+    /// [`Self::edit`] on the steps of the player being edited.
+    pub fn edit_side(&mut self, structure: bool, change: impl FnOnce(&mut BoFile, &mut Option<usize>)) -> bool {
+        let side = self.doc().map_or(0, |d| d.side);
+        self.edit(structure, move |f, sel| change(f.side_mut(side), sel))
+    }
+
     /// Rebuilds what the viewer shows of the active build order.
     pub fn refresh_doc(&mut self) {
         let Some(d) = self.docs.get_mut(self.active) else { return };
@@ -172,7 +217,10 @@ impl App {
         d.bo = file.to_build_order();
         d.ordinals = layout::ordinals(&d.bo);
         d.heading = Some(crate::app::bo_heading(file, &d.bo, &d.file_name));
-        if d.selected.is_some_and(|i| i >= file.steps.len()) {
+        if d.side >= file.sides() {
+            d.side = 0;
+        }
+        if d.selected.is_some_and(|i| i >= file.side(d.side).steps.len()) {
             d.selected = None;
         }
         self.set_title();
@@ -220,23 +268,21 @@ impl App {
     /// Adds an item as a step after the selected one (or at the end), and
     /// selects it.
     pub fn add_step(&mut self, item: Item) {
+        self.add_step_at(item, None);
+    }
+
+    /// Adds an item as a step at a frame (`None`: after the selected step).
+    pub fn add_step_at(&mut self, item: Item, frame: Option<u32>) {
         self.commit_field();
-        self.edit(true, |f, sel| {
-            let after = sel.or(f.steps.len().checked_sub(1));
-            let frame = after.map_or(0, |i| f.steps[i].frame + ADD_GAP);
-            // A 3-level upgrade takes the next level.
-            let level = match item {
-                Item::Upgrade(id) if rep_core::data::upgrade(id).is_some_and(|d| d.cost_factor > 0) => {
-                    let done = f.steps.iter().filter(|s| s.item == item).count() as u8;
-                    (done + 1).min(3)
-                }
-                _ => 0,
-            };
-            let step = Step::new(frame, item, level);
+        self.edit_side(true, |f, sel| {
+            let frame = frame.unwrap_or_else(|| Self::insert_frame(f, *sel));
+            let step = Step::new(frame, item, next_level(f, item));
             *sel = Some(f.insert_step(step));
         });
         // A step of a hidden kind (workers are hidden at first) shows up.
-        let worker = self.bo_doc().map_or(0, |d| rep_core::data::worker(d.bo.players[0].player.race));
+        let worker = self
+            .bo_doc()
+            .map_or(0, |d| rep_core::data::worker(d.bo.players.get(d.side).map_or(d.bo.players[0].player.race, |p| p.player.race)));
         let o = &mut self.options;
         let shown = match item {
             Item::Unit(id) if id == worker => &mut o.workers,
@@ -254,7 +300,7 @@ impl App {
     /// Deletes the selected step.
     pub fn delete_step(&mut self) {
         self.editor.end();
-        self.edit(true, |f, sel| {
+        self.edit_side(true, |f, sel| {
             if let Some(i) = sel.filter(|&i| i < f.steps.len()) {
                 f.steps.remove(i);
                 *sel = if f.steps.is_empty() { None } else { Some(i.min(f.steps.len() - 1)) };
@@ -265,19 +311,20 @@ impl App {
     /// Why moving a step to a frame is not allowed (it breaks the tech
     /// tree), or `None` when it is.
     pub fn move_blocked(&self, i: usize, frame: u32) -> Option<String> {
-        let f = self.bo_doc()?.file.as_ref()?;
-        if i >= f.steps.len() {
+        let d = self.bo_doc()?;
+        let f = d.file.as_ref()?;
+        if i >= f.side(d.side).steps.len() {
             return None;
         }
         let mut after = f.clone();
-        after.move_step(i, frame);
+        after.side_mut(d.side).move_step(i, frame);
         after.recompute_supply();
         new_tech_problem(f, &after)
     }
 
     /// Drops a dragged step at a frame (see [`Self::edit`] for the checks).
     pub fn drop_step(&mut self, i: usize, frame: u32) {
-        self.edit(true, |f, sel| {
+        self.edit_side(true, |f, sel| {
             if i < f.steps.len() && f.steps[i].frame != frame {
                 *sel = Some(f.move_step(i, frame));
             }
@@ -287,7 +334,7 @@ impl App {
     /// Copies the selected step right after it.
     pub fn duplicate_step(&mut self) {
         self.commit_field();
-        self.edit(true, |f, sel| {
+        self.edit_side(true, |f, sel| {
             if let Some(i) = sel.filter(|&i| i < f.steps.len()) {
                 let mut step = f.steps[i].clone();
                 step.frame += ADD_GAP;
@@ -299,8 +346,8 @@ impl App {
 
     /// Scrolls the viewer so the selected step's card is in sight.
     fn scroll_to_selected(&mut self) {
-        let Some(sel) = self.doc().and_then(|d| d.selected) else { return };
-        let Some(c) = self.layout.cards.iter().find(|c| c.player == 0 && c.event == sel) else { return };
+        let Some((side, sel)) = self.doc().and_then(|d| Some((d.side, d.selected?))) else { return };
+        let Some(c) = self.layout.cards.iter().find(|c| c.player == side && c.event == sel) else { return };
         let (w, h) = self.viewer_size();
         let len = crate::view::viewport_len(&self.layout, w, h);
         let at = if self.layout.horizontal { c.x } else { c.y };
@@ -325,10 +372,10 @@ impl App {
             // keeps the exact frame.
             let unchanged = self
                 .bo_doc()
-                .and_then(|d| Some((d.file.as_ref()?, d.selected?)))
+                .and_then(|d| Some((d.file.as_ref()?.side(d.side), d.selected?)))
                 .is_some_and(|(f, i)| f.steps.get(i).is_some_and(|st| bo::clock(st.frame) == text));
             if !unchanged {
-                self.edit(true, |f, sel| {
+                self.edit_side(true, |f, sel| {
                     if let Some(i) = sel.filter(|&i| i < f.steps.len()) {
                         *sel = Some(f.move_step(i, frame));
                     }
@@ -337,7 +384,7 @@ impl App {
             return true;
         }
         if field == Field::Supply {
-            let current = self.bo_doc().and_then(|d| Some(d.file.as_ref()?.steps.get(d.selected?)?.clone()));
+            let current = self.bo_doc().and_then(|d| Some(d.file.as_ref()?.side(d.side).steps.get(d.selected?)?.clone()));
             let Some(st) = current else {
                 self.editor.end();
                 return true;
@@ -359,7 +406,7 @@ impl App {
             if typed.is_some_and(|v| v == (st.supply_x2, st.cap_x2)) {
                 return true;
             }
-            self.edit(true, |f, sel| {
+            self.edit_side(true, |f, sel| {
                 if let Some(s) = sel.and_then(|i| f.steps.get_mut(i)) {
                     match typed {
                         Some((used, cap)) => {
@@ -374,6 +421,7 @@ impl App {
             return true;
         }
         self.editor.end();
+        let side = self.doc().map_or(0, |d| d.side);
         self.edit(false, |f, sel| match field {
             Field::Title => f.title = text,
             Field::Matchup => f.matchup = text,
@@ -382,7 +430,7 @@ impl App {
             Field::Notes if text == f.notes.replace('\n', " ") => {}
             Field::Notes => f.notes = text,
             Field::Note => {
-                if let Some(st) = sel.and_then(|i| f.steps.get_mut(i)) {
+                if let Some(st) = sel.and_then(|i| f.side_mut(side).steps.get_mut(i)) {
                     st.note = text;
                 }
             }
@@ -394,7 +442,8 @@ impl App {
     /// Starts editing a field of the panel.
     fn begin_field(&mut self, field: Field) {
         let Some(d) = self.bo_doc() else { return };
-        let text = editor::value(d.file.as_ref().expect("bo doc"), d.selected, field);
+        let f = d.file.as_ref().expect("bo doc");
+        let text = editor::value(f, f.side(d.side), d.selected, field);
         self.editor.begin(field, text);
         self.invalidate();
     }
@@ -420,13 +469,21 @@ impl App {
                 self.editor.group = g;
                 self.layout_editor();
             }
-            Hit::Item(item) => self.add_step(item),
+            Hit::Item(item) => self.palette_click(item),
+            Hit::Side(i) => {
+                self.commit_field();
+                if let Some(d) = self.docs.get_mut(self.active)
+                    && d.side != i
+                {
+                    d.side = i;
+                    d.selected = None;
+                }
+                self.layout_editor();
+                self.relayout();
+            }
+            Hit::AddOpponent => self.open_players_dialog(true, None),
             Hit::Delete => self.delete_step(),
             Hit::Duplicate => self.duplicate_step(),
-            Hit::SaveAsBo => {
-                self.invalidate();
-                return self.command(crate::menu::Command::SaveAs);
-            }
             Hit::Panel => {
                 self.commit_field();
             }
@@ -461,6 +518,11 @@ impl App {
 
     /// A character typed into the field being edited.
     pub fn on_char(&mut self, c: char) {
+        if let Some(d) = &mut self.dialog {
+            d.on_char(c);
+            self.invalidate();
+            return;
+        }
         if self.search_char(c) {
             return;
         }
@@ -482,7 +544,8 @@ impl App {
             self.save_bo(0, &path);
             return None;
         }
-        self.command(crate::menu::Command::SaveAs)
+        self.open_save_dialog(None);
+        None
     }
 
     /// Closes a tab, asking first if its build order has unsaved changes.
@@ -522,8 +585,36 @@ impl App {
         self.refresh_doc();
     }
 
-    /// Opens the menu of races for a new build order.
-    pub fn ask_new(&mut self) -> Option<Deferred> {
-        Some(Deferred::Menu(Menu::NewRace))
+    /// A click on an item of the palette: added now if it can be ordered,
+    /// at the first moment it can if it waits for a build, and not at all
+    /// (with the reason) if a requirement is missing.
+    fn palette_click(&mut self, item: Item) {
+        use rep_core::tech::Availability;
+        let Some(d) = self.bo_doc() else { return };
+        let ctx = Self::palette_context(d, self.editor.group);
+        let Some(&(_, a)) = ctx.avail.iter().find(|(i, _)| *i == item) else { return self.add_step(item) };
+        let name = bo::item_name(item, 0);
+        match a {
+            Availability::Ready => self.add_step(item),
+            Availability::Wait { at, .. } => {
+                self.add_step_at(item, Some(at));
+                self.set_notice(s::added_at(&name, &bo::clock(at)));
+            }
+            Availability::Locked(_) => {
+                let (why, how) = s::availability(&name, a, &bo::clock(ctx.at));
+                self.set_notice(format!("{why} {how}"));
+            }
+        }
+    }
+}
+
+/// Level an item takes when added: the next one of a 3-level upgrade.
+fn next_level(f: &BoFile, item: Item) -> u8 {
+    match item {
+        Item::Upgrade(id) if rep_core::data::upgrade(id).is_some_and(|d| d.cost_factor > 0) => {
+            let done = f.steps.iter().filter(|s| s.item == item).count() as u8;
+            (done + 1).min(3)
+        }
+        _ => 0,
     }
 }

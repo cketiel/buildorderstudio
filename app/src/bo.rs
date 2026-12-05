@@ -127,6 +127,11 @@ pub struct BoFile {
     pub tags: String,
     pub notes: String,
     pub steps: Vec<Step>,
+    /// Colour of the player (palette index, see [`COLORS`]).
+    pub color: Option<u32>,
+    /// The other player of the game, if the file holds both: its name
+    /// (`player`), race, colour and steps; its other fields stay empty.
+    pub opponent: Option<Box<BoFile>>,
     /// Header lines with keys this version does not know, kept as they are.
     extra_keys: Vec<(String, String)>,
     /// Sections this version does not know, kept as they are.
@@ -152,6 +157,7 @@ impl BoFile {
             map: bo.header.map_name.trim().to_owned(),
             replay: replay.to_owned(),
             length: bo.header.frames,
+            color: pb.player.color,
             steps: pb
                 .events
                 .iter()
@@ -176,6 +182,21 @@ impl BoFile {
         }
     }
 
+    /// The build orders of two players of a replay in one file: `player`'s
+    /// own, and `other`'s as its opponent.
+    pub fn from_replay_both(bo: &BuildOrder, player: usize, other: usize, replay: &str) -> BoFile {
+        let mut f = BoFile::from_replay(bo, player, replay);
+        let o = BoFile::from_replay(bo, other, replay);
+        let (pa, pb) = (&bo.players[player].player, &bo.players[other].player);
+        f.title = default_name(&format!("{} vs {}", pa.name.trim(), pb.name.trim()), &bo.header.map_name);
+        f.matchup = format!("{}v{}", pa.race.letter(), pb.race.letter());
+        let mut side = BoFile::new_player(&o.player, o.race.unwrap_or(pb.race), o.color.unwrap_or(1));
+        side.color = o.color;
+        side.steps = o.steps;
+        f.opponent = Some(Box::new(side));
+        f
+    }
+
     /// Text of the file.
     pub fn to_text(&self) -> String {
         let mut out = format!("{MAGIC} {VERSION}\n");
@@ -194,22 +215,20 @@ impl BoFile {
         key("length", &if self.length > 0 { self.length.to_string() } else { String::new() });
         key("tags", &self.tags);
         key("notes", &self.notes);
+        key("color", self.color.map_or("", color_name));
+        if let Some(o) = &self.opponent {
+            key("opponent", &o.player);
+            key("opponent-race", o.race.map_or("", race_name));
+            key("opponent-color", o.color.map_or("", color_name));
+        }
         for (k, v) in &self.extra_keys {
             out += &format!("{k} = {v}\n");
         }
         out += "\n[steps]\n# time  frame  supply  item  | note\n";
-        for st in &self.steps {
-            let manual = if st.manual_supply { "*" } else { "" };
-            let supply = format!("{}/{}{manual}", half(st.supply_x2), half(st.cap_x2));
-            let mut line = format!("{:<7} {:<6} {:<7} {}", clock(st.frame), st.frame, supply, item_name(st.item, st.level));
-            if let Some(tag) = status_tag(st.status, st.end_frame) {
-                line += &format!(" [{tag}]");
-            }
-            if !st.note.is_empty() {
-                line += &format!("  | {}", escape_note(&st.note));
-            }
-            out += line.trim_end();
-            out.push('\n');
+        write_steps(&mut out, &self.steps);
+        if let Some(o) = &self.opponent {
+            out += "\n[opponent-steps]\n";
+            write_steps(&mut out, &o.steps);
         }
         if !self.extra_sections.is_empty() {
             out.push('\n');
@@ -249,7 +268,7 @@ impl BoFile {
             let line = raw.trim();
             if line.starts_with('[') && line.ends_with(']') {
                 let name = line[1..line.len() - 1].trim().to_owned();
-                if name != "steps" {
+                if name != "steps" && name != "opponent-steps" {
                     f.extra_sections += raw;
                     f.extra_sections.push('\n');
                 }
@@ -280,6 +299,10 @@ impl BoFile {
                         "length" => f.length = v.parse().unwrap_or(0),
                         "tags" => f.tags = unescape(v),
                         "notes" => f.notes = unescape(v),
+                        "color" => f.color = color_from_name(v),
+                        "opponent" => f.opponent_mut().player = unescape(v),
+                        "opponent-race" => f.opponent_mut().race = race_from_name(v),
+                        "opponent-color" => f.opponent_mut().color = color_from_name(v),
                         _ => f.extra_keys.push((k.to_owned(), v.to_owned())),
                     }
                 }
@@ -289,6 +312,13 @@ impl BoFile {
                     }
                     f.steps.push(parse_step(line, i + 1)?);
                 }
+                Some("opponent-steps") => {
+                    if line.is_empty() || line.starts_with('#') {
+                        continue;
+                    }
+                    let st = parse_step(line, i + 1)?;
+                    f.opponent_mut().steps.push(st);
+                }
                 Some(_) => {
                     f.extra_sections += raw;
                     f.extra_sections.push('\n');
@@ -297,6 +327,10 @@ impl BoFile {
         }
         // Hand-written files may list the steps out of order.
         f.steps.sort_by_key(|s| s.frame);
+        if let Some(o) = &mut f.opponent {
+            o.steps.sort_by_key(|s| s.frame);
+            o.origin = Origin::Scratch;
+        }
         // Files from before the origin key: saved from a replay if they name one.
         f.origin = origin.unwrap_or(if f.replay.is_empty() { Origin::Scratch } else { Origin::Replay });
         Ok(f)
@@ -339,6 +373,9 @@ impl BoFile {
     /// Works out the supply of every step again (see [`Self::supply_by_steps`]);
     /// a supply typed by the user stays.
     pub fn recompute_supply(&mut self) {
+        if let Some(o) = &mut self.opponent {
+            o.recompute_supply();
+        }
         let by_steps = self.supply_by_steps();
         for (st, (used, cap)) in self.steps.iter_mut().zip(by_steps) {
             if !st.manual_supply {
@@ -384,6 +421,47 @@ impl BoFile {
         self.insert_step(step)
     }
 
+    /// A file of one player with nothing in it yet.
+    pub fn new_player(name: &str, race: Race, color: u32) -> BoFile {
+        BoFile { player: name.trim().to_owned(), race: Some(race), color: Some(color), ..Default::default() }
+    }
+
+    /// The opponent, created empty if the file has none yet.
+    pub fn opponent_mut(&mut self) -> &mut BoFile {
+        self.opponent.get_or_insert_with(Box::default)
+    }
+
+    /// Number of players the file holds (1 or 2).
+    pub fn sides(&self) -> usize {
+        1 + usize::from(self.opponent.is_some())
+    }
+
+    /// A player of the file: 0 = its own, 1 = the opponent.
+    pub fn side(&self, i: usize) -> &BoFile {
+        match (&self.opponent, i) {
+            (Some(o), 1) => o,
+            _ => self,
+        }
+    }
+
+    #[allow(clippy::unnecessary_unwrap)] // a match on `self.opponent` cannot also return `self`
+    pub fn side_mut(&mut self, i: usize) -> &mut BoFile {
+        if i == 1 && self.opponent.is_some() {
+            return self.opponent.as_mut().expect("checked");
+        }
+        self
+    }
+
+    /// The matchup the players' races give ("PvZ"), or the first race and
+    /// "vX" when there is no opponent.
+    pub fn races_matchup(&self) -> String {
+        let me = self.race().letter();
+        match &self.opponent {
+            Some(o) => format!("{me}v{}", o.race().letter()),
+            None => format!("{me}vX"),
+        }
+    }
+
     /// The race: the one written, or the one of the items.
     pub fn race(&self) -> Race {
         self.race.unwrap_or_else(|| self.steps.iter().find_map(|s| item_race(s.item)).unwrap_or(Race::Other(0xff)))
@@ -391,6 +469,30 @@ impl BoFile {
 
     /// The build order as a one-player game, for the viewer.
     pub fn to_build_order(&self) -> BuildOrder {
+        let mut players = vec![self.player_build(0, if self.player.is_empty() { &self.title } else { &self.player })];
+        if let Some(o) = &self.opponent {
+            players.push(o.player_build(1, &o.player));
+        }
+        let last = players.iter().flat_map(|p| p.events.iter().map(|e| e.done_frame)).max().unwrap_or(0);
+        let header = Header {
+            engine: 1,
+            frames: if self.length > 0 { self.length } else { last },
+            start_time: 0,
+            title: self.title.clone(),
+            map_width: 0,
+            map_height: 0,
+            speed: 6,
+            game_type: rep_core::header::game_type::ONE_ON_ONE,
+            sub_type: 0,
+            host: String::new(),
+            map_name: self.map.clone(),
+            players: players.iter().map(|p| p.player.clone()).collect(),
+        };
+        BuildOrder { format: Format::Scr121, header, players, skipped_blocks: 0, truncated: false }
+    }
+
+    /// This side's steps as the viewer's events of one player.
+    fn player_build(&self, slot: u8, name: &str) -> PlayerBuild {
         let race = self.race();
         let events: Vec<Event> = self
             .steps
@@ -407,39 +509,53 @@ impl BoFile {
                 end_frame: s.end_frame,
             })
             .collect();
-        let last = events.iter().map(|e| e.done_frame).max().unwrap_or(0);
         let player = Player {
-            slot_index: 0,
-            slot_id: 0,
-            id: 0,
+            slot_index: slot,
+            slot_id: slot as u16,
+            id: slot,
             kind: player_type::HUMAN,
             race,
-            team: 1,
-            name: if self.player.is_empty() { self.title.clone() } else { self.player.clone() },
-            color: None,
+            team: 1 + slot,
+            name: name.to_owned(),
+            color: self.color,
         };
-        let header = Header {
-            engine: 1,
-            frames: if self.length > 0 { self.length } else { last },
-            start_time: 0,
-            title: self.title.clone(),
-            map_width: 0,
-            map_height: 0,
-            speed: 6,
-            game_type: rep_core::header::game_type::ONE_ON_ONE,
-            sub_type: 0,
-            host: String::new(),
-            map_name: self.map.clone(),
-            players: vec![player.clone()],
-        };
-        BuildOrder {
-            format: Format::Scr121,
-            header,
-            players: vec![PlayerBuild { player, events, left_frame: None }],
-            skipped_blocks: 0,
-            truncated: false,
-        }
+        PlayerBuild { player, events, left_frame: None }
     }
+}
+
+/// Writes step lines: `time frame supply item [status] | note`.
+fn write_steps(out: &mut String, steps: &[Step]) {
+    for st in steps {
+        let manual = if st.manual_supply { "*" } else { "" };
+        let supply = format!("{}/{}{manual}", half(st.supply_x2), half(st.cap_x2));
+        let mut line = format!("{:<7} {:<6} {:<7} {}", clock(st.frame), st.frame, supply, item_name(st.item, st.level));
+        if let Some(tag) = status_tag(st.status, st.end_frame) {
+            line += &format!(" [{tag}]");
+        }
+        if !st.note.is_empty() {
+            line += &format!("  | {}", escape_note(&st.note));
+        }
+        *out += line.trim_end();
+        out.push('\n');
+    }
+}
+
+/// Player colours as the file names them, in the game's palette order (see
+/// `theme::player_color`).
+pub const COLORS: [&str; 12] =
+    ["red", "blue", "teal", "purple", "orange", "brown", "white", "yellow", "green", "pale-yellow", "tan", "azure"];
+
+pub fn color_name(index: u32) -> &'static str {
+    COLORS.get(index as usize).copied().unwrap_or("")
+}
+
+pub fn color_from_name(name: &str) -> Option<u32> {
+    COLORS.iter().position(|c| c.eq_ignore_ascii_case(name.trim())).map(|i| i as u32)
+}
+
+/// Generic name suggested for a player of a race: "Protoss X".
+pub fn generic_player(race: Race) -> String {
+    format!("{} X", race_name(race))
 }
 
 /// Name suggested for a build order (and its file): "player - map".
@@ -639,7 +755,7 @@ fn item_race(item: Item) -> Option<Race> {
 }
 
 /// Production time of an item, in frames.
-fn build_time(item: Item, level: u8) -> u32 {
+pub fn build_time(item: Item, level: u8) -> u32 {
     (match item {
         Item::Unit(id) | Item::Building(id) => data::unit(id).map_or(0, |d| d.time),
         Item::Tech(id) => data::tech(id).map_or(0, |d| d.time),
@@ -751,6 +867,39 @@ mod tests {
             ],
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn two_players_and_colours_round_trip() {
+        let mut f = sample();
+        f.color = Some(1);
+        f.opponent = Some(Box::new(BoFile {
+            player: "Zerg X".into(),
+            race: Some(Race::Zerg),
+            color: Some(0),
+            steps: vec![Step { supply_x2: 8, cap_x2: 18, ..Step::new(300, Item::Unit(41), 0) }],
+            ..Default::default()
+        }));
+        let text = f.to_text();
+        assert!(text.contains(
+            "color = blue
+opponent = Zerg X
+opponent-race = Zerg
+opponent-color = red
+"
+        ));
+        assert!(text.contains(
+            "
+[opponent-steps]
+"
+        ));
+        let back = BoFile::parse(&text).unwrap();
+        assert_eq!(back, f);
+        assert_eq!(back.sides(), 2);
+        assert_eq!(back.races_matchup(), "PvZ");
+        let bo = back.to_build_order();
+        assert_eq!(bo.players.len(), 2);
+        assert_eq!(bo.players[1].player.color, Some(0));
     }
 
     #[test]

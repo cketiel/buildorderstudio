@@ -2,8 +2,8 @@
 //!
 //! A study keeps its build orders in a folder of the same name next to it
 //! (`PvZ repertoire.bos` and `PvZ repertoire\`) and refers to them by paths
-//! relative to the `.bos` file. Folders are virtual: they are written in the
-//! study, never created on disk. See docs/FILE-FORMATS.md and
+//! relative to the `.bos` file. Each folder of the study is a real folder
+//! inside that one (`PvZ repertoire\Openings\`). See docs/FILE-FORMATS.md and
 //! docs/STUDIES-AND-DATABASE.md.
 
 use std::path::{Path, PathBuf};
@@ -128,24 +128,84 @@ impl Study {
         study_file.with_extension("")
     }
 
-    /// Adds a build order to a folder by copying it into the study's own
-    /// folder (a free name is chosen if one is taken). Returns the entry.
-    pub fn add_copy(&mut self, study_file: &Path, folder: &str, source: &Path) -> std::io::Result<Entry> {
+    /// Folder on disk of a study folder: `<study>/<folder path>`.
+    pub fn folder_dir(study_file: &Path, folder: &str) -> PathBuf {
+        let mut dir = Self::content_dir(study_file);
+        for part in folder.split('/').filter(|p| !p.is_empty()) {
+            dir.push(part);
+        }
+        dir
+    }
+
+    /// Entry path of a file in a study folder.
+    fn entry_path(study_file: &Path, folder: &str, name: &str) -> String {
         let dir = Self::content_dir(study_file);
-        std::fs::create_dir_all(&dir)?;
-        let stem = source.file_stem().and_then(|s| s.to_str()).unwrap_or("build order");
-        let ext = source.extension().and_then(|s| s.to_str()).unwrap_or(crate::bo::EXTENSION);
+        let dir_name = dir.file_name().and_then(|s| s.to_str()).unwrap_or_default();
+        let folder = folder.trim_matches('/');
+        if folder.is_empty() { format!("{dir_name}/{name}") } else { format!("{dir_name}/{folder}/{name}") }
+    }
+
+    /// A file name not taken in `dir`: `stem.ext`, `stem (2).ext`…
+    fn free_name(dir: &Path, stem: &str, ext: &str) -> String {
         let mut name = format!("{stem}.{ext}");
         let mut n = 2;
         while dir.join(&name).exists() {
             name = format!("{stem} ({n}).{ext}");
             n += 1;
         }
-        std::fs::copy(source, dir.join(&name))?;
-        let dir_name = dir.file_name().and_then(|s| s.to_str()).unwrap_or_default();
-        let entry = Entry { kind: Kind::BuildOrder, path: format!("{dir_name}/{name}") };
+        name
+    }
+
+    /// Adds a build order to a folder by copying it into that folder of the
+    /// study on disk (a free name is chosen if one is taken). Returns the entry.
+    pub fn add_copy(&mut self, study_file: &Path, folder: &str, source: &Path) -> std::io::Result<Entry> {
+        let data = std::fs::read(source)?;
+        let stem = source.file_stem().and_then(|s| s.to_str()).unwrap_or("build order");
+        let ext = source.extension().and_then(|s| s.to_str()).unwrap_or(crate::bo::EXTENSION);
+        self.add_new(study_file, folder, stem, ext, &data)
+    }
+
+    /// Adds a new file to a folder, written with `data`. Returns the entry.
+    pub fn add_new(&mut self, study_file: &Path, folder: &str, stem: &str, ext: &str, data: &[u8]) -> std::io::Result<Entry> {
+        let dir = Self::folder_dir(study_file, folder);
+        std::fs::create_dir_all(&dir)?;
+        let name = Self::free_name(&dir, stem, ext);
+        std::fs::write(dir.join(&name), data)?;
+        let kind = if ext.eq_ignore_ascii_case("rep") { Kind::Replay } else { Kind::BuildOrder };
+        let entry = Entry { kind, path: Self::entry_path(study_file, folder, &name) };
         self.folder_mut(folder).entries.push(entry.clone());
         Ok(entry)
+    }
+
+    /// Makes the folders real: each folder of the study exists on disk, and
+    /// each file copied into the study sits in its folder's directory (files
+    /// of studies made before, all in the top directory, are moved there).
+    pub fn organize(&mut self, study_file: &Path) -> std::io::Result<()> {
+        for k in 0..self.folders.len() {
+            let path = self.folders[k].path.clone();
+            std::fs::create_dir_all(Self::folder_dir(study_file, &path))?;
+            for e in &mut self.folders[k].entries {
+                if !Self::is_own(study_file, e) {
+                    continue;
+                }
+                let name = e.path.rsplit('/').next().unwrap_or_default().to_owned();
+                let want = Self::entry_path(study_file, &path, &name);
+                if e.path == want {
+                    continue;
+                }
+                let from = Self::resolve(study_file, e);
+                if !from.exists() {
+                    continue;
+                }
+                let dir = Self::folder_dir(study_file, &path);
+                let stem = from.file_stem().and_then(|s| s.to_str()).unwrap_or("build order").to_owned();
+                let ext = from.extension().and_then(|s| s.to_str()).unwrap_or(crate::bo::EXTENSION).to_owned();
+                let free = Self::free_name(&dir, &stem, &ext);
+                std::fs::rename(&from, dir.join(&free))?;
+                e.path = Self::entry_path(study_file, &path, &free);
+            }
+        }
+        Ok(())
     }
 
     /// Adds a reference to a file kept elsewhere (shown with a link icon).
@@ -302,14 +362,28 @@ replay = ../Replays/Krasnov - Apolo - 1.rep
         let mut s = Study::new("PvZ", Some(Race::Protoss));
         let a = s.add_copy(&file, "Openings", &src).unwrap();
         let b = s.add_copy(&file, "Openings", &src).unwrap();
-        assert_eq!(a.path, "PvZ/Forge FE.bo");
-        assert_eq!(b.path, "PvZ/Forge FE (2).bo");
+        assert_eq!(a.path, "PvZ/Openings/Forge FE.bo");
+        assert_eq!(b.path, "PvZ/Openings/Forge FE (2).bo");
         assert!(Study::resolve(&file, &b).exists());
         assert!(Study::is_own(&file, &a));
         let l = s.add_link(&file, "", Kind::BuildOrder, &src);
         assert_eq!(l.path, "../Build orders/Forge FE.bo");
         assert!(!Study::is_own(&file, &l));
         assert!(Study::resolve(&file, &l).exists());
+        // A study from before real folders: its copies move into their folder.
+        let old = s.folder_mut("Games");
+        std::fs::write(
+            dir.join("Studies").join("PvZ").join("game.bo"),
+            "BuildBase build-order 1
+",
+        )
+        .unwrap();
+        old.entries.push(Entry { kind: Kind::BuildOrder, path: "PvZ/game.bo".into() });
+        s.organize(&file).unwrap();
+        let moved = &s.folders.iter().find(|f| f.path == "Games").unwrap().entries[0];
+        assert_eq!(moved.path, "PvZ/Games/game.bo");
+        assert!(Study::resolve(&file, moved).exists());
+        assert!(Study::folder_dir(&file, "Openings").is_dir());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

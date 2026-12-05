@@ -25,6 +25,27 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   order on the clipboard when it is too long).
 - A build order opened from the official database is never written to: saving it asks where to keep a
   copy.
+- The viewer header in three rows: the title with **Save** and **Save as…** (a replay: **Save as build
+  order…**), the folder with the players, and the toolbar on a band of its own with its groups apart.
+- A Save dialog in the middle of the window: what to save from a replay (one player or **both**), where
+  (a folder of the PC, a folder of the open study, or My database) and under which name. A build order
+  saved from a replay opens in a tab of its own, ready to edit.
+- Build orders with two players (`opponent`, `opponent-race`, `opponent-color` and `[opponent-steps]`)
+  and a colour per player (`color`). **New build order** asks for one or two players, with name, race
+  and colour (the name can stay generic, such as "Protoss X"); a one-player build order can get its
+  opponent with **+ Opponent**. The editor edits one player at a time, in their colour.
+- The editor's palette tells what can be ordered at the moment the new step would get: in the player's
+  colour when it can, grey with an hourglass when what it needs is under way but not finished (a click
+  adds it at the first moment it can go), and faint with a padlock when a requirement is missing. A box
+  under the palette says why and how to make it possible ("Stargate is locked: it requires Cybernetics
+  Core").
+- **Add** in the Study panel opens a menu next to the button: an existing build order, a **new** one, or
+  one **from a replay**, into the folder selected.
+
+### Changed
+
+- The folders of a study are real folders inside the study's own folder. Older studies are reorganised
+  the next time they are saved.
 
 ## [0.1.0] - 2026-12-04
 

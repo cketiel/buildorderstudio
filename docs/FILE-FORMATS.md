@@ -63,8 +63,10 @@ BuildBase takes the second design and removes its weak point with four rules:
   two together keeps the study working.
 - **Adding a build order copies it into that folder** by default. Referring to a file somewhere else is
   an explicit choice, shown with a link icon.
-- **Folders inside a study are virtual**, like Visual Studio's solution folders: they are written in the
-  `.bos`, not created on disk, so reorganising a study never moves files.
+- **Folders inside a study are real folders** inside that one (`PvZ repertoire\PvZ\`), so saving a
+  build order into a study is saving it into a folder, and the study can be browsed in Windows Explorer.
+  Studies made before this keep working: their copies are moved into their folders the next time the
+  study is saved.
 - **One file for sharing**: *Export study* packs the `.bos` and its folder into a single `.bosz` (a zip
   file), and *Import* unpacks it. A reference that cannot be found shows greyed out, with *Locate…*.
 
@@ -87,6 +89,10 @@ replay = Krasnov - Apolo - 1.rep
 length = 16320
 tags = early, aggressive
 notes = Pressure before the natural finishes.
+color = blue
+opponent = Zerg X
+opponent-race = Zerg
+opponent-color = red
 
 [steps]
 # time  frame  supply  item  | note
@@ -96,6 +102,9 @@ notes = Pressure before the natural finishes.
 2:03    2941   12/17   Zealot  | First Zealot to the natural
 2:04    2950   13/17   Zealot [supply blocked]
 5:23    7786   25/33   Nexus [lost 14520]
+
+[opponent-steps]
+0:11    260    4/9     Drone
 ```
 
 - The first line names the format and its version, so later versions can read older files.
@@ -106,6 +115,12 @@ notes = Pressure before the natural finishes.
 - Header keys: `title`, `race`, `matchup`, `player` (whose orders they are), `map`, `replay` (the file
   the build order comes from), `length` (that game's length in frames), `tags` and `notes`. Values are
   one line each; a line break is written `\n` and a backslash `\\`. Empty keys are left out.
+- `color` is the player's colour, by the game's slot colour names (`red`, `blue`, `teal`, `purple`,
+  `orange`, `brown`, `white`, `yellow`, `green`, `pale-yellow`, `tan`, `azure`).
+- **Two players**: a build order can also hold the other player of the game. `opponent`,
+  `opponent-race` and `opponent-color` describe them, and `[opponent-steps]` holds their steps, written
+  like `[steps]`. Files without them hold one player, as before; older versions keep the section as an
+  unknown one.
 - Each step is `time frame supply/cap item`, optionally followed by `| note` (a `|` inside a note is
   written `\|`). `frame` is the exact moment; `time` is there for people reading the file and is
   recomputed on save. A single zergling's half supply is written `.5`. A `*` after the supply
@@ -140,7 +155,7 @@ build-order = PvZ repertoire/1 Gate Core vs 9 pool.bo
 replay = ../Replays/Krasnov - Apolo - 1.rep
 ```
 
-- `[folder "a/b"]` declares a virtual folder; the order of the lines is the order shown in the tree.
+- `[folder "a/b"]` declares a folder (also a folder on disk inside the study's own one); the order of the lines is the order shown in the tree.
 - Paths are relative to the `.bos` file. A study can also refer to replays, the professional games each
   line comes from.
 

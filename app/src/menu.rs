@@ -87,10 +87,18 @@ pub enum Command {
     DbSuggest,
     /// Shows the user's database folder in Windows Explorer.
     DbOpenFolder,
+    /// Adds the opponent to the active build order.
+    AddOpponent,
+    /// Adds an existing `.bo` file to the open study.
+    StudyAddExisting,
+    /// Creates a new build order in the open study.
+    StudyAddNew,
+    /// Adds the build order of a replay to the open study.
+    StudyAddReplay,
 }
 
 /// Commands with a fixed menu ID, in ID order from [`FIRST_ID`].
-const FIXED: [Command; 42] = [
+const FIXED: [Command; 46] = [
     Command::New,
     Command::Open,
     Command::Save,
@@ -133,6 +141,10 @@ const FIXED: [Command; 42] = [
     Command::DbAddToStudy,
     Command::DbSuggest,
     Command::DbOpenFolder,
+    Command::AddOpponent,
+    Command::StudyAddExisting,
+    Command::StudyAddNew,
+    Command::StudyAddReplay,
 ];
 const FIRST_ID: u32 = 100;
 const ZOOM_OUT_ID: u32 = 200;
@@ -252,6 +264,10 @@ impl Command {
             Command::DbAddToStudy => t.cmd_db_add_to_study.into(),
             Command::DbSuggest => t.cmd_db_suggest.into(),
             Command::DbOpenFolder => t.cmd_db_open_folder.into(),
+            Command::AddOpponent => t.editor_add_opponent.replace("+ ", "").replacen("", "&", 1),
+            Command::StudyAddExisting => t.cmd_study_add_existing.into(),
+            Command::StudyAddNew => t.cmd_study_add_new.into(),
+            Command::StudyAddReplay => t.cmd_study_add_replay.into(),
         }
     }
 
@@ -307,13 +323,11 @@ pub enum Menu {
     Filters,
     /// Drop-down of the toolbar's view and orientation.
     Layout,
-    /// The players of the active document, to choose whose build order is saved.
-    SaveAs,
-    /// The races, to choose the one of a new build order.
-    NewRace,
     /// The races, to choose the one of a new study.
     StudyRace,
     Database,
+    /// What to add to the study: an existing build order, a new one, a replay's.
+    StudyAdd,
 }
 
 impl Menu {
@@ -331,9 +345,8 @@ impl Menu {
             Menu::Help => t.menu_help,
             Menu::Filters => t.filters,
             Menu::Layout => t.menu_view,
-            Menu::SaveAs => t.cmd_save_as,
-            Menu::NewRace => t.cmd_new,
             Menu::StudyRace => t.cmd_study_new,
+            Menu::StudyAdd => t.cmd_study_add,
             Menu::Database => t.menu_database,
         }
     }
@@ -362,8 +375,6 @@ pub struct State {
     pub has_doc: bool,
     pub sidebar: bool,
     pub recent: Vec<PathBuf>,
-    /// Players of the active document: name and race.
-    pub players: Vec<(String, Race)>,
     pub can_undo: bool,
     pub can_redo: bool,
     /// A step of a build order is selected.
@@ -373,6 +384,8 @@ pub struct State {
     pub editor: bool,
     /// A study is open.
     pub study: bool,
+    /// The active build order already holds two players.
+    pub two_players: bool,
 }
 
 /// An entry of a menu, before it becomes a native menu.
@@ -422,11 +435,7 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
             item(Command::ChangeFolder),
             Entry::Separator,
             Entry::Item { command: Command::Save, checked: false, radio: false, enabled: st.has_doc },
-            if st.players.len() > 1 {
-                Entry::Sub { text: t.cmd_save_as.into(), entries: players(st) }
-            } else {
-                Entry::Item { command: Command::SaveAs, checked: false, radio: false, enabled: st.has_doc }
-            },
+            Entry::Item { command: Command::SaveAs, checked: false, radio: false, enabled: st.has_doc },
             Entry::Separator,
             item(Command::Print),
             item(Command::PrintPreview),
@@ -440,6 +449,8 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
             Entry::Item { command: Command::Redo, checked: false, radio: false, enabled: st.can_redo },
             Entry::Separator,
             Entry::Item { command: Command::DeleteStep, checked: false, radio: false, enabled: st.has_step },
+            Entry::Separator,
+            Entry::Item { command: Command::AddOpponent, checked: false, radio: false, enabled: st.is_bo && !st.two_players },
         ],
         Menu::Study => vec![
             item(Command::StudyNew),
@@ -450,7 +461,9 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
             Entry::Item { command: Command::StudySaveAs, checked: false, radio: false, enabled: st.study },
             Entry::Item { command: Command::StudyExport, checked: false, radio: false, enabled: st.study },
             Entry::Separator,
-            Entry::Item { command: Command::StudyAdd, checked: false, radio: false, enabled: st.study },
+            Entry::Item { command: Command::StudyAddExisting, checked: false, radio: false, enabled: st.study },
+            Entry::Item { command: Command::StudyAddNew, checked: false, radio: false, enabled: st.study },
+            Entry::Item { command: Command::StudyAddReplay, checked: false, radio: false, enabled: st.study },
             Entry::Separator,
             Entry::Item { command: Command::StudyClose, checked: false, radio: false, enabled: st.study },
         ],
@@ -464,6 +477,7 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
             Entry::Separator,
             item(Command::DbOpenFolder),
         ],
+        Menu::StudyAdd => vec![item(Command::StudyAddExisting), item(Command::StudyAddNew), item(Command::StudyAddReplay)],
         Menu::StudyRace => {
             let mut v = vec![Entry::Note(t.study_race.into()), Entry::Separator];
             v.extend(RACES.into_iter().map(|r| item(Command::StudyNewFor(Some(r)))));
@@ -521,30 +535,7 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
                 radio(Command::Orientation(Orientation::Horizontal), o.orientation == Orientation::Horizontal),
             ]
         }
-        Menu::NewRace => {
-            let mut v = vec![Entry::Note(t.new_race.into()), Entry::Separator];
-            v.extend(RACES.into_iter().map(|r| item(Command::NewBo(r))));
-            v
-        }
-        Menu::SaveAs => {
-            let mut v = vec![Entry::Note(t.save_whose.into()), Entry::Separator];
-            v.extend(players(st));
-            v
-        }
     }
-}
-
-/// One entry per player of the active document: "&1  Name  (Protoss)".
-fn players(st: &State) -> Vec<Entry> {
-    st.players
-        .iter()
-        .enumerate()
-        .take(MAX_PLAYERS)
-        .map(|(i, (name, race))| Entry::Path {
-            command: Command::SavePlayer(i),
-            text: format!("&{}  {}  ({})", (i + 1) % 10, name.replace('&', "&&"), crate::shell::race_name(*race)),
-        })
-        .collect()
 }
 
 /// Entries of the recent files menu.

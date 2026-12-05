@@ -63,6 +63,9 @@ pub struct Surface {
     icons_scaled: Option<(ID2D1Bitmap1, u32)>,
     /// Physical pixels per logical pixel.
     scale: f32,
+    /// Copies of the atlas tinted with a player's colour, made when first
+    /// needed (the palette of the editor).
+    tinted: std::cell::RefCell<Vec<(u32, ID2D1Bitmap1)>>,
 }
 
 /// Direct3D device created on a worker thread at the very start of the
@@ -333,7 +336,8 @@ impl Gfx {
                     .CreateBitmap(D2D_SIZE_U { width: a.width, height: a.height }, Some(a.bgra.as_ptr() as *const _), a.width * 4, &props)
                     .ok()
             });
-            let mut surface = Surface { target, swap_chain, brush, icons, icons_scaled: None, scale: self.dpi / 96.0 };
+            let mut surface =
+                Surface { target, swap_chain, brush, icons, icons_scaled: None, scale: self.dpi / 96.0, tinted: Default::default() };
             surface.icons_scaled = scale_icons(&surface);
             bind_back_buffer(&surface)?;
             self.surface = Some(surface);
@@ -556,6 +560,54 @@ impl Painter<'_> {
     }
 
     /// Draws an item's icon; returns `false` if the item has none.
+    /// Draws an item's icon tinted with a colour (`0xRRGGBB`).
+    pub fn icon_tinted(&self, item: rep_core::build_order::Item, r: D2D_RECT_F, color: u32, opacity: f32) -> bool {
+        let Some((l, t, rr, b)) = crate::icons::source_rect(item) else { return false };
+        let mut cache = self.s.tinted.borrow_mut();
+        if !cache.iter().any(|(c, _)| *c == color) {
+            let Some(bitmap) = self.tinted_atlas(color) else { return self.icon(item, r, opacity) };
+            cache.push((color, bitmap));
+        }
+        let Some((_, bitmap)) = cache.iter().find(|(c, _)| *c == color) else { return false };
+        unsafe {
+            self.s.target.DrawBitmap(bitmap, Some(&r), opacity, D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC, Some(&rect(l, t, rr, b)), None);
+        }
+        true
+    }
+
+    /// The atlas with every grey multiplied by a colour, lightened so the
+    /// icon's shading stays visible.
+    fn tinted_atlas(&self, color: u32) -> Option<ID2D1Bitmap1> {
+        let mut atlas = crate::icons::decode()?;
+        let light = |shift: u32| {
+            let c = ((color >> shift) & 0xff) as f32;
+            (c * 0.75 + 255.0 * 0.25) / 255.0
+        };
+        let (rf, gf, bf) = (light(16), light(8), light(0));
+        for px in atlas.bgra.as_chunks_mut::<4>().0 {
+            px[0] = (px[0] as f32 * bf) as u8;
+            px[1] = (px[1] as f32 * gf) as u8;
+            px[2] = (px[2] as f32 * rf) as u8;
+        }
+        let props = D2D1_BITMAP_PROPERTIES1 {
+            pixelFormat: D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED },
+            dpiX: 96.0,
+            dpiY: 96.0,
+            ..Default::default()
+        };
+        unsafe {
+            self.s
+                .target
+                .CreateBitmap(
+                    D2D_SIZE_U { width: atlas.width, height: atlas.height },
+                    Some(atlas.bgra.as_ptr() as *const _),
+                    atlas.width * 4,
+                    &props,
+                )
+                .ok()
+        }
+    }
+
     pub fn icon(&self, item: rep_core::build_order::Item, r: D2D_RECT_F, opacity: f32) -> bool {
         let Some(slot) = crate::icons::slot(item) else { return false };
         // Fast path: 1:1 copy from the scaled atlas, aligned to physical pixels.

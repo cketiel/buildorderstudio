@@ -138,25 +138,56 @@ impl Library {
         self.study = None;
     }
 
-    pub fn save_study(&self) -> Result<(), String> {
-        let Some(o) = &self.study else { return Ok(()) };
+    /// Writes the open study; its folders are created on disk and its own
+    /// files moved into them first.
+    pub fn save_study(&mut self) -> Result<(), String> {
+        let Some(o) = &mut self.study else { return Ok(()) };
         if let Some(dir) = o.path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }
+        o.study.organize(&o.path).map_err(|e| e.to_string())?;
         std::fs::write(&o.path, o.study.to_text()).map_err(|e| e.to_string())
+    }
+
+    /// Folders of the open study (`""` is its top level), in the order shown.
+    pub fn study_folders(&self) -> Vec<String> {
+        self.study.as_ref().map_or(Vec::new(), |o| o.study.folders.iter().map(|f| f.path.clone()).collect())
+    }
+
+    /// The folder of the open study for a matchup ("PvZ"), if it has one.
+    pub fn folder_for(&self, matchup: &str) -> Option<String> {
+        let o = self.study.as_ref()?;
+        o.study.folders.iter().find(|f| !matchup.is_empty() && f.path.eq_ignore_ascii_case(matchup)).map(|f| f.path.clone())
+    }
+
+    /// Writes a new build order into a folder of the open study and adds
+    /// it. Returns the file's path.
+    pub fn add_new_to_study(&mut self, folder: &str, title: &str, text: &str) -> Result<PathBuf, String> {
+        let o = self.study.as_mut().ok_or(s::tr().study_none)?;
+        let stem = crate::bo::file_name(title);
+        let stem = stem.trim_end_matches(".bo");
+        let e = o.study.add_new(&o.path, folder, stem, crate::bo::EXTENSION, text.as_bytes()).map_err(|e| e.to_string())?;
+        let path = Study::resolve(&o.path, &e);
+        self.collapsed.remove(folder);
+        self.save_study()?;
+        Ok(path)
     }
 
     /// Adds a build order to the open study, copied into its folder, in the
     /// folder of its matchup if the study has one. Returns the folder.
+    #[cfg(test)]
     pub fn add_to_study(&mut self, file: &Path) -> Result<String, String> {
-        let o = self.study.as_mut().ok_or(s::tr().study_none)?;
+        self.add_to_study_in(file, None)
+    }
+
+    /// As [`Self::add_to_study`], into a chosen folder (`None`: by matchup).
+    pub fn add_to_study_in(&mut self, file: &Path, folder: Option<&str>) -> Result<String, String> {
         let matchup = std::fs::read_to_string(file).ok().and_then(|t| BoFile::parse(&t).ok()).map(|b| b.matchup).unwrap_or_default();
-        let folder = o
-            .study
-            .folders
-            .iter()
-            .find(|f| !matchup.is_empty() && f.path.eq_ignore_ascii_case(&matchup))
-            .map_or(String::new(), |f| f.path.clone());
+        let folder = match folder {
+            Some(f) => f.to_owned(),
+            None => self.folder_for(&matchup).unwrap_or_default(),
+        };
+        let o = self.study.as_mut().ok_or(s::tr().study_none)?;
         o.study.add_copy(&o.path, &folder, file).map_err(|e| e.to_string())?;
         self.collapsed.remove(&folder);
         self.save_study()?;
@@ -193,17 +224,18 @@ impl Library {
         let mut files = Vec::new();
         let mut names = HashSet::new();
         for f in &mut st.folders {
+            let sub = if f.path.is_empty() { String::new() } else { format!("{}/", f.path) };
             for e in &mut f.entries {
                 let src = Study::resolve(&o.path, e);
                 let Ok(data) = std::fs::read(&src) else { continue };
                 let base = src.file_name().map_or("file".into(), |n| n.to_string_lossy().into_owned());
                 let mut name = base.clone();
                 let mut n = 2;
-                while !names.insert(name.to_lowercase()) {
+                while !names.insert(format!("{sub}{name}").to_lowercase()) {
                     name = format!("{n} {base}");
                     n += 1;
                 }
-                e.path = format!("{stem}/{name}");
+                e.path = format!("{stem}/{sub}{name}");
                 files.push(zip::File { path: e.path.clone(), data });
             }
         }
@@ -571,7 +603,8 @@ mod tests {
         lib.rebuild(Panel::Study);
         let texts: Vec<_> = lib.rows.iter().map(|r| r.text.as_str()).collect();
         assert_eq!(texts, ["Protoss", "PvP", "PvT", "PvZ", "Forge FE"]);
-        assert_eq!(lib.row_path(4).unwrap(), dir.join("Studies").join("Protoss").join("Forge FE.bo"));
+        assert_eq!(lib.row_path(4).unwrap(), dir.join("Studies").join("Protoss").join("PvZ").join("Forge FE.bo"));
+        assert!(dir.join("Studies").join("Protoss").join("PvT").is_dir());
         lib.toggle(3);
         lib.rebuild(Panel::Study);
         assert_eq!(lib.rows.len(), 4);
@@ -588,7 +621,7 @@ mod tests {
 
         // Removing an entry deletes its copy.
         lib.remove_entry(3, 0).unwrap();
-        assert!(!dir.join("Studies").join("Protoss").join("Forge FE.bo").exists());
+        assert!(!dir.join("Studies").join("Protoss").join("PvZ").join("Forge FE.bo").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

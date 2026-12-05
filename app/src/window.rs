@@ -360,6 +360,23 @@ fn run_deferred(hwnd: HWND, mut next: Option<Deferred>) {
                 }
                 None
             }
+            Deferred::StudyAddReplayDialog => {
+                let t = s::tr();
+                let start = with_app(|app| app.explorer.root().to_path_buf()).unwrap_or_default();
+                if let Some(path) =
+                    open_dialog_for(hwnd, t.study_add_replay_title, t.study_add_button, &[(t.open_filter_replays, "*.rep")], &start)
+                {
+                    with_app(|app| app.study_add_replay(&path));
+                }
+                None
+            }
+            Deferred::SaveFileDialog(folder, name) => {
+                match save_dialog(hwnd, &folder, &name) {
+                    Some(path) => with_app(|app| app.save_pending(&path)),
+                    None => with_app(|app| app.pending_save = None),
+                };
+                None
+            }
             Deferred::StudyAddDialog => {
                 let t = s::tr();
                 if let Some(path) = open_dialog_for(

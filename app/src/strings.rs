@@ -311,6 +311,59 @@ pub fn edit_blocked(why: &str) -> String {
     fill(tr().edit_blocked, &[&why])
 }
 
+/// What an item still needs, as a noun phrase ("Cybernetics Core").
+pub fn need(missing: rep_core::tech::Missing) -> String {
+    use rep_core::tech::Missing;
+    let unit = |id: u16| rep_core::data::unit(id).map_or("?", |d| d.name);
+    let t = tr();
+    match missing {
+        Missing::Unit(id) => unit(id).to_owned(),
+        Missing::Tech(id) => fill(t.need_tech, &[&rep_core::data::tech(id).map_or("?", |d| d.name)]),
+        Missing::Source(id, 1) => fill(t.need_source, &[&unit(id)]),
+        Missing::Source(id, n) => fill(t.need_sources, &[&unit(id), &n]),
+        Missing::Parent(id) => fill(t.need_parent, &[&unit(id)]),
+        Missing::Level(l) => fill(t.need_level, &[&l]),
+    }
+}
+
+/// The two lines that say whether an item of the palette can be ordered,
+/// why not, and how to make it possible.
+pub fn availability(item: &str, a: rep_core::tech::Availability, at: &str) -> (String, String) {
+    use rep_core::tech::Availability;
+    let t = tr();
+    match a {
+        Availability::Ready => (fill(t.avail_ready, &[&item, &at]), t.avail_ready_how.to_owned()),
+        Availability::Wait { missing, at: ready } => {
+            let when = crate::bo::clock(ready);
+            (fill(t.avail_wait, &[&item, &need(missing), &when]), fill(t.avail_wait_how, &[&when]))
+        }
+        Availability::Locked(missing) => {
+            let n = need(missing);
+            (fill(t.avail_locked, &[&item, &n]), fill(t.avail_locked_how, &[&n]))
+        }
+    }
+}
+
+pub fn added_at(item: &str, clock: &str) -> String {
+    fill(tr().added_at, &[&item, &clock])
+}
+
+pub fn player_n(n: usize) -> String {
+    fill(tr().player_n, &[&n])
+}
+
+pub fn save_study(title: &str) -> String {
+    fill(tr().save_study, &[&title])
+}
+
+pub fn save_mine_sub(matchup: &str) -> String {
+    fill(tr().save_mine_sub, &[&matchup])
+}
+
+pub fn saved_in_study(what: &str) -> String {
+    fill(tr().saved_in_study, &[&what])
+}
+
 /// Card detail line of an order that did not go through.
 pub fn card_failed(clock: &str, reason: &str) -> String {
     fill(tr().card_failed, &[&clock, &reason])

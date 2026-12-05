@@ -31,12 +31,17 @@ use crate::menu::Menu;
 use crate::strings as s;
 use crate::theme::*;
 
-/// Height of the viewer header (title, players and toolbar).
-pub const HEADER_H: f32 = 96.0;
+/// Height of the viewer header: the title and the file's actions, the
+/// folder and the players, and the toolbar on a band of its own.
+pub const HEADER_H: f32 = 114.0;
 /// Room left at the bottom of the viewer (the status bar belongs to the window).
 pub const FOOTER_H: f32 = 0.0;
-const TITLE_Y: f32 = 4.0;
-const TOOLBAR_Y: f32 = 58.0;
+const TITLE_Y: f32 = 6.0;
+/// Second row: the folder on the left, the players on the right.
+const PLAYERS_Y: f32 = 40.0;
+/// Top of the toolbar band, and the toolbar inside it.
+const BAND_Y: f32 = 72.0;
+const TOOLBAR_Y: f32 = 79.0;
 const TOOLBAR_H: f32 = 28.0;
 /// Width of a time mark on the axis.
 const PILL_W: f32 = 44.0;
@@ -102,6 +107,23 @@ pub enum Action {
     Player(usize),
     /// Opens a menu of the menu bar.
     Menu(Menu),
+    /// Saves the build order (to its file, or asks where).
+    Save,
+    /// Asks where to save it (a replay: what and where).
+    SaveAs,
+    /// Adds the opponent to a one-player build order.
+    AddOpponent,
+}
+
+/// What the header knows of the open file besides its build order.
+#[derive(Clone, Copy, Default)]
+pub struct FileInfo {
+    /// A `.bo` file (a replay otherwise).
+    pub is_bo: bool,
+    /// Players the `.bo` holds (1 or 2).
+    pub sides: usize,
+    /// It has changes not saved yet.
+    pub dirty: bool,
 }
 
 /// A positioned header button.
@@ -136,6 +158,9 @@ fn label(a: Action, o: &Options, doc: Option<&BuildOrder>) -> String {
         Action::ZoomIn => "+".into(),
         Action::ZoomReset => s::zoom(o.zoom),
         Action::Player(i) => doc.and_then(|d| d.players.get(i)).map_or(String::new(), |p| p.player.name.clone()),
+        Action::Save => t.btn_save.into(),
+        Action::SaveAs => t.btn_save_as.into(),
+        Action::AddOpponent => t.btn_add_opponent.into(),
         // Drop-down buttons that group controls when the toolbar is short of room.
         Action::Menu(Menu::Filters) => {
             let on = [o.workers, o.units, o.buildings, o.research, o.cancelled, o.failed].iter().filter(|&&b| b).count();
@@ -192,7 +217,7 @@ type Plan = (Vec<(Action, f32, f32, bool)>, [f32; 3]);
 ///
 /// It runs when the size, the language or the replay changes, not on every
 /// frame.
-pub fn toolbar(g: &Gfx, doc: Option<&BuildOrder>, o: &Options, width: f32) -> Vec<Button> {
+pub fn toolbar(g: &Gfx, doc: Option<&BuildOrder>, o: &Options, width: f32, info: FileInfo) -> Vec<Button> {
     let mut out = Vec::new();
     let Some(doc) = doc else { return out };
     let f = &g.fonts;
@@ -247,15 +272,37 @@ pub fn toolbar(g: &Gfx, doc: Option<&BuildOrder>, o: &Options, width: f32) -> Ve
         zx += w;
     }
 
-    // Players, on the title row, right-aligned.
+    // The file's actions, on the title row, right-aligned: Save first.
+    let t = s::tr();
+    let mut ax = width - layout::PAD;
+    let actions: Vec<(Action, String)> = if info.is_bo {
+        vec![(Action::SaveAs, t.btn_save_as.into()), (Action::Save, t.btn_save.into())]
+    } else {
+        vec![(Action::SaveAs, t.btn_save_bo.into())]
+    };
+    for (a, text) in actions {
+        let w = g.measure(&text, &f.bold) + 34.0 + if a == Action::Save { 18.0 } else { 0.0 };
+        ax -= w;
+        out.push(Button { r: rect(ax, TITLE_Y + 2.0, ax + w, TITLE_Y + 32.0), action: a, compact: false });
+        ax -= 8.0;
+    }
+
+    // Players, on the second row, right-aligned; a one-player build order
+    // offers to add the opponent after them.
     let mut px = width - layout::PAD;
+    if info.is_bo && info.sides < 2 {
+        let w = g.measure(t.btn_add_opponent, &f.body) + 26.0;
+        px -= w;
+        out.push(Button { r: rect(px, PLAYERS_Y, px + w, PLAYERS_Y + 26.0), action: Action::AddOpponent, compact: false });
+        px -= 8.0;
+    }
     for i in (0..doc.players.len().min(8)).rev() {
         let a = Action::Player(i);
         let name = label(a, o, Some(doc));
         let race = race_name(doc.players[i].player.race);
         let w = (g.measure(&name, &f.bold) + g.measure(race, &f.small) + 44.0).min(220.0);
         px -= w;
-        out.push(Button { r: rect(px, TITLE_Y + 6.0, px + w, TITLE_Y + 34.0), action: a, compact: false });
+        out.push(Button { r: rect(px, PLAYERS_Y, px + w, PLAYERS_Y + 26.0), action: a, compact: false });
         px -= 8.0;
     }
     out
@@ -286,8 +333,8 @@ pub struct ViewState<'a> {
     pub location: &'a str,
     /// Header title of a build order (a replay's is made from its map).
     pub heading: Option<&'a str>,
-    /// Selected step of a build order (event of the first player).
-    pub selected: Option<usize>,
+    /// Selected step of a build order: player and event.
+    pub selected: Option<(usize, usize)>,
     /// Scroll offset along the timeline, in logical pixels.
     pub scroll: f32,
     pub hover: Hover,
@@ -299,6 +346,7 @@ pub struct ViewState<'a> {
     pub mouse: (f32, f32),
     /// A step being dragged: its event, where it would go and whether it can.
     pub drop: Option<&'a Drop>,
+    pub info: FileInfo,
 }
 
 /// Where a dragged step would go.
@@ -481,17 +529,32 @@ fn paint_header(p: &Painter, g: &Gfx, v: &ViewState, width: f32) {
     p.fill(rect(0.0, HEADER_H - 1.0, width, HEADER_H), rgba(BORDER, 1.0));
 
     let Some(doc) = v.doc else { return };
+    // The toolbar sits on a band of its own, under the file's rows.
+    p.fill(rect(0.0, BAND_Y, width, HEADER_H - 1.0), rgba(PANEL, 1.0));
+    p.fill(rect(0.0, BAND_Y, width, BAND_Y + 1.0), rgba(BORDER, 0.7));
     // Title: map · length · matchup; the folder of the file below it (its
     // name is on the tab).
-    let players_left = v.buttons.iter().filter(|b| matches!(b.action, Action::Player(_))).map(|b| b.r.left).fold(width, f32::min);
+    let left_of = |f: &dyn Fn(Action) -> bool| v.buttons.iter().filter(|b| f(b.action)).map(|b| b.r.left).fold(width, f32::min);
+    let actions_left = left_of(&|a| matches!(a, Action::Save | Action::SaveAs));
+    let players_left = left_of(&|a| matches!(a, Action::Player(_) | Action::AddOpponent));
     let matchup = doc.players.iter().map(|p| p.player.race.letter().to_string()).collect::<Vec<_>>().join("v");
     let title = match v.heading {
         Some(h) => h.to_owned(),
         None => format!("{}   ·   {}   ·   {}", doc.header.map_name, clock(doc.header.frames), matchup),
     };
-    let tr = players_left - 16.0;
-    p.text(&title, &f.title, rect(layout::PAD, TITLE_Y + 2.0, tr, TITLE_Y + 28.0), rgba(TEXT, 1.0));
-    p.text(v.location, &f.small, rect(layout::PAD, TITLE_Y + 28.0, tr, TITLE_Y + 44.0), rgba(FAINT, 1.0));
+    p.text(&title, &f.title, rect(layout::PAD, TITLE_Y + 2.0, actions_left - 16.0, TITLE_Y + 30.0), rgba(TEXT, 1.0));
+    let location = if v.location.is_empty() { s::tr().not_saved_yet } else { v.location };
+    p.text(location, &f.small, rect(layout::PAD, PLAYERS_Y + 4.0, players_left - 16.0, PLAYERS_Y + 22.0), rgba(FAINT, 1.0));
+
+    // Thin separators between the toolbar's groups.
+    let mut row: Vec<D2D_RECT_F> = v.buttons.iter().filter(|b| b.r.top >= BAND_Y).map(|b| b.r).collect();
+    row.sort_by(|a, b| a.left.total_cmp(&b.left));
+    for w in row.windows(2) {
+        if w[1].left - w[0].right >= 14.0 {
+            let x = ((w[0].right + w[1].left) / 2.0).round() + 0.5;
+            p.line(x, TOOLBAR_Y + 5.0, x, TOOLBAR_Y + TOOLBAR_H - 5.0, rgba(BORDER, 1.0), 1.0);
+        }
+    }
 
     let shown = v.layout.mode;
     for (i, b) in v.buttons.iter().enumerate() {
@@ -500,6 +563,30 @@ fn paint_header(p: &Painter, g: &Gfx, v: &ViewState, width: f32) {
         let text = label(b.action, v.options, Some(doc));
         let r = b.r;
         let inset = rect(r.left + 0.5, r.top + 0.5, r.right - 0.5, r.bottom - 0.5);
+        match b.action {
+            Action::Save => {
+                // The main action: filled, brighter while there are changes to save.
+                let strong = v.info.dirty || hovered;
+                p.fill_round(r, 6.0, rgba(ACCENT, if strong { 0.95 } else { 0.55 }));
+                p.text("\u{E74E}", &f.icons, rect(r.left + 10.0, r.top, r.left + 28.0, r.bottom), rgba(BG, 1.0));
+                p.text(&text, &f.bold, rect(r.left + 30.0, r.top, r.right - 8.0, r.bottom), rgba(BG, 1.0));
+                continue;
+            }
+            Action::SaveAs => {
+                p.fill_round(r, 6.0, rgba(if hovered { CARD_HOVER } else { CARD }, 1.0));
+                p.stroke_round(inset, 6.0, rgba(if v.info.is_bo { BORDER } else { ACCENT }, if v.info.is_bo { 1.0 } else { 0.8 }), 1.0);
+                let text = if v.info.is_bo { text } else { s::tr().btn_save_bo.to_owned() };
+                centered(p, g, &text, &f.bold, r, rgba(TEXT, 1.0));
+                continue;
+            }
+            Action::AddOpponent => {
+                p.fill_round(r, 13.0, rgba(if hovered { CARD_HOVER } else { BG }, 1.0));
+                p.stroke_round(inset, 13.0, rgba(if hovered { ACCENT } else { BORDER }, 1.0), 1.0);
+                centered(p, g, &text, &f.body, r, rgba(if hovered { TEXT } else { MUTED }, 1.0));
+                continue;
+            }
+            _ => {}
+        }
         if let Action::Player(pi) = b.action {
             {
                 // Player chip: colour dot, name and race; dimmed when hidden.
@@ -944,7 +1031,7 @@ fn paint_cards(p: &Painter, g: &Gfx, doc: &BuildOrder, v: &ViewState, geo: Geo, 
             // The step being dragged fades where it was.
             p.fill_round(rect(x, y, x + c.w, y + c.h), 8.0, rgba(BG, 0.55));
         }
-        if c.player == 0 && v.selected == Some(c.event) {
+        if v.selected == Some((c.player, c.event)) {
             p.stroke_round(rect(x - 2.5, y - 2.5, x + c.w + 2.5, y + c.h + 2.5), 10.0, rgba(ACCENT, 1.0), 2.0);
         }
     }

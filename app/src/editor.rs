@@ -6,8 +6,8 @@
 //! note, with any warning) and a palette of the race's items: clicking one
 //! adds it as a step after the selected one.
 //!
-//! A replay is not edited: for a replay tab the panel says why and offers to
-//! save a player's build order as a `.bo` file.
+//! A replay is not edited: for a replay tab the panel says why, and points
+//! to the header's "Save as build order..." button.
 //!
 //! Text is typed into one field at a time, drawn here and fed by `WM_CHAR`:
 //! Enter or leaving the field keeps the change, Escape drops it.
@@ -15,6 +15,7 @@
 use rep_core::build_order::Item;
 use rep_core::data::{self, Kind};
 use rep_core::header::Race;
+use rep_core::tech::Availability;
 use windows::Win32::Foundation::{HANDLE, HGLOBAL};
 use windows::Win32::Graphics::Direct2D::Common::D2D_RECT_F;
 use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, GetClipboardData, OpenClipboard, SetClipboardData};
@@ -40,6 +41,8 @@ const CELL: f32 = 40.0;
 const WARN_H: f32 = 36.0;
 /// Height of the selected step's rows (icon, time, supply, warning, note, buttons).
 const STEP_H: f32 = 40.0 + 3.0 * (ROW_H + 4.0) + WARN_H + 40.0;
+/// Height of the box that explains the palette item pointed at.
+const STATUS_H: f32 = 74.0;
 /// Units that are not ordered on their own.
 const NOT_ORDERED: [u16; 1] = [14];
 
@@ -85,8 +88,10 @@ pub enum Hit {
     Item(Item),
     Delete,
     Duplicate,
-    /// Save a replay's build order as `.bo` (replay tabs).
-    SaveAsBo,
+    /// A player of the file, to edit their steps (0 = own, 1 = opponent).
+    Side(usize),
+    /// Add the opponent to a one-player build order.
+    AddOpponent,
     /// Anywhere else in the panel.
     Panel,
 }
@@ -147,6 +152,23 @@ pub struct Rects {
     warnings: Vec<(String, u32, D2D_RECT_F)>,
     /// Height of everything, to clamp the scroll.
     pub content_h: f32,
+    /// Whether each palette item can be ordered, the moment that is for,
+    /// the players and the colour the icons take.
+    ctx: PaletteContext,
+    /// Box under the palette that explains the item pointed at.
+    status: Option<D2D_RECT_F>,
+}
+
+/// What the palette shows besides its items (see `App::palette_context`).
+#[derive(Default, Clone)]
+pub struct PaletteContext {
+    /// Frame a step added now would get.
+    pub at: u32,
+    pub avail: Vec<(Item, Availability)>,
+    /// Players of the file: name, race and colour.
+    pub players: Vec<(String, Race, u32)>,
+    /// Colour of the player being edited.
+    pub tint: u32,
 }
 
 /// Items of a race in a group of the palette, in the order of the tables.
@@ -169,9 +191,10 @@ pub fn palette(race: Race, group: Group) -> Vec<Item> {
     }
 }
 
-/// Text a field shows when it is not being edited.
-pub fn value(f: &BoFile, step: Option<usize>, field: Field) -> String {
-    let st = step.and_then(|i| f.steps.get(i));
+/// Text a field shows when it is not being edited: the file's own fields
+/// from `f`, the step's from `side` (the player being edited).
+pub fn value(f: &BoFile, side: &BoFile, step: Option<usize>, field: Field) -> String {
+    let st = step.and_then(|i| side.steps.get(i));
     match field {
         Field::Title => f.title.clone(),
         Field::Matchup => f.matchup.clone(),
@@ -201,17 +224,24 @@ pub fn layout_replay(panel: D2D_RECT_F) -> Rects {
     y += 26.0;
     let h = banner_h(t.editor_replay_text) + 20.0;
     r.banner = Some((t.editor_replay_text, ACCENT, rect(x0, y, x1, y + h)));
-    y += h + 10.0;
-    r.hits.push((Hit::SaveAsBo, rect(x0, y, x1, y + 30.0)));
-    r.content_h = y + 40.0 - panel.top;
+    r.content_h = y + h + 10.0 - panel.top;
     r
 }
 
 /// Lays out the panel in `panel` for a build order, with a step selected or
 /// not. `warnings` are the selected step's, with their colours.
-pub fn layout(panel: D2D_RECT_F, f: &BoFile, step: Option<usize>, ed: &Editor, warnings: &[(String, u32)]) -> Rects {
+pub fn layout(
+    panel: D2D_RECT_F,
+    f: &BoFile,
+    side: usize,
+    step: Option<usize>,
+    ed: &Editor,
+    warnings: &[(String, u32)],
+    ctx: &PaletteContext,
+) -> Rects {
     let t = s::tr();
-    let mut r = Rects { panel, ..Default::default() };
+    let mut r = Rects { panel, ctx: ctx.clone(), ..Default::default() };
+    let sf = f.side(side);
     let (x0, x1) = (panel.left + PAD, panel.right - PAD);
     let mut y = panel.top + 12.0 - ed.scroll;
     let field_row = |r: &mut Rects, y: &mut f32, field: Field| {
@@ -233,10 +263,26 @@ pub fn layout(panel: D2D_RECT_F, f: &BoFile, step: Option<usize>, ed: &Editor, w
         field_row(&mut r, &mut y, field);
     }
 
+    // The players: whose steps are edited, or the button that adds the opponent.
     y += 10.0;
-    match step.and_then(|i| f.steps.get(i).map(|st| (i, st))) {
+    r.headings.push((t.editor_players.to_owned(), y));
+    y += 26.0;
+    for i in 0..ctx.players.len() {
+        r.hits.push((Hit::Side(i), rect(x0, y, x1, y + 32.0)));
+        y += 38.0;
+    }
+    if ctx.players.len() < 2 {
+        r.hits.push((Hit::AddOpponent, rect(x0, y, x1, y + 30.0)));
+        y += 38.0;
+    } else {
+        r.hints.push((t.editor_players_hint, rect(x0, y - 4.0, x1, y + 16.0)));
+        y += 20.0;
+    }
+
+    y += 10.0;
+    match step.and_then(|i| sf.steps.get(i).map(|st| (i, st))) {
         Some((i, st)) => {
-            r.headings.push((s::editor_step(i + 1, f.steps.len()), y));
+            r.headings.push((s::editor_step(i + 1, sf.steps.len()), y));
             y += 26.0;
             r.step_row = Some((st.item, bo::item_name(st.item, st.level), y));
             y += 40.0;
@@ -273,14 +319,17 @@ pub fn layout(panel: D2D_RECT_F, f: &BoFile, step: Option<usize>, ed: &Editor, w
     }
     y += 34.0;
     let per_row = ((x1 - x0) / CELL).floor().max(1.0) as usize;
-    let items = palette(f.race(), ed.group);
+    let items: Vec<Item> = ctx.avail.iter().map(|(i, _)| *i).collect();
     for (k, item) in items.iter().enumerate() {
         let (cx, cy) = (x0 + (k % per_row) as f32 * CELL, y + (k / per_row) as f32 * CELL);
         r.hits.push((Hit::Item(*item), rect(cx, cy, cx + CELL - 4.0, cy + CELL - 4.0)));
     }
     y += items.len().div_ceil(per_row) as f32 * CELL + 6.0;
-    r.hints.push((t.editor_add_hint, rect(x0, y, x1, y + 40.0)));
-    y += 44.0;
+    // What the item pointed at needs, always in the same place.
+    r.status = Some(rect(x0, y, x1, y + STATUS_H));
+    y += STATUS_H + 8.0;
+    r.hints.push((t.avail_legend, rect(x0, y, x1, y + 34.0)));
+    y += 40.0;
     r.content_h = y + ed.scroll - panel.top;
     r
 }
@@ -315,7 +364,17 @@ fn label(field: Field) -> &'static str {
 }
 
 /// Draws the panel.
-pub fn paint(p: &Painter, g: &Gfx, r: &Rects, f: Option<&BoFile>, step: Option<usize>, ed: &Editor, hover: Option<Hit>) {
+#[allow(clippy::too_many_arguments)]
+pub fn paint(
+    p: &Painter,
+    g: &Gfx,
+    r: &Rects,
+    side: Option<&BoFile>,
+    f: Option<&BoFile>,
+    step: Option<usize>,
+    ed: &Editor,
+    hover: Option<Hit>,
+) {
     let fonts = &g.fonts;
     let t = s::tr();
     let pr = r.panel;
@@ -352,14 +411,40 @@ pub fn paint(p: &Painter, g: &Gfx, r: &Rects, f: Option<&BoFile>, step: Option<u
         let on = hover == Some(h);
         match h {
             Hit::Field(field) => {
-                if let Some(f) = f {
-                    paint_field(p, g, b, field, f, step, ed, on);
+                if let (Some(f), Some(sf)) = (f, side) {
+                    paint_field(p, g, b, field, f, sf, step, ed, on);
                 }
             }
-            Hit::SaveAsBo => {
-                p.fill_round(b, 5.0, rgba(if on { ACCENT } else { CARD_HOVER }, if on { 0.35 } else { 1.0 }));
-                p.stroke_round(rect(b.left + 0.5, b.top + 0.5, b.right - 0.5, b.bottom - 0.5), 5.0, rgba(ACCENT, 0.8), 1.0);
-                crate::view::centered(p, g, t.editor_save_as_bo, &fonts.body, b, rgba(TEXT, 1.0));
+            Hit::Side(i) => {
+                let Some((name, race, color)) = r.ctx.players.get(i) else { continue };
+                let editing = r.ctx.players.len() > 1 && r.ctx.tint == *color && side.is_some_and(|sf| sf.race() == *race);
+                let editing = editing || r.ctx.players.len() == 1;
+                p.fill_round(b, 6.0, rgba(if on { CARD_HOVER } else { CARD }, 1.0));
+                let inset = rect(b.left + 0.5, b.top + 0.5, b.right - 0.5, b.bottom - 0.5);
+                p.stroke_round(inset, 6.0, rgba(if editing { *color } else { BORDER }, if editing { 0.9 } else { 1.0 }), 1.0);
+                if editing {
+                    p.fill_round(rect(b.left, b.top, b.left + 4.0, b.bottom), 2.0, rgba(*color, 1.0));
+                }
+                p.circle(b.left + 16.0, (b.top + b.bottom) / 2.0, 5.0, rgba(*color, 1.0));
+                let race_text = crate::shell::race_name(*race);
+                let rw = g.measure(race_text, &fonts.small);
+                p.text(
+                    name,
+                    &fonts.bold,
+                    rect(b.left + 28.0, b.top, b.right - rw - 16.0, b.bottom),
+                    rgba(TEXT, if editing { 1.0 } else { 0.7 }),
+                );
+                p.text(race_text, &fonts.small_right, rect(b.right - rw - 10.0, b.top, b.right - 10.0, b.bottom), rgba(MUTED, 1.0));
+            }
+            Hit::AddOpponent => {
+                p.fill_round(b, 6.0, rgba(if on { CARD_HOVER } else { PANEL }, 1.0));
+                p.stroke_round(
+                    rect(b.left + 0.5, b.top + 0.5, b.right - 0.5, b.bottom - 0.5),
+                    6.0,
+                    rgba(if on { ACCENT } else { BORDER }, 1.0),
+                    1.0,
+                );
+                crate::view::centered(p, g, t.editor_add_opponent, &fonts.body, b, rgba(if on { TEXT } else { MUTED }, 1.0));
             }
             Hit::Group(gr) => {
                 let active = ed.group == gr;
@@ -377,11 +462,31 @@ pub fn paint(p: &Painter, g: &Gfx, r: &Rects, f: Option<&BoFile>, step: Option<u
                 crate::view::centered(p, g, gr.label(), &fonts.small, b, rgba(if active { TEXT } else { MUTED }, 1.0));
             }
             Hit::Item(item) => {
-                p.fill_round(b, 4.0, rgba(if on { CARD_HOVER } else { CARD }, 1.0));
-                if on {
-                    p.stroke_round(rect(b.left + 0.5, b.top + 0.5, b.right - 0.5, b.bottom - 0.5), 4.0, rgba(ACCENT, 1.0), 1.0);
+                let a = r.ctx.avail.iter().find(|(i, _)| *i == item).map_or(Availability::Ready, |(_, a)| *a);
+                let inset = rect(b.left + 0.5, b.top + 0.5, b.right - 0.5, b.bottom - 0.5);
+                let icon_r = rect(b.left + 2.0, b.top + 2.0, b.right - 2.0, b.bottom - 2.0);
+                match a {
+                    // Available: in the player's colour.
+                    Availability::Ready => {
+                        p.fill_round(b, 4.0, rgba(if on { CARD_HOVER } else { CARD }, 1.0));
+                        p.stroke_round(inset, 4.0, rgba(r.ctx.tint, if on { 1.0 } else { 0.45 }), 1.0);
+                        p.icon_tinted(item, icon_r, r.ctx.tint, 1.0);
+                    }
+                    // Waiting for a build to finish: grey, with an hourglass.
+                    Availability::Wait { .. } => {
+                        p.fill_round(b, 4.0, rgba(if on { CARD_HOVER } else { PANEL }, 1.0));
+                        p.stroke_round(inset, 4.0, rgba(WARNING, if on { 0.9 } else { 0.45 }), 1.0);
+                        p.icon(item, icon_r, 0.45);
+                        badge(p, g, b, "\u{E916}", WARNING);
+                    }
+                    // A requirement is missing: faint grey, with a padlock.
+                    Availability::Locked(_) => {
+                        p.fill_round(b, 4.0, rgba(PANEL, 1.0));
+                        p.stroke_round(inset, 4.0, rgba(if on { MUTED } else { BORDER }, 1.0), 1.0);
+                        p.icon(item, icon_r, 0.22);
+                        badge(p, g, b, "\u{E72E}", MUTED);
+                    }
                 }
-                p.icon(item, rect(b.left + 2.0, b.top + 2.0, b.right - 2.0, b.bottom - 2.0), 1.0);
             }
             Hit::Delete | Hit::Duplicate => {
                 let text = if h == Hit::Delete { t.editor_delete } else { t.editor_duplicate };
@@ -393,13 +498,56 @@ pub fn paint(p: &Painter, g: &Gfx, r: &Rects, f: Option<&BoFile>, step: Option<u
             Hit::Panel => {}
         }
     }
+    if let Some(b) = r.status {
+        paint_status(p, g, r, b, hover);
+    }
     p.unclip();
+}
+
+/// A small icon in the bottom-right corner of a palette cell.
+fn badge(p: &Painter, g: &Gfx, b: D2D_RECT_F, glyph: &str, color: u32) {
+    let c = rect(b.right - 15.0, b.bottom - 15.0, b.right - 1.0, b.bottom - 1.0);
+    p.fill_round(c, 7.0, rgba(BG, 0.9));
+    crate::view::centered(p, g, glyph, &g.fonts.icons, rect(c.left, c.top + 1.0, c.right, c.bottom), rgba(color, 1.0));
+}
+
+/// The box under the palette: what the item pointed at needs and how to
+/// make it possible, in the manner of the game's own tooltips.
+fn paint_status(p: &Painter, g: &Gfx, r: &Rects, b: D2D_RECT_F, hover: Option<Hit>) {
+    let fonts = &g.fonts;
+    p.fill_round(b, 5.0, rgba(BG, 0.6));
+    p.stroke_round(rect(b.left + 0.5, b.top + 0.5, b.right - 0.5, b.bottom - 0.5), 5.0, rgba(BORDER, 1.0), 1.0);
+    let inner = rect(b.left + 10.0, b.top + 8.0, b.right - 8.0, b.bottom - 6.0);
+    let Some(Hit::Item(item)) = hover else {
+        crate::shell::paint_wrapped_in(p, g, s::tr().avail_hint, inner, &fonts.small, FAINT);
+        return;
+    };
+    let Some(&(_, a)) = r.ctx.avail.iter().find(|(i, _)| *i == item) else { return };
+    let (why, how) = s::availability(&bo::item_name(item, 0), a, &bo::clock(r.ctx.at));
+    let color = match a {
+        Availability::Ready => r.ctx.tint,
+        Availability::Wait { .. } => WARNING,
+        Availability::Locked(_) => DANGER,
+    };
+    p.fill_round(rect(b.left, b.top, b.left + 3.0, b.bottom), 1.5, rgba(color, 0.9));
+    crate::shell::paint_wrapped_in(p, g, &why, rect(inner.left, inner.top, inner.right, inner.top + 38.0), &fonts.small, TEXT);
+    crate::shell::paint_wrapped_in(p, g, &how, rect(inner.left, inner.top + 38.0, inner.right, inner.bottom), &fonts.small, MUTED);
 }
 
 /// Draws a text field: its label, its box, and the text with the caret and
 /// the selection when it is being edited.
 #[allow(clippy::too_many_arguments)]
-fn paint_field(p: &Painter, g: &Gfx, b: D2D_RECT_F, field: Field, f: &BoFile, step: Option<usize>, ed: &Editor, hovered: bool) {
+fn paint_field(
+    p: &Painter,
+    g: &Gfx,
+    b: D2D_RECT_F,
+    field: Field,
+    f: &BoFile,
+    side: &BoFile,
+    step: Option<usize>,
+    ed: &Editor,
+    hovered: bool,
+) {
     let fonts = &g.fonts;
     p.text(label(field), &fonts.small, rect(b.left - LABEL_W, b.top + 4.0, b.left - 6.0, b.bottom), rgba(MUTED, 1.0));
     let editing = ed.focus == Some(field);
@@ -429,7 +577,7 @@ fn paint_field(p: &Painter, g: &Gfx, b: D2D_RECT_F, field: Field, f: &BoFile, st
         p.text(&ed.text, &fonts.body, rect(x, b.top + 1.0, x + 4000.0, b.bottom), rgba(TEXT, 1.0));
         p.fill(rect(x + caret_x, b.top + 6.0, x + caret_x + 1.0, b.bottom - 6.0), rgba(TEXT, 1.0));
     } else {
-        p.text(&value(f, step, field), &fonts.body, rect(inner.left, b.top + 1.0, inner.right + 4000.0, b.bottom), rgba(TEXT, 1.0));
+        p.text(&value(f, side, step, field), &fonts.body, rect(inner.left, b.top + 1.0, inner.right + 4000.0, b.bottom), rgba(TEXT, 1.0));
     }
     p.unclip();
 }

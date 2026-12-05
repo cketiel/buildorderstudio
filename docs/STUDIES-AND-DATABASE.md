@@ -13,7 +13,7 @@ the way a ChessBase repertoire differs from a ChessBase game database:
 | Question it answers | "What do **I** play?" | "What exists?" |
 | Point of view | One race: a Protoss study has PvP, PvT and PvZ | Every race and matchup |
 | Size | Tens of build orders | Hundreds |
-| Organisation | A tree of virtual folders the user arranges ("vs 9 pool", "Main line") | Flat, found by search and filters (race, matchup, type, tags, counters) |
+| Organisation | A tree of folders (real folders on disk) the user arranges ("vs 9 pool", "Main line") | Flat, found by search and filters (race, matchup, type, tags, counters) |
 | Content | The user's choices and notes | Build orders with names, aliases, sources and counter links |
 | Who writes it | The user | The official one: the BuildBase maintainers, with community suggestions. Local ones: the user |
 | File | `.bos` plus its folder | A database folder (below) |

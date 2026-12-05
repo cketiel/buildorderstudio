@@ -1,30 +1,46 @@
-//! Interface drawing: header with the players, toolbar, timeline (common or
-//! separate view), hover tooltip and status bar.
+//! Drawing of the build order viewer: header with the players, toolbar,
+//! timeline (common or separate view) and hover tooltip.
 //!
-//! Everything is in logical pixels, and only what is visible gets drawn.
+//! The viewer fills the document area of the window (see `shell`), which
+//! moves the drawing origin to its top-left corner: every coordinate here is
+//! relative to the viewer, in logical pixels, and only what is visible gets
+//! drawn.
+//!
+//! The common view's timeline reads the same in both orientations: a central
+//! axis with the origin (0:00) at its start, a dashed line and a highlighted
+//! mark at every minute, and one dot per order with its exact moment next to
+//! it ("0:50 (1197)": game time and frame). Each player has a colour, used
+//! for the card outline and stripe, the connector, the dot and the label; the
+//! kind of item (worker, unit, building, research) is a small shape on the
+//! card, which the filter buttons repeat as a legend, and its colour. A number
+//! on the icon tells which one it is (the second Gateway, the third Zealot).
+//!
+//! Durations use the colour of the kind of item: a dashed line while it is
+//! being made, a diamond where it is done.
 
 use rep_core::build_order::{BuildOrder, Event, Item, MS_PER_FRAME, Status, frame_to_ms};
 use rep_core::data;
 use rep_core::header::Race;
-use windows::Win32::Graphics::Direct2D::Common::D2D_RECT_F;
+use windows::Win32::Graphics::Direct2D::Common::{D2D_RECT_F, D2D1_COLOR_F};
 use windows::Win32::Graphics::DirectWrite::IDWriteTextFormat;
 
 use crate::gfx::{Fonts, Gfx, ICON_DRAW, Painter, rect, rgba};
-use crate::layout::{self, AXIS_W, CARD_H, Card, Category, Layout, Options, Side, ViewMode};
+pub use crate::layout::SCROLLBAR_W;
+use crate::layout::{self, ANCHOR, Card, Category, LABEL_H, LANE, Layout, Options, Orientation, Side, ViewMode};
+use crate::menu::Menu;
 use crate::strings as s;
 use crate::theme::*;
 
-/// Height of the header (title, players and toolbar).
-pub const HEADER_H: f32 = 100.0;
-/// Height of the status bar.
-pub const FOOTER_H: f32 = 28.0;
+/// Height of the viewer header (title, players and toolbar).
+pub const HEADER_H: f32 = 96.0;
+/// Room left at the bottom of the viewer (the status bar belongs to the window).
+pub const FOOTER_H: f32 = 0.0;
+const TITLE_Y: f32 = 4.0;
 const TOOLBAR_Y: f32 = 58.0;
 const TOOLBAR_H: f32 = 28.0;
-/// Width of the scroll bar strip on the right edge.
-pub const SCROLLBAR_W: f32 = 12.0;
-
-/// Half a card: each card's moment is marked at its vertical centre.
-const MID: f32 = CARD_H / 2.0;
+/// Width of a time mark on the axis.
+const PILL_W: f32 = 44.0;
+const PILL_H: f32 = 18.0;
 
 /// Display name of a race.
 fn race_name(r: Race) -> &'static str {
@@ -42,10 +58,24 @@ pub fn clock(frame: u32) -> String {
     format!("{}:{:02}", s / 60, s % 60)
 }
 
+/// First frame at or after a game time in seconds.
+fn frame_of_second(s: u32) -> u32 {
+    (s * 1000).div_ceil(MS_PER_FRAME)
+}
+
+/// Colour of a player. Two players with the same in-game colour (possible in
+/// custom games) still get different ones.
+pub fn pcolor(doc: &BuildOrder, i: usize) -> u32 {
+    const ALT: [u32; 4] = [0xffa140, 0x3fd0b0, 0xb77fd6, 0xf5e663];
+    let base = |j: usize| player_color(doc.players[j].player.color);
+    let same = (0..i).filter(|&j| base(j) == base(i)).count();
+    if same == 0 { base(i) } else { ALT[(i + same) % ALT.len()] }
+}
+
 // --- Toolbar ------------------------------------------------------------------
 
 /// Card categories the user can toggle.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Filter {
     Workers,
     Units,
@@ -54,11 +84,13 @@ pub enum Filter {
     Cancelled,
 }
 
-/// What a toolbar button does.
+/// What a header button does.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Action {
     View(ViewMode),
+    Orientation(Orientation),
     Toggle(Filter),
+    Durations,
     /// Cycles through [`TIME_LIMITS`].
     TimeLimit,
     ZoomOut,
@@ -66,35 +98,50 @@ pub enum Action {
     ZoomReset,
     /// Shows or hides a player (index into `BuildOrder::players`).
     Player(usize),
+    /// Opens a menu of the menu bar.
+    Menu(Menu),
 }
 
-/// A positioned toolbar button.
+/// A positioned header button.
 #[derive(Clone, Copy)]
 pub struct Button {
     pub r: D2D_RECT_F,
     pub action: Action,
+    /// Only the shape is drawn, without the text (short of room).
+    pub compact: bool,
 }
 
 /// Time limits the time button cycles through, in game seconds (0 = none).
 pub const TIME_LIMITS: [u32; 6] = [0, 240, 360, 480, 600, 900];
 
-/// Button text and keyboard shortcut.
-fn label(a: Action, o: &Options, doc: Option<&BuildOrder>) -> (String, &'static str) {
+/// Button text.
+fn label(a: Action, o: &Options, doc: Option<&BuildOrder>) -> String {
+    let t = s::tr();
     match a {
-        Action::View(ViewMode::Common) => (s::tr().view_common.into(), "V"),
-        Action::View(ViewMode::Separate) => (s::tr().view_separate.into(), "V"),
-        Action::Toggle(Filter::Workers) => (s::tr().filter_workers.into(), "W"),
-        Action::Toggle(Filter::Units) => (s::tr().filter_units.into(), "U"),
-        Action::Toggle(Filter::Buildings) => (s::tr().filter_buildings.into(), "B"),
-        Action::Toggle(Filter::Research) => (s::tr().filter_research.into(), "R"),
-        Action::Toggle(Filter::Cancelled) => (s::tr().filter_cancelled.into(), "C"),
-        Action::TimeLimit => (s::time_limit(o.time_limit), "T"),
-        Action::ZoomOut => ("−".into(), ""),
-        Action::ZoomIn => ("+".into(), ""),
-        Action::ZoomReset => (s::zoom(o.zoom), "0"),
-        Action::Player(i) => {
-            let name = doc.and_then(|d| d.players.get(i)).map_or(String::new(), |p| p.player.name.clone());
-            (name, "")
+        Action::View(ViewMode::Common) => t.view_common.into(),
+        Action::View(ViewMode::Separate) => t.view_separate.into(),
+        Action::Orientation(Orientation::Vertical) => "↕".into(),
+        Action::Orientation(Orientation::Horizontal) => "↔".into(),
+        Action::Toggle(Filter::Workers) => t.filter_workers.into(),
+        Action::Toggle(Filter::Units) => t.filter_units.into(),
+        Action::Toggle(Filter::Buildings) => t.filter_buildings.into(),
+        Action::Toggle(Filter::Research) => t.filter_research.into(),
+        Action::Toggle(Filter::Cancelled) => t.filter_cancelled.into(),
+        Action::Durations => t.view_durations.into(),
+        Action::TimeLimit => s::time_limit(o.time_limit),
+        Action::ZoomOut => "−".into(),
+        Action::ZoomIn => "+".into(),
+        Action::ZoomReset => s::zoom(o.zoom),
+        Action::Player(i) => doc.and_then(|d| d.players.get(i)).map_or(String::new(), |p| p.player.name.clone()),
+        // Drop-down buttons that group controls when the toolbar is short of room.
+        Action::Menu(Menu::Filters) => {
+            let on = [o.workers, o.units, o.buildings, o.research, o.cancelled].iter().filter(|&&b| b).count();
+            format!("{}  {on}/5  ▾", t.filters)
+        }
+        Action::Menu(_) => {
+            let view = if o.mode == ViewMode::Common { t.view_common } else { t.view_separate };
+            let arrow = if o.orientation == Orientation::Vertical { "↕" } else { "↔" };
+            format!("{view} {arrow}  ▾")
         }
     }
 }
@@ -106,74 +153,111 @@ fn label(a: Action, o: &Options, doc: Option<&BuildOrder>) -> (String, &'static 
 fn active(a: Action, o: &Options, shown: ViewMode) -> bool {
     match a {
         Action::View(m) => shown == m,
+        Action::Orientation(or) => o.orientation == or,
         Action::Toggle(Filter::Workers) => o.workers,
         Action::Toggle(Filter::Units) => o.units,
         Action::Toggle(Filter::Buildings) => o.buildings,
         Action::Toggle(Filter::Research) => o.research,
         Action::Toggle(Filter::Cancelled) => o.cancelled,
+        Action::Durations => o.durations,
         Action::TimeLimit => o.time_limit != 0,
         Action::Player(i) => o.visible.get(i).copied().unwrap_or(true),
         _ => false,
     }
 }
 
-/// Positions the buttons for the window width.
+/// Width taken by the shape drawn before a button's text.
+fn glyph_room(a: Action) -> f32 {
+    match a {
+        Action::Toggle(f) if f != Filter::Cancelled => 16.0,
+        Action::Durations => 18.0,
+        _ => 0.0,
+    }
+}
+
+/// Toolbar buttons for one grouping step, as (action, width, gap after it,
+/// compact), and the widths of the zoom buttons.
+type Plan = (Vec<(Action, f32, f32, bool)>, [f32; 3]);
+
+/// Positions the header buttons for the viewer width.
 ///
-/// It runs when the window size or the replay changes, not on every frame.
+/// Every control is always there. When the toolbar is short of room it
+/// groups them, in steps: first the filters go into a drop-down button, then
+/// the durations button keeps only its shape, then the view and orientation
+/// go into another drop-down and the zoom narrows.
+///
+/// It runs when the size, the language or the replay changes, not on every
+/// frame.
 pub fn toolbar(g: &Gfx, doc: Option<&BuildOrder>, o: &Options, width: f32) -> Vec<Button> {
     let mut out = Vec::new();
     let Some(doc) = doc else { return out };
     let f = &g.fonts;
-    let y0 = TOOLBAR_Y;
-    let y1 = y0 + TOOLBAR_H;
-    let mut x = layout::PAD;
-    let mut push = |a: Action, w: f32, x: &mut f32, gap: f32| {
-        out.push(Button { r: rect(*x, y0, *x + w, y1), action: a });
-        *x += w + gap;
-    };
-    // Width of a chip: its text plus, if any, the shortcut key.
-    let chip = |a: Action| {
-        let (text, key) = label(a, o, Some(doc));
-        g.measure(&text, &f.body) + if key.is_empty() { 20.0 } else { g.measure(key, &f.small) + 30.0 }
-    };
-    // View (segmented control).
-    for (i, m) in [ViewMode::Common, ViewMode::Separate].into_iter().enumerate() {
-        let a = Action::View(m);
-        push(a, chip(a), &mut x, if i == 0 { 0.0 } else { 16.0 });
-    }
-    for flt in [Filter::Workers, Filter::Units, Filter::Buildings, Filter::Research, Filter::Cancelled] {
-        let a = Action::Toggle(flt);
-        push(a, chip(a), &mut x, 6.0);
-    }
-    x += 10.0;
+    let chip = |a: Action| g.measure(&label(a, o, Some(doc)), &f.body) + 24.0 + glyph_room(a);
     // Fixed width (the widest of its labels in the active language), so the
     // button does not jump when the limit changes.
-    let limit_w = TIME_LIMITS.iter().map(|&t| g.measure(&s::time_limit(t), &f.body)).fold(0.0, f32::max);
-    push(Action::TimeLimit, limit_w + g.measure("T", &f.small) + 30.0, &mut x, 6.0);
+    let limit_w = TIME_LIMITS.iter().map(|&t| g.measure(&s::time_limit(t), &f.body)).fold(0.0, f32::max) + 24.0;
+    let filters = [Filter::Workers, Filter::Units, Filter::Buildings, Filter::Research, Filter::Cancelled];
 
-    // Zoom, on the right.
-    let zw = 28.0;
-    let pw = 64.0;
-    let mut zx = (width - layout::PAD - zw * 2.0 - pw).max(x + 10.0);
-    push(Action::ZoomOut, zw, &mut zx, 0.0);
-    push(Action::ZoomReset, pw, &mut zx, 0.0);
-    push(Action::ZoomIn, zw, &mut zx, 0.0);
+    // (action, width, gap after it, compact) for each grouping step.
+    let plan = |level: u8| -> Plan {
+        let mut v = Vec::new();
+        if level < 3 {
+            v.push((Action::View(ViewMode::Common), chip(Action::View(ViewMode::Common)), 0.0, false));
+            v.push((Action::View(ViewMode::Separate), chip(Action::View(ViewMode::Separate)), 8.0, false));
+            v.push((Action::Orientation(Orientation::Vertical), 30.0, 0.0, false));
+            v.push((Action::Orientation(Orientation::Horizontal), 30.0, 16.0, false));
+        } else {
+            v.push((Action::Menu(Menu::Layout), chip(Action::Menu(Menu::Layout)), 8.0, false));
+        }
+        if level < 1 {
+            for (i, flt) in filters.into_iter().enumerate() {
+                v.push((Action::Toggle(flt), chip(Action::Toggle(flt)), if i == 4 { 16.0 } else { 6.0 }, false));
+            }
+        } else {
+            v.push((Action::Menu(Menu::Filters), chip(Action::Menu(Menu::Filters)), 8.0, false));
+        }
+        if level < 2 {
+            v.push((Action::Durations, chip(Action::Durations), 6.0, false));
+        } else {
+            v.push((Action::Durations, 34.0, 6.0, true));
+        }
+        v.push((Action::TimeLimit, limit_w, 0.0, false));
+        let zoom = if level < 3 { [28.0, 64.0, 28.0] } else { [24.0, 54.0, 24.0] };
+        (v, zoom)
+    };
+    let avail = width - 2.0 * layout::PAD;
+    let total = |(v, z): &Plan| v.iter().map(|i| i.1 + i.2).sum::<f32>() + 16.0 + z.iter().sum::<f32>();
+    let chosen = (0..=3).map(plan).find(|p| total(p) <= avail).unwrap_or_else(|| plan(3));
+
+    let (y0, y1) = (TOOLBAR_Y, TOOLBAR_Y + TOOLBAR_H);
+    let mut x = layout::PAD;
+    for (a, w, gap, compact) in chosen.0 {
+        out.push(Button { r: rect(x, y0, x + w, y1), action: a, compact });
+        x += w + gap;
+    }
+    // Zoom, on the right (or right after the rest if the viewer is very narrow).
+    let [zw, pw, _] = chosen.1;
+    let mut zx = (width - layout::PAD - zw * 2.0 - pw).max(x + 16.0);
+    for (a, w) in [(Action::ZoomOut, zw), (Action::ZoomReset, pw), (Action::ZoomIn, zw)] {
+        out.push(Button { r: rect(zx, y0, zx + w, y1), action: a, compact: false });
+        zx += w;
+    }
 
     // Players, on the title row, right-aligned.
     let mut px = width - layout::PAD;
     for i in (0..doc.players.len().min(8)).rev() {
         let a = Action::Player(i);
-        let (name, _) = label(a, o, Some(doc));
+        let name = label(a, o, Some(doc));
         let race = race_name(doc.players[i].player.race);
         let w = (g.measure(&name, &f.bold) + g.measure(race, &f.small) + 44.0).min(220.0);
         px -= w;
-        out.push(Button { r: rect(px, 14.0, px + w, 42.0), action: a });
+        out.push(Button { r: rect(px, TITLE_Y + 6.0, px + w, TITLE_Y + 34.0), action: a, compact: false });
         px -= 8.0;
     }
     out
 }
 
-// --- View state and hit testing -----------------------------------------------
+// --- View state, geometry and hit testing -------------------------------------
 
 /// What is under the pointer.
 #[derive(Clone, Copy, PartialEq)]
@@ -181,7 +265,7 @@ pub enum Hover {
     None,
     /// Index into `Layout::cards`.
     Card(usize),
-    /// Index into the toolbar buttons.
+    /// Index into the header buttons.
     Button(usize),
     Scrollbar,
 }
@@ -192,322 +276,633 @@ pub struct ViewState<'a> {
     pub layout: &'a Layout,
     pub options: &'a Options,
     pub buttons: &'a [Button],
-    pub file_name: &'a str,
-    pub error: Option<&'a str>,
-    /// Scroll offset of the timeline, in logical pixels.
+    /// Number of each item among those of its kind (see `layout::ordinals`).
+    pub ordinals: &'a [Vec<u16>],
+    /// Folder of the open file.
+    pub location: &'a str,
+    /// Header title of a build order (a replay's is made from its map).
+    pub heading: Option<&'a str>,
+    /// Scroll offset along the timeline, in logical pixels.
     pub scroll: f32,
     pub hover: Hover,
     /// The scroll bar thumb is being dragged.
     pub dragging: bool,
-    /// Pointer position, in logical window coordinates.
+    /// A popup menu is open.
+    pub menu_open: bool,
+    /// Pointer position, relative to the viewer.
     pub mouse: (f32, f32),
-    pub status_left: &'a str,
-    pub status_right: &'a str,
 }
 
-/// Height of the scrollable timeline area for a window height.
-pub fn viewport_height(height: f32) -> f32 {
+/// Length of the visible part of the timeline (or of the columns).
+pub fn viewport_len(l: &Layout, width: f32, height: f32) -> f32 {
+    if l.horizontal { width } else { (height - HEADER_H - FOOTER_H).max(0.0) }
+}
+
+/// Height of the content area between the header and the status bar.
+pub fn body_height(height: f32) -> f32 {
     (height - HEADER_H - FOOTER_H).max(0.0)
 }
 
+/// Window coordinate along the scrolling direction where the content starts.
+pub fn view_origin(l: &Layout) -> f32 {
+    if l.horizontal { 0.0 } else { HEADER_H }
+}
+
+/// Pointer coordinate along the scrolling direction.
+pub fn along(l: &Layout, x: f32, y: f32) -> f32 {
+    if l.horizontal { x } else { y }
+}
+
 /// Rectangle of the scroll bar thumb, if the content needs scrolling.
-pub fn scroll_thumb(content_h: f32, scroll: f32, width: f32, height: f32) -> Option<D2D_RECT_F> {
-    let view = viewport_height(height);
-    if content_h <= view + 0.5 {
+pub fn scroll_thumb(l: &Layout, scroll: f32, width: f32, height: f32) -> Option<D2D_RECT_F> {
+    let view = viewport_len(l, width, height);
+    if l.length <= view + 0.5 {
         return None;
     }
     let track = view - 8.0;
-    let h = (track * view / content_h).max(32.0);
-    let y = HEADER_H + 4.0 + (track - h) * scroll / (content_h - view);
-    Some(rect(width - SCROLLBAR_W + 3.0, y, width - 3.0, y + h))
+    let size = (track * view / l.length).max(32.0);
+    let at = 4.0 + (track - size) * scroll / (l.length - view);
+    Some(if l.horizontal {
+        let bottom = height - FOOTER_H;
+        rect(at, bottom - SCROLLBAR_W + 3.0, at + size, bottom - 3.0)
+    } else {
+        rect(width - SCROLLBAR_W + 3.0, HEADER_H + at, width - 3.0, HEADER_H + at + size)
+    })
+}
+
+/// Tells whether a point is on the scroll bar strip.
+pub fn on_scrollbar(l: &Layout, x: f32, y: f32, width: f32, height: f32) -> bool {
+    let bottom = height - FOOTER_H;
+    if l.horizontal { y >= bottom - SCROLLBAR_W && y < bottom } else { x >= width - SCROLLBAR_W && y > HEADER_H && y < bottom }
 }
 
 /// Card under the pointer (window coordinates).
 pub fn card_at(l: &Layout, scroll: f32, x: f32, y: f32, height: f32) -> Option<usize> {
-    if y < HEADER_H || y > height - FOOTER_H {
+    let bottom = height - FOOTER_H - if l.horizontal { SCROLLBAR_W } else { 0.0 };
+    if y < HEADER_H || y > bottom {
         return None;
     }
-    let cy = y - HEADER_H + scroll;
-    l.cards.iter().position(|c| x >= c.x && x <= c.x + c.w && cy >= c.y && cy <= c.y + CARD_H)
+    let g = Geo::new(l, scroll);
+    let (cx, cy) = (x - g.dx, y - g.dy);
+    l.cards.iter().position(|c| cx >= c.x && cx <= c.x + c.w && cy >= c.y && cy <= c.y + c.h)
+}
+
+/// Maps content coordinates to the window, for either orientation.
+///
+/// `t` is the position along the timeline and `c` across it.
+#[derive(Clone, Copy)]
+struct Geo {
+    horizontal: bool,
+    dx: f32,
+    dy: f32,
+}
+
+impl Geo {
+    fn new(l: &Layout, scroll: f32) -> Self {
+        if l.horizontal {
+            Geo { horizontal: true, dx: -scroll, dy: HEADER_H }
+        } else {
+            Geo { horizontal: false, dx: 0.0, dy: HEADER_H - scroll }
+        }
+    }
+
+    /// Window point of a (t, c) content position.
+    fn pt(&self, t: f32, c: f32) -> (f32, f32) {
+        if self.horizontal { (t + self.dx, c + self.dy) } else { (c + self.dx, t + self.dy) }
+    }
+
+    fn line(&self, p: &Painter, (t0, c0): (f32, f32), (t1, c1): (f32, f32), color: D2D1_COLOR_F, w: f32) {
+        let (a, b) = (self.pt(t0, c0), self.pt(t1, c1));
+        p.line(a.0, a.1, b.0, b.1, color, w);
+    }
+
+    fn dashed(&self, p: &Painter, (t0, c0): (f32, f32), (t1, c1): (f32, f32), color: D2D1_COLOR_F, w: f32) {
+        let (a, b) = (self.pt(t0, c0), self.pt(t1, c1));
+        p.dashed(a.0, a.1, b.0, b.1, color, w);
+    }
+}
+
+/// Visible span of the timeline, in content coordinates, with a margin.
+fn visible_span(v: &ViewState, width: f32, height: f32) -> (f32, f32) {
+    let len = viewport_len(v.layout, width, height);
+    (v.scroll - 200.0, v.scroll + len + 200.0)
 }
 
 // --- Painting -----------------------------------------------------------------
 
-/// Draws a whole frame.
+/// Draws the viewer, `width` x `height` logical pixels.
 pub fn paint(p: &Painter, g: &Gfx, v: &ViewState, width: f32, height: f32) {
     let f = &g.fonts;
     let body_top = HEADER_H;
     let body_bottom = height - FOOTER_H;
 
     if let Some(doc) = v.doc {
-        p.clip(rect(0.0, body_top, width, body_bottom));
-        let common = v.layout.mode == ViewMode::Common;
+        let l = v.layout;
+        let geo = Geo::new(l, v.scroll);
+        let clip_bottom = if l.horizontal { body_bottom - SCROLLBAR_W } else { body_bottom };
+        p.clip(rect(0.0, body_top, width, clip_bottom));
+        let common = l.mode == ViewMode::Common;
+        let span = visible_span(v, width, height);
         if common {
-            paint_axis(p, f, doc, v, body_top, body_bottom);
+            paint_minute_lines(p, v, geo, span);
+            paint_axis(p, f, v, geo);
+            paint_durations(p, g, doc, v, geo, span);
+            paint_connectors(p, doc, v, geo, span);
         }
-        paint_heads(p, f, doc, v, body_top);
-        paint_cards(p, f, doc, v, body_top, body_bottom);
-        // Time marks go on top of the card connectors.
+        paint_cards(p, g, doc, v, geo, span);
+        paint_heads(p, f, doc, v, geo);
         if common {
-            paint_ticks(p, f, v, body_top, body_bottom);
+            paint_time_marks(p, f, v, geo, span);
+            paint_moments(p, g, doc, v, geo, span);
+            paint_leaves(p, f, doc, v, geo);
         }
-        if v.layout.cards.is_empty() {
+        if l.cards.is_empty() {
             let msg = if doc.players.iter().all(|pb| pb.events.is_empty()) { s::tr().no_orders } else { s::tr().nothing_filtered };
             p.text(msg, &f.small_center, rect(0.0, body_top + 100.0, width, body_top + 130.0), rgba(MUTED, 1.0));
         }
         p.unclip();
-        if let Some(t) = scroll_thumb(v.layout.height, v.scroll, width, height) {
+        if let Some(t) = scroll_thumb(l, v.scroll, width, height) {
             let strong = v.dragging || v.hover == Hover::Scrollbar;
             p.fill_round(t, 3.0, rgba(if strong { MUTED } else { BORDER }, 1.0));
         }
-    } else {
-        paint_empty(p, f, v, width, body_top, body_bottom);
     }
 
     paint_header(p, g, v, width);
 
-    // Status bar.
-    p.fill(rect(0.0, body_bottom, width, height), rgba(PANEL, 1.0));
-    p.fill(rect(0.0, body_bottom, width, body_bottom + 1.0), rgba(BORDER, 1.0));
-    p.text(v.status_left, &f.small, rect(layout::PAD, body_bottom, width * 0.7, height), rgba(FAINT, 1.0));
-    p.text(v.status_right, &f.small_right, rect(width * 0.5, body_bottom, width - layout::PAD, height), rgba(FAINT, 1.0));
-
     // The tooltip goes on top of everything.
     if let (Some(doc), Hover::Card(i)) = (v.doc, v.hover)
         && !v.dragging
+        && !v.menu_open
     {
         paint_tooltip(p, g, doc, &v.layout.cards[i], v.mouse, width, height);
     }
 }
 
-/// Empty state: invitation to drop a replay, and the last error if any.
-fn paint_empty(p: &Painter, f: &Fonts, v: &ViewState, width: f32, top: f32, bottom: f32) {
-    let cx = width / 2.0;
-    let cy = (top + bottom) / 2.0;
-    let r = rect(cx - 220.0, cy - 70.0, cx + 220.0, cy + 70.0);
-    p.fill_round(r, 14.0, rgba(PANEL, 1.0));
-    p.stroke_round(r, 14.0, rgba(BORDER, 1.0), 1.0);
-    p.text(s::tr().drop_title, &f.title_center, rect(r.left, cy - 40.0, r.right, cy - 6.0), rgba(TEXT, 1.0));
-    p.text(s::tr().drop_hint, &f.small_center, rect(r.left, cy + 4.0, r.right, cy + 24.0), rgba(MUTED, 1.0));
-    if let Some(err) = v.error {
-        p.text(err, &f.small_center, rect(20.0, r.bottom + 16.0, width - 20.0, r.bottom + 40.0), rgba(DANGER, 1.0));
-    }
+/// Draws a text centred in a box (for formats aligned to the left).
+pub fn centered(p: &Painter, g: &Gfx, text: &str, format: &IDWriteTextFormat, r: D2D_RECT_F, color: D2D1_COLOR_F) {
+    let w = g.measure(text, format);
+    let x = ((r.left + r.right - w) / 2.0).round();
+    p.text(text, format, rect(x, r.top, x + w + 2.0, r.bottom), color);
 }
 
-/// Header: title, file name, player chips and toolbar.
+/// Header: title, folder, player chips and toolbar.
 fn paint_header(p: &Painter, g: &Gfx, v: &ViewState, width: f32) {
     let f = &g.fonts;
-    p.fill(rect(0.0, 0.0, width, HEADER_H), rgba(PANEL, 1.0));
+    p.fill(rect(0.0, 0.0, width, HEADER_H), rgba(BG, 1.0));
     p.fill(rect(0.0, HEADER_H - 1.0, width, HEADER_H), rgba(BORDER, 1.0));
-    let Some(doc) = v.doc else {
-        p.text(s::APP_NAME, &f.title, rect(layout::PAD, 12.0, width - layout::PAD, 44.0), rgba(TEXT, 1.0));
-        return;
-    };
-    // Title: map · length · matchup; the file name below it.
+
+    let Some(doc) = v.doc else { return };
+    // Title: map · length · matchup; the folder of the file below it (its
+    // name is on the tab).
     let players_left = v.buttons.iter().filter(|b| matches!(b.action, Action::Player(_))).map(|b| b.r.left).fold(width, f32::min);
     let matchup = doc.players.iter().map(|p| p.player.race.letter().to_string()).collect::<Vec<_>>().join("v");
-    let title = format!("{}   ·   {}   ·   {}", doc.header.map_name, clock(doc.header.frames), matchup);
+    let title = match v.heading {
+        Some(h) => h.to_owned(),
+        None => format!("{}   ·   {}   ·   {}", doc.header.map_name, clock(doc.header.frames), matchup),
+    };
     let tr = players_left - 16.0;
-    p.text(&title, &f.title, rect(layout::PAD, 8.0, tr, 34.0), rgba(TEXT, 1.0));
-    p.text(v.file_name, &f.small, rect(layout::PAD, 34.0, tr, 50.0), rgba(FAINT, 1.0));
+    p.text(&title, &f.title, rect(layout::PAD, TITLE_Y + 2.0, tr, TITLE_Y + 28.0), rgba(TEXT, 1.0));
+    p.text(v.location, &f.small, rect(layout::PAD, TITLE_Y + 28.0, tr, TITLE_Y + 44.0), rgba(FAINT, 1.0));
 
+    let shown = v.layout.mode;
     for (i, b) in v.buttons.iter().enumerate() {
         let hovered = v.hover == Hover::Button(i);
-        let on = active(b.action, v.options, v.layout.mode);
-        let (text, key) = label(b.action, v.options, Some(doc));
+        let on = active(b.action, v.options, shown);
+        let text = label(b.action, v.options, Some(doc));
         let r = b.r;
         let inset = rect(r.left + 0.5, r.top + 0.5, r.right - 0.5, r.bottom - 0.5);
         if let Action::Player(pi) = b.action {
-            // Player chip: colour dot, name and race; dimmed when hidden.
-            let pb = &doc.players[pi];
-            let color = player_color(pb.player.color);
-            let alpha = if on { 1.0 } else { 0.4 };
-            p.fill_round(r, 14.0, rgba(if hovered { CARD_HOVER } else { CARD }, 1.0));
-            if on {
-                p.stroke_round(inset, 14.0, rgba(color, 0.55), 1.0);
+            {
+                // Player chip: colour dot, name and race; dimmed when hidden.
+                let color = pcolor(doc, pi);
+                let alpha = if on { 1.0 } else { 0.4 };
+                p.fill_round(r, 14.0, rgba(if hovered { CARD_HOVER } else { CARD }, 1.0));
+                if on {
+                    p.stroke_round(inset, 14.0, rgba(color, 0.7), 1.0);
+                }
+                p.circle(r.left + 15.0, (r.top + r.bottom) / 2.0, 4.5, rgba(color, alpha));
+                let race = race_name(doc.players[pi].player.race);
+                let rw = g.measure(race, &f.small);
+                p.text(&text, &f.bold, rect(r.left + 26.0, r.top, r.right - rw - 16.0, r.bottom), rgba(TEXT, alpha));
+                p.text(race, &f.small_right, rect(r.right - rw - 12.0, r.top, r.right - 12.0, r.bottom), rgba(MUTED, alpha));
+                continue;
             }
-            p.circle(r.left + 15.0, (r.top + r.bottom) / 2.0, 4.5, rgba(color, alpha));
-            let race = race_name(pb.player.race);
-            let rw = g.measure(race, &f.small);
-            p.text(&text, &f.bold, rect(r.left + 26.0, r.top, r.right - rw - 16.0, r.bottom), rgba(TEXT, alpha));
-            p.text(race, &f.small_right, rect(r.right - rw - 12.0, r.top, r.right - 12.0, r.bottom), rgba(MUTED, alpha));
-            continue;
         }
-        let segmented = matches!(b.action, Action::View(_));
+        let segmented = matches!(b.action, Action::View(_) | Action::Orientation(_)) || b.compact;
         let zoom = matches!(b.action, Action::ZoomIn | Action::ZoomOut | Action::ZoomReset);
+        // The orientation only applies to the common view.
+        let dim = matches!(b.action, Action::Orientation(_)) && shown != ViewMode::Common;
         let radius = if segmented || zoom { 6.0 } else { 14.0 };
-        let bg =
-            if on && !zoom { rgba(ACCENT, if hovered { 0.28 } else { 0.18 }) } else { rgba(if hovered { CARD_HOVER } else { CARD }, 1.0) };
+        let lit = on && !zoom && !dim;
+        let bg = if lit { rgba(ACCENT, if hovered { 0.28 } else { 0.18 }) } else { rgba(if hovered { CARD_HOVER } else { CARD }, 1.0) };
         p.fill_round(r, radius, bg);
-        if on && !zoom {
+        if lit {
             p.stroke_round(inset, radius, rgba(ACCENT, 0.5), 1.0);
         }
-        let color = if on { TEXT } else { MUTED };
-        if key.is_empty() || zoom {
-            p.text(&text, &f.small_center, r, rgba(color, 1.0));
-        } else {
-            let kw = g.measure(key, &f.small);
-            p.text(&text, &f.body, rect(r.left + 12.0, r.top, r.right - kw - 14.0, r.bottom), rgba(color, 1.0));
-            p.text(key, &f.small_right, rect(r.right - kw - 12.0, r.top, r.right - 10.0, r.bottom), rgba(FAINT, 1.0));
+        let color = rgba(if lit { TEXT } else { MUTED }, if dim { 0.5 } else { 1.0 });
+        let room = glyph_room(b.action);
+        if room > 0.0 {
+            let gx = if b.compact { (r.left + r.right) / 2.0 } else { r.left + 17.0 };
+            let gy = (r.top + r.bottom) / 2.0;
+            let a = if on { 1.0 } else { 0.55 };
+            match b.action {
+                Action::Toggle(flt) => glyph(p, filter_category(flt), filter_item(flt), gx, gy, a),
+                _ => {
+                    // A small duration bar.
+                    p.line(gx - 5.0, gy, gx + 6.0, gy, rgba(MUTED, a), 2.5);
+                    p.line(gx + 6.0, gy - 3.5, gx + 6.0, gy + 3.5, rgba(MUTED, a), 1.5);
+                }
+            }
         }
-    }
-}
-
-/// Central axis of the common view: the line, compressed spans and leave markers.
-fn paint_axis(p: &Painter, f: &Fonts, doc: &BuildOrder, v: &ViewState, top: f32, bottom: f32) {
-    let l = v.layout;
-    let (Some(first), Some(last)) = (l.knots.first(), l.knots.last()) else { return };
-    let off = top - v.scroll + MID;
-    let x = l.axis_x;
-    p.line(x, (first.1 + off).max(top), x, (last.1 + off).min(bottom), rgba(BORDER, 1.0), 2.0);
-
-    // Compressed spans: a dashed gap in the line labelled with the skipped time.
-    for b in &l.breaks {
-        let (y0, y1) = (b.y0 + off, b.y1 + off);
-        if y1 < top || y0 > bottom {
+        if b.compact {
             continue;
         }
-        p.fill(rect(x - 3.0, y0, x + 3.0, y1), rgba(BG, 1.0));
-        for k in 0..((y1 - y0) / 6.0) as i32 {
-            let yy = y0 + 3.0 + k as f32 * 6.0;
-            p.line(x - 1.0, yy, x + 1.0, yy + 2.0, rgba(BORDER, 1.0), 1.5);
+        if segmented || zoom {
+            centered(p, g, &text, &f.body, r, color);
+        } else {
+            p.text(&text, &f.body, rect(r.left + 12.0 + room, r.top, r.right - 8.0, r.bottom), color);
         }
-        let label = format!("+{}:{:02}", b.seconds / 60, b.seconds % 60);
-        let mid = (y0 + y1) / 2.0;
-        p.text(&label, &f.mono_center, rect(x - AXIS_W / 2.0, mid - 8.0, x + AXIS_W / 2.0, mid + 8.0), rgba(FAINT, 1.0));
     }
-
-    paint_leaves(p, f, doc, v, top, bottom);
 }
 
-/// Time marks on the axis. The step adapts to the zoom and marks never overlap.
-fn paint_ticks(p: &Painter, f: &Fonts, v: &ViewState, top: f32, bottom: f32) {
+/// Category a filter button stands for, for its legend shape.
+fn filter_category(f: Filter) -> Category {
+    match f {
+        Filter::Workers => Category::Worker,
+        Filter::Units => Category::Unit,
+        Filter::Buildings => Category::Building,
+        _ => Category::Research,
+    }
+}
+
+/// Item a filter button stands for, for its legend shape.
+fn filter_item(f: Filter) -> Item {
+    match f {
+        Filter::Research => Item::Tech(0),
+        _ => Item::Unit(0),
+    }
+}
+
+/// Small shape that tells the kind of item: ring = worker, dot = unit,
+/// square = building, outlined square = technology, chevron = upgrade.
+fn glyph(p: &Painter, cat: Category, item: Item, x: f32, y: f32, alpha: f32) {
+    let c = rgba(card_color(item, cat), alpha);
+    match (cat, item) {
+        (Category::Worker, _) => p.ring(x, y, 3.6, c, 1.5),
+        (Category::Unit, _) => p.circle(x, y, 4.0, c),
+        (Category::Building, _) => p.fill_round(rect(x - 3.8, y - 3.8, x + 3.8, y + 3.8), 1.2, c),
+        (_, Item::Tech(_)) => p.stroke_round(rect(x - 3.4, y - 3.4, x + 3.4, y + 3.4), 1.0, c, 1.5),
+        _ => {
+            p.line(x - 4.2, y + 2.4, x, y - 2.6, c, 1.8);
+            p.line(x, y - 2.6, x + 4.2, y + 2.4, c, 1.8);
+        }
+    }
+}
+
+/// Dashed line across the content at every minute.
+fn paint_minute_lines(p: &Painter, v: &ViewState, geo: Geo, (lo, hi): (f32, f32)) {
     let l = v.layout;
     let Some(last) = l.knots.last() else { return };
-    let off = top - v.scroll + MID;
-    let x = l.axis_x;
-    let step = if v.options.zoom >= 2.5 {
-        30
-    } else if v.options.zoom >= 0.6 {
-        60
-    } else {
-        120
-    };
     let end_s = (frame_to_ms(last.0) / 1000) as u32;
-    let mut prev = f32::MIN;
-    let mut s = 0;
-    while s <= end_s {
-        let frame = s * 1000 / MS_PER_FRAME;
-        if let Some(y) = l.y_of_frame(frame) {
-            let y = y + off;
-            let inside_break = l.breaks.iter().any(|b| y > b.y0 + off - 8.0 && y < b.y1 + off + 8.0);
-            let spaced = y - prev >= 26.0 && !inside_break;
-            if spaced && y > top - 10.0 && y < bottom + 10.0 {
-                let r = rect(x - 22.0, y - 9.0, x + 22.0, y + 9.0);
-                p.fill_round(r, 9.0, rgba(BG, 1.0));
-                p.stroke_round(r, 9.0, rgba(BORDER, 1.0), 1.0);
-                p.text(&format!("{}:{:02}", s / 60, s % 60), &f.mono_center, r, rgba(MUTED, 1.0));
-            }
-            if spaced {
-                prev = y;
-            }
+    let (c0, c1) = if l.horizontal { (0.0, l.cross) } else { (layout::PAD / 2.0, l.cross - layout::PAD / 2.0) };
+    for m in 1..=end_s / 60 {
+        let Some(t) = l.t_of_frame(frame_of_second(m * 60)) else { continue };
+        if t < lo || t > hi || in_break(l, t) {
+            continue;
         }
-        s += step;
+        geo.dashed(p, (t + ANCHOR, c0), (t + ANCHOR, c1), rgba(BORDER, 0.9), 1.0);
+    }
+}
+
+/// Tells whether a position falls inside (or right next to) a compressed span.
+fn in_break(l: &Layout, t: f32) -> bool {
+    l.breaks.iter().any(|b| t > b.t0 - 6.0 && t < b.t1 + 6.0)
+}
+
+/// Draws a time mark centred at a window point.
+fn pill(p: &Painter, f: &Fonts, (x, y): (f32, f32), text: &str, stroke: D2D1_COLOR_F, fill: D2D1_COLOR_F, ink: D2D1_COLOR_F) {
+    let w = if text.len() > 5 { PILL_W + 8.0 } else { PILL_W };
+    let r = rect(x - w / 2.0, y - PILL_H / 2.0, x + w / 2.0, y + PILL_H / 2.0);
+    p.fill_round(r, PILL_H / 2.0, rgba(BG, 1.0));
+    p.fill_round(r, PILL_H / 2.0, fill);
+    p.stroke_round(r, PILL_H / 2.0, stroke, 1.0);
+    p.text(text, &f.mono_center, r, ink);
+}
+
+/// The axis of the common view: the line from the origin to the end, with
+/// compressed spans dashed.
+fn paint_axis(p: &Painter, f: &Fonts, v: &ViewState, geo: Geo) {
+    let l = v.layout;
+    let (Some(first), Some(last)) = (l.knots.first(), l.knots.last()) else { return };
+    let a = l.axis;
+    let line = rgba(BORDER, 1.0);
+    let mut at = first.1 + ANCHOR;
+    for b in &l.breaks {
+        let (b0, b1) = (b.t0 + ANCHOR, b.t1 + ANCHOR);
+        if b0 > at {
+            geo.line(p, (at, a), (b0, a), line, 2.0);
+        }
+        geo.dashed(p, (b0, a), (b1, a), rgba(MUTED, 0.8), 2.0);
+        if !b.origin {
+            let text = format!("+{}:{:02}", b.seconds / 60, b.seconds % 60);
+            pill(p, f, geo.pt((b0 + b1) / 2.0, a), &text, rgba(BORDER, 1.0), rgba(BG, 1.0), rgba(FAINT, 1.0));
+        }
+        at = b1;
+    }
+    let end = last.1 + ANCHOR;
+    if end > at {
+        geo.line(p, (at, a), (end, a), line, 2.0);
+    }
+}
+
+/// Time marks on the axis: the origin, every minute (highlighted) and, when
+/// zoomed in, every half minute.
+fn paint_time_marks(p: &Painter, f: &Fonts, v: &ViewState, geo: Geo, (lo, hi): (f32, f32)) {
+    let l = v.layout;
+    let (Some(first), Some(last)) = (l.knots.first(), l.knots.last()) else { return };
+    let a = l.axis;
+    let minute = (rgba(ACCENT, 0.55), rgba(ACCENT, 0.10), rgba(ACCENT, 1.0));
+    let origin = (rgba(ACCENT, 0.9), rgba(ACCENT, 0.22), rgba(TEXT, 1.0));
+    let half = (rgba(BORDER, 1.0), rgba(BG, 1.0), rgba(MUTED, 1.0));
+    let step = if v.options.zoom >= 2.5 { 30 } else { 60 };
+    let spacing = if l.horizontal { PILL_W + 8.0 } else { PILL_H + 6.0 };
+    let end_s = (frame_to_ms(last.0) / 1000) as u32;
+    let mut prev = first.1;
+    let mut sec = step;
+    while sec <= end_s {
+        if let Some(t) = l.t_of_frame(frame_of_second(sec))
+            && t - prev >= spacing
+            && !in_break(l, t)
+        {
+            if t > lo && t < hi {
+                let (stroke, fill, ink) = if sec % 60 == 0 { minute } else { half };
+                pill(p, f, geo.pt(t + ANCHOR, a), &format!("{}:{:02}", sec / 60, sec % 60), stroke, fill, ink);
+            }
+            prev = t;
+        }
+        sec += step;
+    }
+    // The origin goes last, on top.
+    pill(p, f, geo.pt(first.1 + ANCHOR, a), "0:00", origin.0, origin.1, origin.2);
+}
+
+/// Index range of the cards whose position along the timeline may be visible.
+fn visible_cards(l: &Layout, (lo, hi): (f32, f32)) -> impl Iterator<Item = (usize, &Card)> {
+    let extent = if l.horizontal { l.card_w } else { layout::CARD_H };
+    l.cards.iter().enumerate().filter(move |(_, c)| {
+        let t = l.t_of(c);
+        t + extent >= lo && t <= hi
+    })
+}
+
+/// How long each item takes, next to the axis, in the colour of its kind
+/// (green unit, blue building…): a short tick where it is ordered, a dashed
+/// line while it is being made and a diamond where it is done. The item
+/// under the pointer stands out and gets its completion time.
+fn paint_durations(p: &Painter, g: &Gfx, doc: &BuildOrder, v: &ViewState, geo: Geo, (lo, hi): (f32, f32)) {
+    let l = v.layout;
+    let Some(last) = l.knots.last() else { return };
+    let mut hovered_end = None;
+    for (i, c) in l.cards.iter().enumerate() {
+        let Some(lane) = c.lane else { continue };
+        let pb = &doc.players[c.player];
+        let e = &pb.events[c.event];
+        let t0 = l.t_of(c) + ANCHOR;
+        let t1 = (l.t_of_frame(e.done_frame).unwrap_or(last.1) + ANCHOR).max(t0 + 4.0);
+        if t1 < lo || t0 > hi {
+            continue;
+        }
+        let hovered = v.hover == Hover::Card(i);
+        let dim = matches!(v.hover, Hover::Card(_)) && !hovered;
+        let cat = layout::category(e, data::worker(pb.player.race));
+        let color = card_color(e.item, cat);
+        let alpha = if hovered {
+            1.0
+        } else if dim {
+            0.35
+        } else {
+            0.8
+        };
+        let cc = l.axis + c.side.sign() * (l.band.lanes_at + lane as f32 * LANE + 3.0);
+        geo.line(p, (t0, cc - 2.5), (t0, cc + 2.5), rgba(color, alpha), 1.5);
+        geo.dashed(p, (t0, cc), (t1 - 3.0, cc), rgba(color, alpha), if hovered { 2.0 } else { 1.5 });
+        let (dx, dy) = geo.pt(t1, cc);
+        p.diamond(dx, dy, if hovered { 5.0 } else { 4.0 }, rgba(color, alpha));
+        if hovered {
+            hovered_end = Some((dx, dy, e.done_frame, color, c.side));
+        }
+    }
+    // Completion time of the item under the pointer, beside its diamond.
+    if let Some((x, y, frame, color, side)) = hovered_end {
+        let f = &g.fonts;
+        let text = format!("✓ {}", clock(frame));
+        let w = g.measure(&text, &f.mono) + 10.0;
+        let r = if l.horizontal {
+            // Beside the diamond, on the side away from the axis's other lanes.
+            let y = if side == Side::First { y - LABEL_H - 4.0 } else { y + 4.0 };
+            rect(x + 6.0, y, x + 6.0 + w, y + LABEL_H)
+        } else {
+            rect(x - w / 2.0, y + 6.0, x + w / 2.0, y + 6.0 + LABEL_H)
+        };
+        p.fill_round(r, 4.0, rgba(BG, 1.0));
+        p.stroke_round(r, 4.0, rgba(color, 0.8), 1.0);
+        p.text(&text, &f.mono_center, r, rgba(color, 1.0));
+    }
+}
+
+/// Lines from each card to its moment on the axis.
+fn paint_connectors(p: &Painter, doc: &BuildOrder, v: &ViewState, geo: Geo, span: (f32, f32)) {
+    let l = v.layout;
+    for (i, c) in visible_cards(l, span) {
+        let hovered = v.hover == Hover::Card(i);
+        let t = l.t_of(c) + ANCHOR;
+        // The card's edge that faces the axis.
+        let edge = match (l.horizontal, c.side) {
+            (false, Side::First) => c.x + c.w,
+            (false, _) => c.x,
+            (true, Side::First) => c.y + c.h,
+            (true, _) => c.y,
+        };
+        let color = rgba(pcolor(doc, c.player), if hovered { 0.9 } else { 0.35 });
+        geo.line(p, (t, edge), (t, l.axis), color, 1.0);
+    }
+}
+
+/// Exact moment labels: game time and frame of an order.
+struct MomentLabel {
+    time: String,
+    frame: String,
+}
+
+impl MomentLabel {
+    fn new(frame: u32) -> Self {
+        let (time, frame) = s::exact_time(&clock(frame), frame);
+        Self { time, frame }
+    }
+
+    /// Width of each part and of the whole, for a character width `cw`.
+    fn widths(&self, cw: f32) -> (f32, f32, f32) {
+        let tw = self.time.chars().count() as f32 * cw + 2.0;
+        let fw = self.frame.chars().count() as f32 * cw + 2.0;
+        (tw, fw, tw + cw + fw)
+    }
+}
+
+/// A dot on the axis for each order, with its exact moment beside it.
+fn paint_moments(p: &Painter, g: &Gfx, doc: &BuildOrder, v: &ViewState, geo: Geo, span: (f32, f32)) {
+    let l = v.layout;
+    let f = &g.fonts;
+    let cw = g.measure("0", &f.mono);
+    for (i, c) in visible_cards(l, span) {
+        let e = &doc.players[c.player].events[c.event];
+        let hovered = v.hover == Hover::Card(i);
+        let alpha = if e.status == Status::Ok { 1.0 } else { 0.5 };
+        let color = pcolor(doc, c.player);
+        let t = l.t_of(c) + ANCHOR;
+        let (dx, dy) = geo.pt(t, l.axis);
+        p.circle(dx, dy, if hovered { 4.5 } else { 3.5 }, rgba(color, alpha));
+
+        let label = MomentLabel::new(e.frame);
+        let (tw, fw, total) = label.widths(cw);
+        let sign = c.side.sign();
+        // Left end and vertical centre of the label, in window coordinates.
+        let (x, y) = if l.horizontal {
+            let cc = l.axis + sign * (l.band.labels_at + c.row as f32 * LABEL_H + LABEL_H / 2.0);
+            let (px, py) = geo.pt(t, cc);
+            (px + 4.0, py)
+        } else {
+            let near = l.axis + sign * (l.band.labels_at + 2.0);
+            let (px, py) = geo.pt(t, near);
+            (if c.side == Side::First { px - total } else { px }, py)
+        };
+        let (top, bottom) = (y - LABEL_H / 2.0, y + LABEL_H / 2.0);
+        p.fill_round(rect(x - 3.0, top + 1.0, x + total + 3.0, bottom - 1.0), 4.0, rgba(BG, 1.0));
+        p.text(&label.time, &f.mono, rect(x, top, x + tw, bottom), rgba(color, alpha));
+        p.text(&label.frame, &f.mono, rect(x + total - fw, top, x + total, bottom), rgba(if hovered { MUTED } else { FAINT }, alpha));
     }
 }
 
 /// Marks the moment each player left the game, if it falls on the axis.
-fn paint_leaves(p: &Painter, f: &Fonts, doc: &BuildOrder, v: &ViewState, top: f32, bottom: f32) {
+fn paint_leaves(p: &Painter, f: &Fonts, doc: &BuildOrder, v: &ViewState, geo: Geo) {
     let l = v.layout;
-    let off = top - v.scroll + MID;
-    let x = l.axis_x;
-    for c in &l.heads {
-        let pb = &doc.players[c.player];
-        if let Some(lf) = pb.left_frame
-            && let Some(y) = l.y_of_frame(lf)
-        {
-            let y = y + off;
-            if y > top && y < bottom {
-                let color = player_color(pb.player.color);
-                let (x0, x1) = if c.align_right { (c.x + c.w - 120.0, x - AXIS_W / 2.0) } else { (x + AXIS_W / 2.0, c.x + 120.0) };
-                p.line(x0, y, x1, y, rgba(color, 0.6), 1.0);
-                let r = if c.align_right {
-                    rect(x0 - 140.0, y - 10.0, x0 - 6.0, y + 10.0)
-                } else {
-                    rect(x1 + 6.0, y - 10.0, x1 + 140.0, y + 10.0)
-                };
-                let fmt = if c.align_right { &f.small_right } else { &f.small };
-                p.text(&s::player_left(&clock(lf)), fmt, r, rgba(color, 0.9));
-            }
-        }
+    for (k, h) in l.heads.iter().enumerate() {
+        let pb = &doc.players[h.player];
+        let Some(lf) = pb.left_frame else { continue };
+        let Some(t) = l.t_of_frame(lf) else { continue };
+        let side = if l.heads.len() == 2 && k == 0 { Side::First } else { Side::Second };
+        let sign = side.sign();
+        let t = t + ANCHOR;
+        let c0 = l.axis + sign * l.band.half;
+        let c1 = c0 + sign * 100.0;
+        let color = pcolor(doc, h.player);
+        geo.line(p, (t, c0), (t, c1), rgba(color, 0.7), 1.0);
+        let (x, y) = geo.pt(t, c1);
+        let text = s::player_left(&clock(lf));
+        let (r, fmt) = if l.horizontal {
+            (rect(x + 4.0, y - 10.0, x + 160.0, y + 10.0), &f.small)
+        } else if side == Side::First {
+            (rect(x - 160.0, y - 10.0, x - 6.0, y + 10.0), &f.small_right)
+        } else {
+            (rect(x + 6.0, y - 10.0, x + 160.0, y + 10.0), &f.small)
+        };
+        p.text(&text, fmt, r, rgba(color, 0.95));
     }
 }
 
-/// Player names above their columns.
-fn paint_heads(p: &Painter, f: &Fonts, doc: &BuildOrder, v: &ViewState, top: f32) {
-    let y = top - v.scroll + layout::TOP - 28.0;
+/// Player names next to their cards.
+fn paint_heads(p: &Painter, f: &Fonts, doc: &BuildOrder, v: &ViewState, geo: Geo) {
     for h in &v.layout.heads {
         let pb = &doc.players[h.player];
-        let color = player_color(pb.player.color);
+        let color = pcolor(doc, h.player);
         let text = format!("{}  ·  {}", pb.player.name, race_name(pb.player.race));
+        // In the horizontal timeline the names stay at the left edge while scrolling.
+        let (x, y) = if v.layout.horizontal { (h.x, h.y + geo.dy) } else { (h.x + geo.dx, h.y + geo.dy) };
         let fmt = if h.align_right { &f.bold_right } else { &f.bold };
-        p.text(&text, fmt, rect(h.x + 2.0, y, h.x + h.w - 2.0, y + 22.0), rgba(color, 1.0));
+        p.text(&text, fmt, rect(x + 2.0, y, x + h.w - 2.0, y + 22.0), rgba(color, 1.0));
     }
 }
 
-/// Visible cards and, in the common view, their connectors to the axis.
-fn paint_cards(p: &Painter, f: &Fonts, doc: &BuildOrder, v: &ViewState, top: f32, bottom: f32) {
-    let off = top - v.scroll;
-    let common = v.layout.mode == ViewMode::Common;
-    for (i, c) in v.layout.cards.iter().enumerate() {
-        let y = c.y + off;
-        if y + CARD_H < top || y > bottom {
-            continue;
-        }
+/// Visible cards.
+fn paint_cards(p: &Painter, g: &Gfx, doc: &BuildOrder, v: &ViewState, geo: Geo, span: (f32, f32)) {
+    for (i, c) in visible_cards(v.layout, span) {
         let pb = &doc.players[c.player];
         let e = &pb.events[c.event];
         let cat = layout::category(e, data::worker(pb.player.race));
         let hovered = v.hover == Hover::Card(i);
-        paint_card(p, f, e, cat, c, y, hovered);
-        if common {
-            let cy = y + MID;
-            let ax = v.layout.axis_x;
-            let color = card_color(e.item, cat);
-            let (x0, x1) = if c.side == Side::Left { (c.x + c.w, ax - 5.0) } else { (ax + 5.0, c.x) };
-            p.line(x0, cy, x1, cy, rgba(BORDER, 1.0), 1.0);
-            p.circle(ax, cy, if hovered { 4.5 } else { 3.5 }, rgba(color, 1.0));
-        }
+        let n = v.ordinals.get(c.player).and_then(|o| o.get(c.event)).copied().unwrap_or(0);
+        paint_card(p, g, (e, cat, n), c, (c.x + geo.dx, c.y + geo.dy), (pcolor(doc, c.player), hovered));
     }
 }
 
-/// One card: background, colour stripe, icon, name and detail line.
-fn paint_card(p: &Painter, f: &Fonts, e: &Event, cat: Category, c: &Card, y: f32, hovered: bool) {
-    let r = rect(c.x, y, c.x + c.w, y + CARD_H);
+/// One card: background, player outline and stripe, icon with its number,
+/// kind shape, name and detail line.
+fn paint_card(p: &Painter, g: &Gfx, (e, cat, n): (&Event, Category, u16), c: &Card, (x, y): (f32, f32), (color, hovered): (u32, bool)) {
+    let f = &g.fonts;
+    let r = rect(x, y, x + c.w, y + c.h);
     let ok = e.status == Status::Ok;
     let alpha = if ok { 1.0 } else { 0.5 };
-    let color = if ok { card_color(e.item, cat) } else { DANGER };
     p.fill_round(r, 8.0, rgba(if hovered { CARD_HOVER } else { CARD }, 1.0));
-    if hovered {
-        p.stroke_round(rect(r.left + 0.5, r.top + 0.5, r.right - 0.5, r.bottom - 0.5), 8.0, rgba(color, 0.6), 1.0);
-    }
-    // Cards on the left side are mirrored, so the icon sits next to the axis.
-    let mirrored = c.side == Side::Left;
-    let (stripe, icon_x) = if mirrored { (c.x + c.w - 4.0, c.x + c.w - 44.0) } else { (c.x + 1.0, c.x + 12.0) };
-    p.fill_round(rect(stripe, y + 10.0, stripe + 3.0, y + CARD_H - 10.0), 1.5, rgba(color, alpha));
+    p.stroke_round(
+        rect(r.left + 0.5, r.top + 0.5, r.right - 0.5, r.bottom - 0.5),
+        8.0,
+        rgba(color, if hovered { 0.9 } else { 0.3 * alpha }),
+        1.0,
+    );
+    // Cards left of the axis are mirrored, so the icon sits next to it.
+    let (stripe, icon_x, glyph_x) =
+        if c.mirrored { (x + c.w - 4.0, x + c.w - 44.0, x + 11.0) } else { (x + 1.0, x + 12.0, x + c.w - 11.0) };
+    p.fill_round(rect(stripe, y + 9.0, stripe + 3.0, y + c.h - 9.0), 1.5, rgba(if ok { color } else { DANGER }, alpha));
     if !p.icon(e.item, rect(icon_x, y + 6.0, icon_x + ICON_DRAW, y + 6.0 + ICON_DRAW), alpha) {
         // No icon: a tinted placeholder square.
-        p.fill_round(rect(icon_x + 4.0, y + 10.0, icon_x + 28.0, y + 34.0), 6.0, rgba(color, 0.25 * alpha));
+        p.fill_round(rect(icon_x + 4.0, y + 10.0, icon_x + 28.0, y + 34.0), 6.0, rgba(card_color(e.item, cat), 0.25 * alpha));
     }
+    if n > 0 {
+        // The number sits on the icon's corner that faces the card's text.
+        let text = n.to_string();
+        let w = (g.measure(&text, &f.badge) + 7.0).max(15.0);
+        let bx = if c.mirrored { icon_x - 3.0 } else { icon_x + ICON_DRAW + 3.0 - w };
+        let b = rect(bx, y + 25.0, bx + w, y + 39.0);
+        p.fill_round(b, 7.0, rgba(BG, 0.92 * alpha));
+        p.stroke_round(b, 7.0, rgba(card_color(e.item, cat), 0.9 * alpha), 1.0);
+        p.text(&text, &f.badge, b, rgba(TEXT, alpha));
+    }
+    glyph(p, cat, e.item, glyph_x, y + 12.0, 0.9 * alpha);
     let t = card_text(f, e, c);
-    p.text(&t.name, t.name_format, rect(t.x0, y + NAME_Y.0, t.x1, y + NAME_Y.1), rgba(TEXT, alpha));
-    p.text(&t.detail, t.detail_format, rect(t.x0, y + DETAIL_Y.0, t.x1, y + DETAIL_Y.1), rgba(MUTED, alpha));
+    p.text(&t.name, t.name_format, rect(x + t.x0, y + NAME_Y.0, x + t.x1, y + NAME_Y.1), rgba(TEXT, alpha));
+    p.text(&t.detail, t.detail_format, rect(x + t.x0, y + DETAIL_Y.0, x + t.x1, y + DETAIL_Y.1), rgba(MUTED, alpha));
+}
+
+/// Room before and after the texts of a card: stripe and icon on one side,
+/// the kind shape on the other.
+const CARD_TEXT_START: f32 = 52.0;
+const CARD_TEXT_END: f32 = 24.0;
+
+/// Second line of a card: time and supply, or that the order was cancelled.
+fn card_detail(e: &Event) -> String {
+    let time = clock(e.frame);
+    if e.status != Status::Ok { s::card_cancelled(&time) } else { s::card_detail(&time, e.supply(), e.supply_cap()) }
+}
+
+/// Width every card of the replay needs for its texts, with the current
+/// filters: the widest name or detail line, plus the icon and the margins.
+pub fn card_width(g: &Gfx, doc: &BuildOrder, o: &Options) -> f32 {
+    let f = &g.fonts;
+    let mut widest: f32 = 0.0;
+    for pb in &doc.players {
+        let worker = data::worker(pb.player.race);
+        for e in pb.events.iter().filter(|e| o.shows(e, worker)) {
+            let name = if e.level > 0 { format!("{} {}", e.name(), e.level) } else { e.name().to_owned() };
+            widest = widest.max(g.measure(&name, &f.bold)).max(g.measure(&card_detail(e), &f.small));
+        }
+    }
+    (widest + CARD_TEXT_START + CARD_TEXT_END + 4.0).ceil()
 }
 
 /// Vertical bands of the two text lines inside a card.
 const NAME_Y: (f32, f32) = (5.0, 24.0);
 const DETAIL_Y: (f32, f32) = (23.0, 40.0);
 
-/// Texts of a card and the horizontal band they occupy.
+/// Texts of a card and the horizontal band they occupy, relative to the card.
 struct CardText<'f> {
     name: String,
     detail: String,
@@ -521,36 +916,36 @@ struct CardText<'f> {
 /// produce identical cache keys.
 fn card_text<'f>(f: &'f Fonts, e: &Event, c: &Card) -> CardText<'f> {
     let name = if e.level > 0 { format!("{} {}", e.name(), e.level) } else { e.name().to_owned() };
-    let time = clock(e.frame);
-    let detail = if e.status != Status::Ok {
-        s::card_cancelled(&time)
-    } else if c.w < 250.0 {
-        // Narrow columns (many players or a small window): short form.
-        s::card_detail_short(&time, e.supply(), e.supply_cap())
-    } else {
-        s::card_detail(&time, e.supply(), e.supply_cap())
-    };
-    let mirrored = c.side == Side::Left;
-    let (x0, x1) = if mirrored { (c.x + 12.0, c.x + c.w - 52.0) } else { (c.x + 52.0, c.x + c.w - 12.0) };
-    let (name_format, detail_format) = if mirrored { (&f.bold_right, &f.small_right) } else { (&f.bold, &f.small) };
+    let detail = card_detail(e);
+    let (x0, x1) = if c.mirrored { (CARD_TEXT_END, c.w - CARD_TEXT_START) } else { (CARD_TEXT_START, c.w - CARD_TEXT_END) };
+    let (name_format, detail_format) = if c.mirrored { (&f.bold_right, &f.small_right) } else { (&f.bold, &f.small) };
     CardText { name, detail, name_format, detail_format, x0, x1 }
 }
 
-/// Lays out the texts of the cards in advance.
+/// Lays out the texts of the cards and their time labels in advance.
 ///
 /// This runs when a replay opens or the filters, zoom or size change, so no
 /// frame has to do it while scrolling and new cards never cause a stutter.
-/// `range` limits the cards by content height (`None` = all of them).
+/// `range` limits the cards by position along the timeline (`None` = all).
 pub fn prewarm(g: &Gfx, doc: &BuildOrder, l: &Layout, range: Option<(f32, f32)>) {
+    let cw = g.measure("0", &g.fonts.mono);
     for c in &l.cards {
-        if let Some((y0, y1)) = range
-            && (c.y + CARD_H < y0 || c.y > y1)
+        let t = l.t_of(c);
+        if let Some((t0, t1)) = range
+            && (t + l.card_w < t0 || t > t1)
         {
             continue;
         }
-        let t = card_text(&g.fonts, &doc.players[c.player].events[c.event], c);
-        g.prewarm(&t.name, t.name_format, t.x1 - t.x0, NAME_Y.1 - NAME_Y.0);
-        g.prewarm(&t.detail, t.detail_format, t.x1 - t.x0, DETAIL_Y.1 - DETAIL_Y.0);
+        let e = &doc.players[c.player].events[c.event];
+        let text = card_text(&g.fonts, e, c);
+        g.prewarm(&text.name, text.name_format, text.x1 - text.x0, NAME_Y.1 - NAME_Y.0);
+        g.prewarm(&text.detail, text.detail_format, text.x1 - text.x0, DETAIL_Y.1 - DETAIL_Y.0);
+        if l.mode == ViewMode::Common {
+            let label = MomentLabel::new(e.frame);
+            let (tw, fw, _) = label.widths(cw);
+            g.prewarm(&label.time, &g.fonts.mono, tw, LABEL_H);
+            g.prewarm(&label.frame, &g.fonts.mono, fw, LABEL_H);
+        }
     }
 }
 
@@ -564,7 +959,9 @@ fn paint_tooltip(p: &Painter, g: &Gfx, doc: &BuildOrder, c: &Card, mouse: (f32, 
     let mut lines: Vec<(&str, String)> = Vec::new();
     lines.push((s::tr().tip_order, s::order_time(&clock(e.frame), e.frame)));
     if e.status == Status::Ok && e.done_frame > e.frame {
-        lines.push((s::tr().tip_done, s::done_time(&clock(e.done_frame))));
+        let secs = (frame_to_ms(e.done_frame - e.frame) / 1000) as u32;
+        lines.push((s::tr().tip_duration, s::duration(secs)));
+        lines.push((s::tr().tip_done, s::done_time(&s::order_time(&clock(e.done_frame), e.done_frame))));
     }
     lines.push((s::tr().tip_supply, format!("{} / {}", e.supply(), e.supply_cap())));
     if let Item::Unit(id) | Item::Building(id) = e.item
@@ -591,7 +988,7 @@ fn paint_tooltip(p: &Painter, g: &Gfx, doc: &BuildOrder, c: &Card, mouse: (f32, 
     // Size and position: next to the pointer, flipped to stay inside the window.
     let key_w = lines.iter().map(|(k, _)| g.measure(k, &f.small)).fold(0.0, f32::max);
     let val_w = lines.iter().map(|(_, v)| g.measure(v, &f.small)).fold(0.0, f32::max);
-    let w = (key_w + val_w + 44.0).max(g.measure(&name, &f.bold) + 28.0).min(380.0);
+    let w = (key_w + val_w + 44.0).max(g.measure(&name, &f.bold) + 28.0).min(400.0);
     let h = 38.0 + lines.len() as f32 * 18.0 + 6.0;
     let mut x = mouse.0 + 16.0;
     let mut y = mouse.1 + 18.0;
@@ -611,8 +1008,9 @@ fn paint_tooltip(p: &Painter, g: &Gfx, doc: &BuildOrder, c: &Card, mouse: (f32, 
     p.fill_round(r, 10.0, rgba(TOOLTIP, 1.0));
     p.stroke_round(rect(r.left + 0.5, r.top + 0.5, r.right - 0.5, r.bottom - 0.5), 10.0, rgba(BORDER, 1.0), 1.0);
     let cat = layout::category(e, data::worker(pb.player.race));
-    p.fill_round(rect(x + 14.0, y + 14.0, x + 17.0, y + 30.0), 1.5, rgba(card_color(e.item, cat), 1.0));
-    p.text(&name, &f.bold, rect(x + 24.0, y + 10.0, x + w - 12.0, y + 34.0), rgba(TEXT, 1.0));
+    p.fill_round(rect(x + 14.0, y + 14.0, x + 17.0, y + 30.0), 1.5, rgba(pcolor(doc, c.player), 1.0));
+    glyph(p, cat, e.item, x + w - 18.0, y + 22.0, 1.0);
+    p.text(&name, &f.bold, rect(x + 24.0, y + 10.0, x + w - 30.0, y + 34.0), rgba(TEXT, 1.0));
     let mut ly = y + 38.0;
     for (k, val) in &lines {
         p.text(k, &f.small, rect(x + 14.0, ly, x + 14.0 + key_w, ly + 18.0), rgba(FAINT, 1.0));

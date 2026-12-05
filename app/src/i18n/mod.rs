@@ -6,9 +6,10 @@
 //! message. Messages with values use numbered placeholders (`{0}`, `{1}`)
 //! filled in by [`fill`], which lets a translation reorder them.
 //!
-//! The language is chosen once at startup ([`select`]): the `--lang <code>`
-//! command-line option if present, otherwise the Windows display language,
-//! otherwise English.
+//! The language is chosen at startup ([`select`]): the `--lang <code>`
+//! command-line option if present, otherwise the one last chosen in the
+//! Language menu, otherwise the Windows display language, otherwise English.
+//! It can change at runtime from the Language menu.
 //!
 //! # Adding a language
 //!
@@ -42,6 +43,14 @@ impl Lang {
         match self {
             Lang::En => "en",
             Lang::Es => "es",
+        }
+    }
+
+    /// Name of the language in itself, as the language menu shows it.
+    pub const fn native_name(self) -> &'static str {
+        match self {
+            Lang::En => "English",
+            Lang::Es => "Español",
         }
     }
 
@@ -91,10 +100,10 @@ pub fn active() -> Lang {
     Lang::ALL.into_iter().find(|l| *l as u8 == v).unwrap_or(Lang::En)
 }
 
-/// Chooses the language from the command line, then the Windows display
-/// language, then English, and makes it active. Returns `args` without the
-/// `--lang <code>` pair.
-pub fn select(args: Vec<String>) -> Vec<String> {
+/// Chooses the language from the command line, then the one chosen in the
+/// Language menu (`saved`), then the Windows display language, then English,
+/// and makes it active. Returns `args` without the `--lang <code>` pair.
+pub fn select(args: Vec<String>, saved: Option<Lang>) -> Vec<String> {
     let mut rest = Vec::with_capacity(args.len());
     let mut requested = None;
     let mut it = args.into_iter();
@@ -105,7 +114,7 @@ pub fn select(args: Vec<String>) -> Vec<String> {
             rest.push(arg);
         }
     }
-    set(requested.or_else(system_lang).unwrap_or(Lang::En));
+    set(requested.or(saved).or_else(system_lang).unwrap_or(Lang::En));
     rest
 }
 
@@ -162,8 +171,6 @@ pub struct Catalog {
     pub zoom: &'static str,
 
     // Empty state and messages.
-    pub drop_title: &'static str,
-    pub drop_hint: &'static str,
     pub no_orders: &'static str,
     pub nothing_filtered: &'static str,
     /// Axis marker where a player left. {0} = game time.
@@ -217,9 +224,6 @@ pub struct Catalog {
     pub startup_time: &'static str,
 
     // Files and errors.
-    /// Open dialog filter: description and pattern pairs, NUL-separated,
-    /// ending with two NULs.
-    pub open_filter: &'static str,
     pub read_not_found: &'static str,
     pub read_denied: &'static str,
     /// {0} = system error message.
@@ -233,6 +237,136 @@ pub struct Catalog {
     pub parse_malformed: &'static str,
     /// {0} = application name, {1} = system error message.
     pub startup_error: &'static str,
+
+    // Menus and dialogs.
+    /// Toolbar toggle that shows how long each item takes.
+    pub view_durations: &'static str,
+    pub tip_duration: &'static str,
+    /// Menu bar titles. Each has one `&` before its Alt+letter key, unique in the language.
+    pub menu_file: &'static str,
+    pub menu_study: &'static str,
+    pub menu_view: &'static str,
+    pub menu_language: &'static str,
+    pub menu_help: &'static str,
+    /// Menu commands. `&` marks the underlined letter.
+    pub cmd_new: &'static str,
+    pub cmd_open: &'static str,
+    pub cmd_recent: &'static str,
+    /// Disabled item of an empty recent files menu.
+    pub cmd_recent_empty: &'static str,
+    pub cmd_save: &'static str,
+    pub cmd_save_as: &'static str,
+    pub cmd_print: &'static str,
+    pub cmd_print_preview: &'static str,
+    pub cmd_close: &'static str,
+    pub cmd_exit: &'static str,
+    pub cmd_study_new: &'static str,
+    pub cmd_study_open: &'static str,
+    pub cmd_study_save: &'static str,
+    pub cmd_study_save_as: &'static str,
+    pub cmd_study_add: &'static str,
+    pub cmd_study_close: &'static str,
+    pub cmd_view_common: &'static str,
+    pub cmd_view_separate: &'static str,
+    pub cmd_vertical: &'static str,
+    pub cmd_horizontal: &'static str,
+    pub cmd_durations: &'static str,
+    pub cmd_time_limit: &'static str,
+    pub cmd_zoom_in: &'static str,
+    pub cmd_zoom_out: &'static str,
+    pub cmd_zoom_reset: &'static str,
+    pub cmd_shortcuts: &'static str,
+    /// {0} = application name.
+    pub cmd_about: &'static str,
+    /// Status bar notice for a command that is not ready yet. {0} = the command.
+    pub not_available: &'static str,
+    pub shortcuts_title: &'static str,
+    /// Keyboard shortcuts message box, one per line.
+    pub shortcuts_text: &'static str,
+    /// About box. {0} = application name, {1} = version.
+    pub about_text: &'static str,
+
+    // Window: explorer, tabs, start page.
+    /// Toolbar drop-down that groups the filters when there is little room.
+    pub filters: &'static str,
+    /// Title of the Open dialog.
+    pub open_title: &'static str,
+    /// Button that opens the chosen file in the viewer (Open dialog and explorer).
+    pub open_button: &'static str,
+    /// Open dialog file types.
+    pub open_filter_replays: &'static str,
+    pub open_filter_all: &'static str,
+    /// Title and button of the folder picker for the replays folder.
+    pub folder_title: &'static str,
+    pub folder_button: &'static str,
+    /// Side bar panels.
+    pub panel_explorer: &'static str,
+    pub panel_explorer_tip: &'static str,
+    pub panel_study: &'static str,
+    /// Explorer header buttons.
+    pub explorer_change_folder: &'static str,
+    pub explorer_refresh: &'static str,
+    pub explorer_collapse: &'static str,
+    pub explorer_hide: &'static str,
+    /// {0} = folder path.
+    pub explorer_missing: &'static str,
+    pub explorer_empty: &'static str,
+    /// Details of a folder. {0} = number of entries.
+    pub folder_count: &'static str,
+    /// Details of a replay with more players than shown. {0} = how many more.
+    pub more_players: &'static str,
+    /// Details of the selected file.
+    pub details_new_window: &'static str,
+    pub details_planned_study: &'static str,
+    /// Study panel with no study open.
+    pub study_none: &'static str,
+    pub study_hint: &'static str,
+    /// Tooltip of a tab's close button.
+    pub tab_close: &'static str,
+    /// Start page.
+    pub start_subtitle: &'static str,
+    pub start_recent: &'static str,
+    pub start_recent_empty: &'static str,
+    pub start_begin: &'static str,
+    pub start_open: &'static str,
+    pub start_open_hint: &'static str,
+    pub start_browse: &'static str,
+    pub start_new_bo: &'static str,
+    pub start_new_bo_hint: &'static str,
+    pub start_open_study: &'static str,
+    pub start_open_study_hint: &'static str,
+    pub start_new_study: &'static str,
+    pub start_new_study_hint: &'static str,
+    pub start_drop: &'static str,
+    /// Tag of an action that is not available yet.
+    pub soon: &'static str,
+    /// More menu commands.
+    pub cmd_change_folder: &'static str,
+    pub cmd_new_window: &'static str,
+    pub cmd_explorer: &'static str,
+    pub cmd_refresh: &'static str,
+    /// Open and Save dialog file types.
+    pub open_filter_known: &'static str,
+    pub open_filter_bo: &'static str,
+    /// Title and button of the Save dialog.
+    pub save_title: &'static str,
+    pub save_button: &'static str,
+    /// Heading of the menu that picks the player whose build order is saved.
+    pub save_whose: &'static str,
+    /// Notice after saving. {0} = file name.
+    pub saved: &'static str,
+    /// {0} = file name, {1} = reason.
+    pub save_error: &'static str,
+    /// Reasons a .bo file cannot be read.
+    pub bo_not_bo: &'static str,
+    /// {0} = format version.
+    pub bo_newer: &'static str,
+    /// {0} = line number.
+    pub bo_bad_step: &'static str,
+    /// {0} = line number, {1} = item name.
+    pub bo_unknown_item: &'static str,
+    /// Details of a build order. {0} = number of steps.
+    pub bo_steps: &'static str,
 }
 
 #[cfg(test)]
@@ -252,8 +386,6 @@ mod tests {
             ("time_limit_none", c.time_limit_none),
             ("time_limit", c.time_limit),
             ("zoom", c.zoom),
-            ("drop_title", c.drop_title),
-            ("drop_hint", c.drop_hint),
             ("no_orders", c.no_orders),
             ("nothing_filtered", c.nothing_filtered),
             ("player_left", c.player_left),
@@ -286,7 +418,6 @@ mod tests {
             ("draw_time", c.draw_time),
             ("parse_time", c.parse_time),
             ("startup_time", c.startup_time),
-            ("open_filter", c.open_filter),
             ("read_not_found", c.read_not_found),
             ("read_denied", c.read_denied),
             ("read_other", c.read_other),
@@ -297,6 +428,98 @@ mod tests {
             ("parse_zlib", c.parse_zlib),
             ("parse_malformed", c.parse_malformed),
             ("startup_error", c.startup_error),
+            ("view_durations", c.view_durations),
+            ("tip_duration", c.tip_duration),
+            ("menu_file", c.menu_file),
+            ("menu_study", c.menu_study),
+            ("menu_view", c.menu_view),
+            ("menu_language", c.menu_language),
+            ("menu_help", c.menu_help),
+            ("cmd_new", c.cmd_new),
+            ("cmd_open", c.cmd_open),
+            ("cmd_recent", c.cmd_recent),
+            ("cmd_recent_empty", c.cmd_recent_empty),
+            ("cmd_save", c.cmd_save),
+            ("cmd_save_as", c.cmd_save_as),
+            ("cmd_print", c.cmd_print),
+            ("cmd_print_preview", c.cmd_print_preview),
+            ("cmd_close", c.cmd_close),
+            ("cmd_exit", c.cmd_exit),
+            ("cmd_study_new", c.cmd_study_new),
+            ("cmd_study_open", c.cmd_study_open),
+            ("cmd_study_save", c.cmd_study_save),
+            ("cmd_study_save_as", c.cmd_study_save_as),
+            ("cmd_study_add", c.cmd_study_add),
+            ("cmd_study_close", c.cmd_study_close),
+            ("cmd_view_common", c.cmd_view_common),
+            ("cmd_view_separate", c.cmd_view_separate),
+            ("cmd_vertical", c.cmd_vertical),
+            ("cmd_horizontal", c.cmd_horizontal),
+            ("cmd_durations", c.cmd_durations),
+            ("cmd_time_limit", c.cmd_time_limit),
+            ("cmd_zoom_in", c.cmd_zoom_in),
+            ("cmd_zoom_out", c.cmd_zoom_out),
+            ("cmd_zoom_reset", c.cmd_zoom_reset),
+            ("cmd_shortcuts", c.cmd_shortcuts),
+            ("cmd_about", c.cmd_about),
+            ("not_available", c.not_available),
+            ("shortcuts_title", c.shortcuts_title),
+            ("shortcuts_text", c.shortcuts_text),
+            ("about_text", c.about_text),
+            ("filters", c.filters),
+            ("open_title", c.open_title),
+            ("open_button", c.open_button),
+            ("open_filter_replays", c.open_filter_replays),
+            ("open_filter_all", c.open_filter_all),
+            ("folder_title", c.folder_title),
+            ("folder_button", c.folder_button),
+            ("panel_explorer", c.panel_explorer),
+            ("panel_explorer_tip", c.panel_explorer_tip),
+            ("panel_study", c.panel_study),
+            ("explorer_change_folder", c.explorer_change_folder),
+            ("explorer_refresh", c.explorer_refresh),
+            ("explorer_collapse", c.explorer_collapse),
+            ("explorer_hide", c.explorer_hide),
+            ("explorer_missing", c.explorer_missing),
+            ("explorer_empty", c.explorer_empty),
+            ("folder_count", c.folder_count),
+            ("more_players", c.more_players),
+            ("details_new_window", c.details_new_window),
+            ("details_planned_study", c.details_planned_study),
+            ("study_none", c.study_none),
+            ("study_hint", c.study_hint),
+            ("tab_close", c.tab_close),
+            ("start_subtitle", c.start_subtitle),
+            ("start_recent", c.start_recent),
+            ("start_recent_empty", c.start_recent_empty),
+            ("start_begin", c.start_begin),
+            ("start_open", c.start_open),
+            ("start_open_hint", c.start_open_hint),
+            ("start_browse", c.start_browse),
+            ("start_new_bo", c.start_new_bo),
+            ("start_new_bo_hint", c.start_new_bo_hint),
+            ("start_open_study", c.start_open_study),
+            ("start_open_study_hint", c.start_open_study_hint),
+            ("start_new_study", c.start_new_study),
+            ("start_new_study_hint", c.start_new_study_hint),
+            ("start_drop", c.start_drop),
+            ("soon", c.soon),
+            ("cmd_change_folder", c.cmd_change_folder),
+            ("cmd_new_window", c.cmd_new_window),
+            ("cmd_explorer", c.cmd_explorer),
+            ("cmd_refresh", c.cmd_refresh),
+            ("open_filter_known", c.open_filter_known),
+            ("open_filter_bo", c.open_filter_bo),
+            ("save_title", c.save_title),
+            ("save_button", c.save_button),
+            ("save_whose", c.save_whose),
+            ("saved", c.saved),
+            ("save_error", c.save_error),
+            ("bo_not_bo", c.bo_not_bo),
+            ("bo_newer", c.bo_newer),
+            ("bo_bad_step", c.bo_bad_step),
+            ("bo_unknown_item", c.bo_unknown_item),
+            ("bo_steps", c.bo_steps),
         ]
     }
 
@@ -315,15 +538,6 @@ mod tests {
                 assert!(!text.trim().is_empty(), "{}: empty message {key}", lang.code());
                 assert_eq!(placeholders(en), placeholders(text), "{}: placeholders of {key}", lang.code());
             }
-        }
-    }
-
-    #[test]
-    fn open_filters_are_well_formed() {
-        for lang in Lang::ALL {
-            let f = lang.catalog().open_filter;
-            assert!(f.ends_with("\0\0"), "{}: filter must end with two NULs", lang.code());
-            assert_eq!(f.trim_end_matches('\0').split('\0').count() % 2, 0, "{}: filter pairs", lang.code());
         }
     }
 

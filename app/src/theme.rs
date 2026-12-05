@@ -8,6 +8,10 @@ use crate::layout::Category;
 pub const BG: u32 = 0x0d1117;
 /// Header, footer and empty-state panels.
 pub const PANEL: u32 = 0x161b22;
+/// Activity bar (the panel buttons on the far left).
+pub const ACTIVITY: u32 = 0x0a0d12;
+/// Folder icons.
+pub const FOLDER: u32 = 0xd7ba7d;
 /// Card and button background.
 pub const CARD: u32 = 0x1a212c;
 /// Card and button background under the pointer.

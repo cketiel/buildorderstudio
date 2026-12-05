@@ -1,0 +1,185 @@
+//! Settings kept between sessions, and the folders the application uses.
+//!
+//! They live in `%APPDATA%\BuildBase\settings.ini`, a plain `key=value` text
+//! file. A missing or damaged file just means the defaults; unknown keys are
+//! ignored, so older and newer versions can share it.
+
+use std::path::{Path, PathBuf};
+
+use windows::Win32::System::Com::CoTaskMemFree;
+use windows::Win32::UI::Shell::{FOLDERID_Documents, FOLDERID_RoamingAppData, KF_FLAG_DEFAULT, SHGetKnownFolderPath};
+use windows::core::GUID;
+
+use crate::i18n::Lang;
+use crate::strings as s;
+
+/// Most files kept in the recent files list.
+pub const MAX_RECENT: usize = 10;
+/// Width of the side panel the first time.
+pub const SIDEBAR_W: f32 = 280.0;
+
+/// Panels of the side bar.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Panel {
+    /// Folders and files on disk.
+    Explorer,
+    /// The open study.
+    Study,
+}
+
+#[derive(Clone, Debug)]
+pub struct Settings {
+    /// Folder of the replays; `None` = StarCraft's own (see [`default_replays_dir`]).
+    pub replays_dir: Option<PathBuf>,
+    pub sidebar_visible: bool,
+    pub sidebar_w: f32,
+    pub panel: Panel,
+    /// Language chosen in the Language menu.
+    pub lang: Option<Lang>,
+    /// Recently opened files, most recent first.
+    pub recent: Vec<PathBuf>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self { replays_dir: None, sidebar_visible: true, sidebar_w: SIDEBAR_W, panel: Panel::Explorer, lang: None, recent: Vec::new() }
+    }
+}
+
+/// A Windows known folder (Documents, AppData…), wherever the user has it:
+/// moved to another drive or kept in OneDrive.
+fn known_folder(id: &GUID) -> Option<PathBuf> {
+    unsafe {
+        let p = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).ok()?;
+        let path = p.to_string().ok().map(PathBuf::from);
+        CoTaskMemFree(Some(p.0 as *const _));
+        path
+    }
+}
+
+/// Where StarCraft saves replays: `Documents\StarCraft\Maps\Replays`, under
+/// the Documents folder of whoever runs the application.
+pub fn default_replays_dir() -> PathBuf {
+    known_folder(&FOLDERID_Documents).unwrap_or_default().join("StarCraft").join("Maps").join("Replays")
+}
+
+/// The user's library: `Documents\BuildBase`, with the build orders and
+/// studies BuildBase saves.
+pub fn library_dir() -> PathBuf {
+    known_folder(&FOLDERID_Documents).unwrap_or_default().join(s::APP_NAME)
+}
+
+/// Where build orders are saved by default.
+pub fn build_orders_dir() -> PathBuf {
+    library_dir().join("Build orders")
+}
+
+/// Path of the settings file. `BUILDBASE_SETTINGS` points elsewhere, so
+/// scripts (captures, benchmarks) leave the user's own settings alone.
+fn file() -> Option<PathBuf> {
+    if let Some(p) = std::env::var_os("BUILDBASE_SETTINGS") {
+        return Some(PathBuf::from(p));
+    }
+    Some(known_folder(&FOLDERID_RoamingAppData)?.join(s::APP_NAME).join("settings.ini"))
+}
+
+impl Settings {
+    /// The replays folder in use.
+    pub fn replays_dir(&self) -> PathBuf {
+        self.replays_dir.clone().unwrap_or_else(default_replays_dir)
+    }
+
+    /// Reads the settings, or returns the defaults.
+    pub fn load() -> Self {
+        file().and_then(|f| std::fs::read_to_string(f).ok()).map(|text| Self::parse(&text)).unwrap_or_default()
+    }
+
+    /// Reads the settings from the text of the file.
+    fn parse(text: &str) -> Self {
+        let mut st = Self::default();
+        // A file saved by an editor may start with a byte order mark.
+        for line in text.trim_start_matches('\u{feff}').lines() {
+            let Some((key, value)) = line.split_once('=') else { continue };
+            let value = value.trim();
+            match key.trim() {
+                "replays_dir" if !value.is_empty() => st.replays_dir = Some(PathBuf::from(value)),
+                "sidebar_visible" => st.sidebar_visible = value != "0",
+                "sidebar_width" => st.sidebar_w = value.parse().unwrap_or(SIDEBAR_W),
+                "panel" => st.panel = if value == "study" { Panel::Study } else { Panel::Explorer },
+                "language" => st.lang = Lang::from_code(value),
+                "recent" if st.recent.len() < MAX_RECENT && !value.is_empty() => st.recent.push(PathBuf::from(value)),
+                _ => {}
+            }
+        }
+        st
+    }
+
+    /// Text of the settings file.
+    fn to_text(&self) -> String {
+        let mut out = String::from("; BuildBase settings\n");
+        if let Some(d) = &self.replays_dir {
+            out += &format!("replays_dir={}\n", d.display());
+        }
+        out += &format!("sidebar_visible={}\n", self.sidebar_visible as u8);
+        out += &format!("sidebar_width={:.0}\n", self.sidebar_w);
+        out += &format!("panel={}\n", if self.panel == Panel::Study { "study" } else { "explorer" });
+        if let Some(l) = self.lang {
+            out += &format!("language={}\n", l.code());
+        }
+        for r in &self.recent {
+            out += &format!("recent={}\n", r.display());
+        }
+        out
+    }
+
+    /// Writes the settings. Failing is not serious: the next session starts
+    /// with the defaults.
+    pub fn save(&self) {
+        let Some(f) = file() else { return };
+        if let Some(dir) = f.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = std::fs::write(f, self.to_text());
+    }
+
+    /// Puts a file first in the recent files list.
+    pub fn add_recent(&mut self, path: &Path) {
+        self.recent.retain(|p| !same_path(p, path));
+        self.recent.insert(0, path.to_path_buf());
+        self.recent.truncate(MAX_RECENT);
+    }
+}
+
+/// Tells whether two paths name the same file (Windows paths ignore case).
+pub fn same_path(a: &Path, b: &Path) -> bool {
+    a.as_os_str().to_string_lossy().eq_ignore_ascii_case(&b.as_os_str().to_string_lossy())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn round_trip() {
+        let mut st = Settings { sidebar_visible: false, sidebar_w: 333.0, panel: Panel::Study, lang: Some(Lang::Es), ..Default::default() };
+        st.replays_dir = Some(PathBuf::from(r"D:\Replays"));
+        st.add_recent(Path::new(r"C:\a.rep"));
+        st.add_recent(Path::new(r"C:\b.rep"));
+        st.add_recent(Path::new(r"c:\A.REP"));
+        let back = Settings::parse(&st.to_text());
+        assert_eq!(back.replays_dir, st.replays_dir);
+        assert!(!back.sidebar_visible);
+        assert_eq!(back.sidebar_w, 333.0);
+        assert_eq!(back.panel, Panel::Study);
+        assert_eq!(back.lang, Some(Lang::Es));
+        assert_eq!(back.recent, vec![PathBuf::from(r"c:\A.REP"), PathBuf::from(r"C:\b.rep")]);
+    }
+
+    #[test]
+    fn damaged_file_gives_defaults() {
+        let st = Settings::parse("nonsense\nsidebar_width=abc\n=\n");
+        assert_eq!(st.sidebar_w, SIDEBAR_W);
+        assert!(st.sidebar_visible);
+        assert_eq!(Settings::parse("\u{feff}sidebar_width=300\n").sidebar_w, 300.0);
+    }
+}

@@ -51,13 +51,36 @@ está en la [hoja de ruta](#hoja-de-ruta).
 
 - **Todas las versiones de replay**: clásicas hasta 1.16 (PKWARE DCL), Remastered 1.18–1.20 (zlib) y
   1.21 o posteriores (`seRS`).
-- **Dos vistas**: una línea de tiempo común, con un jugador a cada lado del eje, y columnas separadas
-  (también para partidas de más de dos jugadores).
-- **Filtros** de trabajadores, unidades, edificios, investigación y órdenes canceladas, y límite de
-  tiempo.
-- **Detalle de cada orden** al pasar el ratón: momento y fotograma, fin estimado, suministro, coste y
-  comando de origen.
-- **Un solo ejecutable** de unos 750 KB: sin instalador, sin runtime y sin DLL propias.
+- **Línea de tiempo común**, vertical u horizontal, con un jugador a cada lado del eje. Empieza en el
+  0:00 sin dejar hueco antes de la primera orden, marca cada minuto con una línea discontinua e indica
+  en el eje el momento exacto de cada orden, con el tiempo de juego y el fotograma: `0:50 (1197)`.
+- **Columnas separadas**, una por jugador (también para partidas de más de dos jugadores).
+- **Un espacio de trabajo al estilo de Visual Studio**: un explorador de archivos que abre la carpeta de
+  replays de StarCraft (esté donde esté tu carpeta Documentos, también en OneDrive), los detalles del
+  replay seleccionado con un botón **Abrir en el visor**, una barra lateral que se puede redimensionar y
+  ocultar, una pestaña por cada replay abierto y una página de inicio con los archivos recientes.
+- **Tarjetas compactas**, todas del ancho que necesita el texto más largo del replay, con el color de su
+  jugador, una pequeña forma para el tipo de elemento (anillo = trabajador, punto = unidad, cuadrado =
+  edificio, cuadrado hueco = tecnología, galón = mejora) y **un número en el icono** que dice cuál es: la
+  segunda Gateway, el tercer Zealot. Cuentan las unidades iniciales, así que el primer Nexus que se
+  ordena es el número 2.
+- **Duraciones** a petición, con el color del tipo de elemento: una línea discontinua mientras se
+  construye y un rombo donde termina.
+- **Filtros** de trabajadores (ocultos por defecto), unidades, edificios, investigación y órdenes
+  canceladas, y límite de tiempo. Cuando falta sitio, la barra agrupa sus controles en botones
+  desplegables, así que siempre están todos.
+- **Detalle de cada orden** al pasar el ratón: momento y fotograma, duración, fin estimado,
+  suministro, coste y comando de origen.
+- **Archivos de build order (`.bo`)**: **Archivo → Guardar como…** guarda el build order de un jugador
+  de un replay como un pequeño archivo de texto que se puede leer, comparar y compartir, y los `.bo` se
+  abren en su propia pestaña como los replays. Por defecto se guardan en tu biblioteca,
+  `Documentos\BuildBase\Build orders`, que el explorador muestra debajo de la carpeta de replays. El
+  formato está descrito en [docs/FILE-FORMATS.md](docs/FILE-FORMATS.md) (en inglés).
+- **Menús** de archivo, estudio, vista, idioma y ayuda. Editar, imprimir y los estudios ya tienen su
+  sitio en los menús y llegarán más adelante.
+- **Recuerda** el idioma, la carpeta de replays, la barra lateral y los archivos recientes entre
+  sesiones.
+- **Un solo ejecutable** de unos 980 KB: sin instalador, sin runtime y sin DLL propias.
 - **Rápido**: muestra un replay en menos de 100 ms, lo lee en alrededor de medio milisegundo y se
   desplaza con fluidez en todos los replays probados. Las cifras están en
   [docs/METRICS.md](docs/METRICS.md) (en inglés).
@@ -74,8 +97,17 @@ Para usarlo basta con Windows 10 u 11 de 64 bits. No hay que instalar nada más.
 
 ## Uso
 
-Arrastra un replay a la ventana, pulsa `Ctrl+O` o usa **Abrir con…** desde el Explorador de archivos.
-También se puede pasar el replay en la línea de comandos:
+BuildBase se abre en una página de inicio, con el explorador a la izquierda mostrando la carpeta de
+replays de StarCraft. Al seleccionar un replay se ven sus detalles (mapa, enfrentamiento, duración,
+fecha y jugadores); con doble clic, `Intro` o **Abrir en el visor** se abre en una pestaña.
+**Archivo → Cambiar la carpeta de replays…** muestra otra carpeta.
+
+Para quedarte con el build order de un jugador, usa **Archivo → Guardar como…** (`Ctrl+Mayús+S`) y elige
+el jugador: se guarda como archivo `.bo`, que se abre igual que un replay, desde el explorador, con
+`Ctrl+O` o por la línea de comandos.
+
+También puedes pulsar `Ctrl+O` para abrir un replay de cualquier sitio, arrastrar replays a la ventana,
+usar **Abrir con…** desde el Explorador de archivos o pasarlos en la línea de comandos:
 
 ```powershell
 buildbase.exe "C:\Replays\partida.rep"
@@ -86,18 +118,28 @@ buildbase.exe "C:\Replays\partida.rep"
 | Acción | Atajo |
 | --- | --- |
 | Cambiar entre la vista común y la separada | `V` |
+| Línea de tiempo vertical u horizontal | `O` |
 | Mostrar u ocultar trabajadores, unidades, edificios, investigación | `W`, `U`, `B`, `R` |
 | Mostrar las órdenes canceladas | `C` |
+| Mostrar las duraciones | `D` |
 | Límite de tiempo (4, 6, 8, 10 o 15 minutos) | `T` |
 | Mostrar u ocultar un jugador | `1`–`8` |
 | Dejar solo ese filtro o jugador | `Ctrl` + clic |
 | Zoom | `Ctrl` + rueda, `+`, `-`, `0` |
 | Desplazarse | Rueda, flechas, `RePág`, `AvPág`, `Inicio`, `Fin` |
-| Abrir un replay | `Ctrl+O` |
+| Abrir un replay o un build order, cerrar su pestaña | `Ctrl+O`, `Ctrl+W` |
+| Guardar el build order de un jugador como `.bo` | `Ctrl+Mayús+S` |
+| Pestaña siguiente o anterior | `Ctrl+Tab`, `Ctrl+Mayús+Tab` |
+| Mostrar u ocultar el explorador | `Ctrl+B` |
+| Moverse por el explorador, abrir el archivo | Flechas, `Intro` (o doble clic) |
+| Actualizar el explorador | `F5` |
+| Abrir los menús | `F10`, `Alt` + la letra del menú |
+| Lista de atajos | `F1` |
 
 ### Idioma
 
-La interfaz usa el idioma de Windows si está disponible y, si no, el inglés. Para elegirlo a mano:
+La interfaz usa el idioma de Windows si está disponible y, si no, el inglés. El menú **Idioma** lo
+cambia en cualquier momento. Para elegirlo al arrancar:
 
 ```powershell
 buildbase.exe --lang es "C:\Replays\partida.rep"
@@ -194,7 +236,7 @@ buildbase/
 │  └─ examples/       Herramientas de línea de comandos: build, header y bench
 ├─ app/               Aplicación de Windows: Win32 + Direct2D + DirectWrite
 │  ├─ build.rs        Icono, información de versión y manifiesto incrustados en el ejecutable
-│  └─ src/            app, window, layout, view, gfx, icons, i18n, strings y theme
+│  └─ src/            app, window, shell, explorer, settings, menu, layout, view, gfx, icons, i18n, strings y theme
 ├─ assets/            Icono de la aplicación y atlas de iconos de las unidades
 ├─ docs/              Arquitectura, corpus de prueba, mediciones y capturas
 ├─ scripts/           Generación de recursos, mediciones y capturas (PowerShell)
@@ -215,7 +257,7 @@ cargo run --release -p rep-core --example header -- tests\corpus\scr121_1v1_pvz_
 | `scripts\fetch-corpus.ps1` | Descarga los replays de prueba de sus fuentes originales |
 | `scripts\measure.ps1` | Mide el tamaño, el arranque, la memoria y la lectura de replays |
 | `scripts\bench-render.ps1` | Mide los fotogramas por segundo recorriendo todo el corpus |
-| `scripts\capture-window.ps1` | Abre un replay y guarda una captura de la ventana |
+| `scripts\capture-window.ps1` | Abre un replay (o la página de inicio) y guarda una captura de la ventana |
 | `scripts\make-icons.ps1` | Regenera el atlas de iconos y `app/src/icon_map.rs` |
 | `scripts\make-app-icon.ps1` | Dibuja el icono de la aplicación |
 | `scripts\make-reference.ps1` | Regenera la salida de referencia de screp para los tests |
@@ -246,12 +288,16 @@ cargo test --workspace
 
 - [x] Lector de replays de todas las versiones, de 1.08 a Remastered 1.21+
 - [x] Vistas común y separada, filtros, zoom y detalle de las órdenes
-- [x] Interfaz en inglés y español
+- [x] Línea de tiempo horizontal, momentos exactos en el eje, rejilla de minutos y duraciones
+- [x] Estructura de menús para build orders, estudios, impresión e idioma
+- [x] Interfaz en inglés y español, con menú de idioma
 - [ ] Interfaz y README en coreano
-- [ ] Selector de idioma en la interfaz, recordado entre sesiones
+- [x] Espacio de trabajo: explorador de archivos, detalles del replay seleccionado, pestañas y página de inicio
+- [x] Recordar el idioma, la carpeta de replays y la barra lateral entre sesiones
+- [ ] Recordar la configuración de la vista entre sesiones
 - [ ] Nombres de unidades y mejoras traducidos
 - [ ] Versiones ya compiladas
-- [ ] Guardar y abrir build orders en el formato propio `.bo`
+- [x] Guardar y abrir build orders en el formato propio `.bo`
 - [ ] Editar build orders y crearlos desde cero
 - [ ] Vista de impresión
 - [ ] Estudios: repertorios de build orders organizados por raza y enfrentamiento

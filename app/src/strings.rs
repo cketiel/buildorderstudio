@@ -50,11 +50,6 @@ pub fn player_left(clock: &str) -> String {
     fill(tr().player_left, &[&clock])
 }
 
-/// Card detail line in narrow columns. Language-neutral.
-pub fn card_detail_short(clock: &str, supply: u16, cap: u16) -> String {
-    format!("{clock}  ·  {supply}/{cap}")
-}
-
 /// Card detail line.
 pub fn card_detail(clock: &str, supply: u16, cap: u16) -> String {
     fill(tr().card_detail, &[&clock, &supply, &cap])
@@ -97,6 +92,80 @@ pub fn source(s: Source) -> &'static str {
         Source::BuildingMorph => t.source_building_morph,
         Source::Research => t.source_research,
         Source::Merge => t.source_merge,
+    }
+}
+
+/// Time an item takes, as `m:ss`. Language-neutral.
+pub fn duration(seconds: u32) -> String {
+    minutes(seconds)
+}
+
+/// Exact moment of an order on the axis: game time and frame. Language-neutral.
+pub fn exact_time(clock: &str, frame: u32) -> (String, String) {
+    (clock.to_owned(), format!("({frame})"))
+}
+
+// --- Menus and dialogs --------------------------------------------------------
+
+/// The About command, with the application name.
+pub fn about_command() -> String {
+    fill(tr().cmd_about, &[&APP_NAME])
+}
+
+/// Notice for a command that is not ready yet.
+pub fn not_available(command: &str) -> String {
+    fill(tr().not_available, &[&command])
+}
+
+/// Text of the About box.
+pub fn about_text() -> String {
+    fill(tr().about_text, &[&APP_NAME, &env!("CARGO_PKG_VERSION")])
+}
+
+// --- Explorer -----------------------------------------------------------------
+
+/// The explorer's root folder does not exist.
+pub fn explorer_missing(path: &str) -> String {
+    fill(tr().explorer_missing, &[&path])
+}
+
+/// Number of entries of a folder.
+pub fn folder_count(n: usize) -> String {
+    fill(tr().folder_count, &[&n])
+}
+
+/// Players of a replay beyond those listed.
+pub fn more_players(n: usize) -> String {
+    fill(tr().more_players, &[&n])
+}
+
+/// Matchup and length of a replay, as the explorer's details show them.
+/// Language-neutral.
+pub fn replay_summary(matchup: &str, length: &str) -> String {
+    format!("{matchup}  ·  {length}")
+}
+
+/// A moment (seconds since the Unix epoch) as a short local date and time,
+/// written the way the interface language does.
+pub fn local_date(unix: u64) -> String {
+    use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
+    use windows::Win32::Globalization::{DATE_SHORTDATE, GetDateFormatEx, GetTimeFormatEx, TIME_NOSECONDS};
+    use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
+    use windows::core::HSTRING;
+    // FILETIME counts 100 ns intervals since 1601.
+    let ticks = (unix + 11_644_473_600) * 10_000_000;
+    let ft = FILETIME { dwLowDateTime: ticks as u32, dwHighDateTime: (ticks >> 32) as u32 };
+    let locale = HSTRING::from(i18n::active().locale());
+    unsafe {
+        let (mut utc, mut local) = (SYSTEMTIME::default(), SYSTEMTIME::default());
+        if FileTimeToSystemTime(&ft, &mut utc).is_err() || SystemTimeToTzSpecificLocalTime(None, &utc, &mut local).is_err() {
+            return String::new();
+        }
+        let mut date = [0u16; 64];
+        let mut time = [0u16; 64];
+        let dn = GetDateFormatEx(&locale, DATE_SHORTDATE, Some(&local), None, Some(&mut date), None).max(1) as usize - 1;
+        let tn = GetTimeFormatEx(&locale, TIME_NOSECONDS, Some(&local), None, Some(&mut time)).max(1) as usize - 1;
+        format!("{}  {}", String::from_utf16_lossy(&date[..dn]), String::from_utf16_lossy(&time[..tn]))
     }
 }
 
@@ -160,4 +229,31 @@ pub fn file_error(file_name: &str, message: &str) -> String {
 /// Message box shown when the window cannot be created.
 pub fn startup_error(e: &dyn std::fmt::Display) -> String {
     fill(tr().startup_error, &[&APP_NAME, e])
+}
+
+/// Notice after saving a file.
+pub fn saved(file_name: &str) -> String {
+    fill(tr().saved, &[&file_name])
+}
+
+/// A file that could not be saved.
+pub fn save_error(file_name: &str, e: &std::io::Error) -> String {
+    fill(tr().save_error, &[&file_name, e])
+}
+
+/// Why a `.bo` file could not be read.
+pub fn bo_error(e: &crate::bo::Error) -> String {
+    use crate::bo::Error;
+    let t = tr();
+    match e {
+        Error::NotBuildOrder => t.bo_not_bo.to_owned(),
+        Error::NewerVersion(v) => fill(t.bo_newer, &[v]),
+        Error::BadStep(line) => fill(t.bo_bad_step, &[line]),
+        Error::UnknownItem(line, name) => fill(t.bo_unknown_item, &[line, name]),
+    }
+}
+
+/// Number of steps of a build order.
+pub fn bo_steps(n: usize) -> String {
+    fill(tr().bo_steps, &[&n])
 }

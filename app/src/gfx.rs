@@ -30,14 +30,21 @@ pub fn rect(left: f32, top: f32, right: f32, bottom: f32) -> D2D_RECT_F {
 /// Text formats used by the interface.
 pub struct Fonts {
     pub title: IDWriteTextFormat,
-    pub title_center: IDWriteTextFormat,
     pub body: IDWriteTextFormat,
     pub bold: IDWriteTextFormat,
     pub bold_right: IDWriteTextFormat,
     pub small: IDWriteTextFormat,
     pub small_right: IDWriteTextFormat,
     pub small_center: IDWriteTextFormat,
+    pub mono: IDWriteTextFormat,
     pub mono_center: IDWriteTextFormat,
+    /// Item numbers on the card icons.
+    pub badge: IDWriteTextFormat,
+    /// Panel titles ("EXPLORER").
+    pub section: IDWriteTextFormat,
+    /// Interface icons (Segoe MDL2 Assets), at two sizes.
+    pub icons: IDWriteTextFormat,
+    pub icons_big: IDWriteTextFormat,
 }
 
 /// Resources tied to the window surface, recreated if the device is lost.
@@ -142,6 +149,8 @@ pub struct Gfx {
     texts: std::cell::RefCell<TextCache>,
     factory: ID2D1Factory1,
     pub fonts: Fonts,
+    /// Stroke style of dashed lines.
+    dash: ID2D1StrokeStyle,
     pub surface: Option<Surface>,
     dpi: f32,
 }
@@ -169,27 +178,64 @@ fn text_format(
     }
 }
 
+/// Creates every text format of the interface.
+fn make_fonts(dw: &IDWriteFactory) -> Result<Fonts> {
+    let ui = w!("Segoe UI Variable Text");
+    let mono = w!("Cascadia Mono");
+    let (lead, trail, center) = (DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_TEXT_ALIGNMENT_CENTER);
+    let (normal, semi) = (DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    Ok(Fonts {
+        title: text_format(dw, w!("Segoe UI Variable Display"), 20.0, semi, lead)?,
+        body: text_format(dw, ui, 13.0, normal, lead)?,
+        bold: text_format(dw, ui, 13.0, semi, lead)?,
+        bold_right: text_format(dw, ui, 13.0, semi, trail)?,
+        small: text_format(dw, ui, 11.5, normal, lead)?,
+        small_right: text_format(dw, ui, 11.5, normal, trail)?,
+        small_center: text_format(dw, ui, 11.5, normal, center)?,
+        mono: text_format(dw, mono, 11.0, normal, lead)?,
+        mono_center: text_format(dw, mono, 11.0, normal, center)?,
+        badge: text_format(dw, ui, 10.0, DWRITE_FONT_WEIGHT_BOLD, center)?,
+        section: text_format(dw, ui, 11.0, semi, lead)?,
+        icons: text_format(dw, icon_family(dw), 12.0, normal, center)?,
+        icons_big: text_format(dw, icon_family(dw), 18.0, normal, center)?,
+    })
+}
+
+/// Icon font: Segoe Fluent Icons where it exists (Windows 11), otherwise
+/// Segoe MDL2 Assets (Windows 10).
+fn icon_family(dw: &IDWriteFactory) -> PCWSTR {
+    let fluent = w!("Segoe Fluent Icons");
+    let found = unsafe {
+        let mut collection = None;
+        dw.GetSystemFontCollection(&mut collection, false).is_ok()
+            && collection.is_some_and(|c| {
+                let (mut index, mut exists) = (0u32, windows::core::BOOL(0));
+                c.FindFamilyName(fluent, &mut index, &mut exists).is_ok() && exists.as_bool()
+            })
+    };
+    if found { fluent } else { w!("Segoe MDL2 Assets") }
+}
+
 impl Gfx {
     /// Creates the factories and fonts. The surface is created on the first paint.
     pub fn new(dpi: f32, pending: PendingDevice) -> Result<Self> {
         unsafe {
             let factory: ID2D1Factory1 = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?;
             let dw: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?;
-            let ui = w!("Segoe UI Variable Text");
-            let (lead, trail, center) = (DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_TEXT_ALIGNMENT_CENTER);
-            let (normal, semi) = (DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-            let fonts = Fonts {
-                title: text_format(&dw, w!("Segoe UI Variable Display"), 20.0, semi, lead)?,
-                title_center: text_format(&dw, w!("Segoe UI Variable Display"), 20.0, semi, center)?,
-                body: text_format(&dw, ui, 13.0, normal, lead)?,
-                bold: text_format(&dw, ui, 13.0, semi, lead)?,
-                bold_right: text_format(&dw, ui, 13.0, semi, trail)?,
-                small: text_format(&dw, ui, 11.5, normal, lead)?,
-                small_right: text_format(&dw, ui, 11.5, normal, trail)?,
-                small_center: text_format(&dw, ui, 11.5, normal, center)?,
-                mono_center: text_format(&dw, w!("Cascadia Mono"), 11.0, normal, center)?,
-            };
-            Ok(Self { pending: Some(pending), dw, texts: Default::default(), factory, fonts, surface: None, dpi })
+            let fonts = make_fonts(&dw)?;
+            // Dashes and gaps are in multiples of the line width.
+            let props = D2D1_STROKE_STYLE_PROPERTIES1 { dashStyle: D2D1_DASH_STYLE_CUSTOM, ..Default::default() };
+            let dash = factory.CreateStrokeStyle(&props, Some(&[3.0, 3.0]))?.into();
+            Ok(Self { pending: Some(pending), dw, texts: Default::default(), factory, fonts, dash, surface: None, dpi })
+        }
+    }
+
+    /// Recreates the text formats, for a new interface language (its locale
+    /// guides font fallback and shaping).
+    pub fn reload_fonts(&mut self) {
+        if let Ok(fonts) = make_fonts(&self.dw) {
+            self.fonts = fonts;
+            *self.texts.borrow_mut() = TextCache::default();
         }
     }
 
@@ -211,7 +257,7 @@ impl Gfx {
 
     /// Drawing helpers for the current frame (`None` without a surface).
     pub fn painter(&self) -> Option<Painter<'_>> {
-        Some(Painter { s: self.surface.as_ref()?, dw: &self.dw, texts: &self.texts })
+        Some(Painter { s: self.surface.as_ref()?, dw: &self.dw, texts: &self.texts, dash: &self.dash })
     }
 
     /// Applies a new monitor DPI and rescales the icons.
@@ -371,6 +417,7 @@ pub struct Painter<'a> {
     pub s: &'a Surface,
     dw: &'a IDWriteFactory,
     texts: &'a std::cell::RefCell<TextCache>,
+    dash: &'a ID2D1StrokeStyle,
 }
 
 impl Painter<'_> {
@@ -404,6 +451,33 @@ impl Painter<'_> {
         }
     }
 
+    /// Draws a dashed line.
+    pub fn dashed(&self, x0: f32, y0: f32, x1: f32, y1: f32, color: D2D1_COLOR_F, width: f32) {
+        unsafe {
+            self.s.brush.SetColor(&color);
+            self.s.target.DrawLine(
+                windows_numerics::Vector2 { X: x0, Y: y0 },
+                windows_numerics::Vector2 { X: x1, Y: y1 },
+                &self.s.brush,
+                width,
+                self.dash,
+            );
+        }
+    }
+
+    /// Outlines a circle.
+    pub fn ring(&self, x: f32, y: f32, radius: f32, color: D2D1_COLOR_F, width: f32) {
+        unsafe {
+            self.s.brush.SetColor(&color);
+            self.s.target.DrawEllipse(
+                &D2D1_ELLIPSE { point: windows_numerics::Vector2 { X: x, Y: y }, radiusX: radius, radiusY: radius },
+                &self.s.brush,
+                width,
+                None,
+            );
+        }
+    }
+
     /// Fills a circle.
     pub fn circle(&self, x: f32, y: f32, radius: f32, color: D2D1_COLOR_F) {
         unsafe {
@@ -413,6 +487,32 @@ impl Painter<'_> {
                 &self.s.brush,
             );
         }
+    }
+
+    /// Fills a diamond (a square standing on a corner) centred at a point.
+    pub fn diamond(&self, x: f32, y: f32, radius: f32, color: D2D1_COLOR_F) {
+        unsafe {
+            let mut previous = windows_numerics::Matrix3x2::default();
+            self.s.target.GetTransform(&mut previous);
+            // A 45° rotation about (x, y), then the current transform.
+            let (c, s) = (std::f32::consts::FRAC_1_SQRT_2, std::f32::consts::FRAC_1_SQRT_2);
+            let local = windows_numerics::Matrix3x2 { M11: c, M12: s, M21: -s, M22: c, M31: x - c * x + s * y, M32: y - s * x - c * y };
+            self.s.target.SetTransform(&(local * previous));
+            let h = radius * std::f32::consts::FRAC_1_SQRT_2;
+            self.s.brush.SetColor(&color);
+            self.s.target.FillRectangle(&rect(x - h, y - h, x + h, y + h), &self.s.brush);
+            self.s.target.SetTransform(&previous);
+        }
+    }
+
+    /// Moves the origin of everything drawn next to (`dx`, `dy`).
+    pub fn translate(&self, dx: f32, dy: f32) {
+        unsafe { self.s.target.SetTransform(&windows_numerics::Matrix3x2::translation(dx, dy)) };
+    }
+
+    /// Puts the origin back at the window's top-left corner.
+    pub fn reset_transform(&self) {
+        unsafe { self.s.target.SetTransform(&windows_numerics::Matrix3x2::identity()) };
     }
 
     /// Clips drawing to a rectangle until [`Painter::unclip`].

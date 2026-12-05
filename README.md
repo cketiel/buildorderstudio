@@ -50,11 +50,33 @@ link each line to the professional games that played it. See the [roadmap](#road
 
 - **Every replay version**: classic up to 1.16 (PKWARE DCL), Remastered 1.18–1.20 (zlib) and 1.21 or
   later (`seRS`).
-- **Two views**: a shared timeline with one player on each side of the axis, and separate columns
-  (also for games with more than two players).
-- **Filters** for workers, units, buildings, research and cancelled orders, plus a time limit.
-- **Order details** on hover: time and frame, estimated completion, supply, cost and source command.
-- **A single executable** of about 750 KB: no installer, no runtime and no DLLs of its own.
+- **Shared timeline**, vertical or horizontal, with one player on each side of the axis. It starts at
+  0:00 with no empty space before the first order, marks every minute with a dashed line, and shows
+  each order's exact moment on the axis as game time and frame, such as `0:50 (1197)`.
+- **Separate columns**, one per player (also for games with more than two players).
+- **A workspace in the manner of Visual Studio**: a file explorer that opens on StarCraft's replays
+  folder (wherever Windows keeps your Documents, OneDrive included), the details of the selected replay
+  with an **Open in viewer** button, a resizable side bar that can be hidden, one tab per open replay
+  and a start page with the recent files.
+- **Compact cards**, all as wide as the replay's longest text needs, in their player's colour, with a
+  small shape for the kind of item (ring = worker, dot = unit, square = building, outlined square =
+  technology, chevron = upgrade) and **a number on the icon** that tells which one it is: the second
+  Gateway, the third Zealot. The starting units count, so the first Nexus ordered is number 2.
+- **Durations** on demand, in the colour of the kind of item: a dashed line while it is being made and a
+  diamond where it is done.
+- **Filters** for workers (hidden by default), units, buildings, research and cancelled orders, plus a
+  time limit. When the toolbar is short of room it groups its controls into drop-down buttons, so they
+  are all always there.
+- **Order details** on hover: time and frame, duration, estimated completion, supply, cost and source
+  command.
+- **Build order files (`.bo`)**: **File → Save as…** keeps one player's build order from a replay as a
+  small text file you can read, compare and share, and `.bo` files open in their own tab like replays.
+  They are saved by default in your library, `Documents\BuildBase\Build orders`, which the explorer
+  shows below the replays folder. The format is described in [docs/FILE-FORMATS.md](docs/FILE-FORMATS.md).
+- **Menus** for files, studies, view, language and help. Editing, printing and studies have their place
+  in the menus and will follow.
+- **Remembers** the language, the replays folder, the side bar and the recent files between sessions.
+- **A single executable** of about 980 KB: no installer, no runtime and no DLLs of its own.
 - **Fast**: a replay on screen in under 100 ms, parsed in about half a millisecond, and smooth
   scrolling on every replay tested. See [docs/METRICS.md](docs/METRICS.md).
 - **Multilingual**: English and Spanish, with more languages on the way.
@@ -69,8 +91,16 @@ Requirements to run it: Windows 10 or 11, 64-bit. Nothing else needs to be insta
 
 ## Usage
 
-Drag a replay onto the window, press `Ctrl+O`, or use **Open with…** from File Explorer. You can also
-pass the replay on the command line:
+BuildBase opens on a start page, with the explorer on the left showing StarCraft's replays folder.
+Selecting a replay shows its details (map, matchup, length, date and players); double click it, press
+`Enter` or use **Open in viewer** to open it in a tab. **File → Change the replays folder…** shows
+another folder.
+
+To keep a player's build order, use **File → Save as…** (`Ctrl+Shift+S`) and choose the player: it is
+saved as a `.bo` file, which opens like a replay, from the explorer, `Ctrl+O` or the command line.
+
+You can also press `Ctrl+O` to open a replay from anywhere, drag replays onto the window, use
+**Open with…** from File Explorer, or pass them on the command line:
 
 ```powershell
 buildbase.exe "C:\Replays\game.rep"
@@ -81,19 +111,28 @@ buildbase.exe "C:\Replays\game.rep"
 | Action | Shortcut |
 | --- | --- |
 | Switch between the shared and separate views | `V` |
+| Vertical or horizontal timeline | `O` |
 | Show or hide workers, units, buildings, research | `W`, `U`, `B`, `R` |
 | Show cancelled orders | `C` |
+| Show durations | `D` |
 | Time limit (4, 6, 8, 10 or 15 minutes) | `T` |
 | Show or hide a player | `1`–`8` |
 | Keep only that filter or player | `Ctrl` + click |
 | Zoom | `Ctrl` + wheel, `+`, `-`, `0` |
 | Scroll | Wheel, arrows, `Page Up`, `Page Down`, `Home`, `End` |
-| Open a replay | `Ctrl+O` |
+| Open a replay or build order, close its tab | `Ctrl+O`, `Ctrl+W` |
+| Save a player's build order as `.bo` | `Ctrl+Shift+S` |
+| Next or previous tab | `Ctrl+Tab`, `Ctrl+Shift+Tab` |
+| Show or hide the explorer | `Ctrl+B` |
+| Move in the explorer, open the file | Arrows, `Enter` (or double click) |
+| Refresh the explorer | `F5` |
+| Open the menus | `F10`, `Alt` + the menu's letter |
+| List of shortcuts | `F1` |
 
 ### Language
 
 The interface follows the Windows display language when it is available and falls back to English.
-To choose one explicitly:
+The **Language** menu changes it at any time. To choose one at startup:
 
 ```powershell
 buildbase.exe --lang es "C:\Replays\game.rep"
@@ -190,9 +229,9 @@ buildbase/
 │  └─ examples/       Command-line tools: build, header and bench
 ├─ app/               Windows application: Win32 + Direct2D + DirectWrite
 │  ├─ build.rs        Icon, version information and manifest embedded in the executable
-│  └─ src/            app, window, layout, view, gfx, icons, i18n, strings and theme
+│  └─ src/            app, window, shell, explorer, settings, menu, layout, view, gfx, icons, i18n, strings and theme
 ├─ assets/            Application icon and unit icon atlas
-├─ docs/              Architecture, test corpus, metrics and screenshots
+├─ docs/              Architecture, file formats, test corpus, metrics and screenshots
 ├─ scripts/           Asset generation, benchmarks and screenshots (PowerShell)
 └─ tests/             Test corpus, downloaded locally (not versioned)
 ```
@@ -211,7 +250,7 @@ cargo run --release -p rep-core --example header -- tests\corpus\scr121_1v1_pvz_
 | `scripts\fetch-corpus.ps1` | Downloads the test replays from their original sources |
 | `scripts\measure.ps1` | Measures size, startup time, memory and replay parsing |
 | `scripts\bench-render.ps1` | Measures frames per second while scrolling through the whole corpus |
-| `scripts\capture-window.ps1` | Opens a replay and saves a screenshot of the window |
+| `scripts\capture-window.ps1` | Opens a replay (or the start page) and saves a screenshot of the window |
 | `scripts\make-icons.ps1` | Rebuilds the icon atlas and `app/src/icon_map.rs` |
 | `scripts\make-app-icon.ps1` | Draws the application icon |
 | `scripts\make-reference.ps1` | Regenerates screp's reference output for the tests |
@@ -241,12 +280,16 @@ cargo test --workspace
 
 - [x] Replay reader for every version, from 1.08 to Remastered 1.21+
 - [x] Shared and separate timeline views, filters, zoom and order details
-- [x] English and Spanish interface
+- [x] Horizontal timeline, exact moments on the axis, minute grid and durations
+- [x] Menu structure for build orders, studies, printing and language
+- [x] English and Spanish interface, with a language menu
 - [ ] Korean interface and README
-- [ ] Language selector in the interface, remembered between sessions
+- [x] Workspace: file explorer, details of the selected replay, tabs and start page
+- [x] Remember the language, the replays folder and the side bar between sessions
+- [ ] Remember the view settings between sessions
 - [ ] Translated unit and upgrade names
 - [ ] Prebuilt releases
-- [ ] Save and open build orders in BuildBase's own `.bo` format
+- [x] Save and open build orders in BuildBase's own `.bo` format
 - [ ] Edit build orders, and create them from scratch
 - [ ] Print view
 - [ ] Studies: repertoires of build orders organised by race and matchup

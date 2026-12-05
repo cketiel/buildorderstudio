@@ -7,7 +7,7 @@ This document explains how BuildBase is put together and why. It is meant for co
 
 | Goal | Consequence |
 | --- | --- |
-| A single small executable | No installer, no runtime, no DLLs of its own. Target under 1 MB (currently ~750 KB). |
+| A single small executable | No installer, no runtime, no DLLs of its own. Target under 1 MB (currently ~980 KB). |
 | Instant startup | A replay on screen in under 100 ms. |
 | Smooth scrolling | 60 fps or more on every replay of the corpus. |
 | Our own code | Everything specific to StarCraft is written in this repository. Third-party crates are limited to decompression and the Windows API bindings. |
@@ -90,9 +90,14 @@ always kept.
 | --- | --- |
 | `main.rs` | Entry point: language, window, graphics, command line, message loop. |
 | `app.rs` | Application state (`App`) and input handling: mouse, keyboard, scrolling and zoom. |
-| `window.rs` | Window creation, the window procedure and system dialogs. |
-| `layout.rs` | Card positions, computed once per change (replay, filters, zoom, size), never per frame. |
-| `view.rs` | Painting of each frame: header, toolbar, timeline, cards and tooltip. |
+| `window.rs` | Window creation, the window procedure, popup menus and the file and folder dialogs (`IFileOpenDialog`). |
+| `shell.rs` | The window around the viewer: menu bar, activity bar, side bar with the details of the selected file, splitter, tabs, start page and status bar. |
+| `explorer.rs` | The folder tree of the side bar, with one or more roots (replays folder, library): folders read when expanded, refresh, keyboard movement. |
+| `bo.rs` | `.bo` build order files: reading, writing, conversion from a replay player and to a one-player build order for the viewer. |
+| `settings.rs` | Settings kept between sessions (`%APPDATA%\BuildBase\settings.ini`) and the folders used, found through `SHGetKnownFolderPath`. |
+| `menu.rs` | Commands, the menus that hold them and their native popup menus (dark through `uxtheme`). |
+| `layout.rs` | Card positions in both orientations, computed once per change (replay, filters, zoom, size), never per frame. |
+| `view.rs` | Painting of the viewer, in its own coordinates: header, toolbar, timeline, cards and tooltip. |
 | `gfx.rs` | Direct2D and DirectWrite resources, the text layout cache and painting helpers. |
 | `icons.rs`, `icon_map.rs` | The embedded icon atlas and the id → slot table (generated). |
 | `i18n/`, `strings.rs` | Interface languages and user-facing text (see below). |

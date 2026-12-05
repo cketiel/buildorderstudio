@@ -14,14 +14,12 @@ pub static CATALOG: Catalog = Catalog {
     time_limit: "Up to {0}",
     zoom: "{0}%",
 
-    drop_title: "Drop a replay (.rep) here",
-    drop_hint: "or press Ctrl+O to browse for one",
     no_orders: "No player in this replay gave any build order",
     nothing_filtered: "Nothing matches the current filters",
     player_left: "Left · {0}",
 
-    card_detail: "{0}   ·   Supply {1}/{2}",
-    card_cancelled: "{0}   ·   Cancelled",
+    card_detail: "{0}  ·  Supply {1}/{2}",
+    card_cancelled: "{0}  ·  Cancelled",
 
     tip_order: "Ordered",
     tip_done: "Done",
@@ -52,7 +50,6 @@ pub static CATALOG: Catalog = Catalog {
     parse_time: "Parse {0} ms",
     startup_time: "Startup {0} ms",
 
-    open_filter: "StarCraft replays (*.rep)\0*.rep\0All files\0*.*\0\0",
     read_not_found: "The file cannot be found.",
     read_denied: "There is no permission to read the file.",
     read_other: "The file could not be opened ({0}).",
@@ -63,4 +60,118 @@ pub static CATALOG: Catalog = Catalog {
     parse_zlib: "the compressed data (Remastered format) is damaged",
     parse_malformed: "the file is damaged",
     startup_error: "{0} could not start: {1}",
+
+    view_durations: "Durations",
+    tip_duration: "Duration",
+    menu_file: "&File",
+    menu_study: "&Study",
+    menu_view: "&View",
+    menu_language: "&Language",
+    menu_help: "&Help",
+    cmd_new: "&New build order",
+    cmd_open: "&Open…",
+    cmd_recent: "&Recent files",
+    cmd_recent_empty: "(empty)",
+    cmd_save: "&Save",
+    cmd_save_as: "Save &as…",
+    cmd_print: "&Print…",
+    cmd_print_preview: "Print pre&view",
+    cmd_close: "&Close",
+    cmd_exit: "E&xit",
+    cmd_study_new: "&New study",
+    cmd_study_open: "&Open study…",
+    cmd_study_save: "&Save study",
+    cmd_study_save_as: "Save study &as…",
+    cmd_study_add: "&Add this build order to the study",
+    cmd_study_close: "&Close study",
+    cmd_view_common: "&Shared timeline",
+    cmd_view_separate: "&Columns",
+    cmd_vertical: "&Vertical timeline",
+    cmd_horizontal: "&Horizontal timeline",
+    cmd_durations: "Show &durations",
+    cmd_time_limit: "&Time limit",
+    cmd_zoom_in: "Zoom &in",
+    cmd_zoom_out: "Zoom &out",
+    cmd_zoom_reset: "&Reset zoom",
+    cmd_shortcuts: "&Keyboard shortcuts",
+    cmd_about: "&About {0}",
+    not_available: "“{0}” is not available yet.",
+    shortcuts_title: "Keyboard shortcuts",
+    shortcuts_text: "Ctrl+O    Open a replay\n\
+        Ctrl+W    Close the tab\n\
+        Ctrl+Tab    Next tab (Ctrl+Shift+Tab: previous)\n\
+        Ctrl+B    Show or hide the explorer\n\
+        F5    Refresh the explorer\n\
+        Arrows, Enter    Move in the explorer and open (when it has the focus)\n\
+        F10, Alt+letter    Open the menus\n\
+        \n\
+        V    Shared timeline or columns\n\
+        O    Vertical or horizontal timeline\n\
+        W U B R C    Workers, units, buildings, research, cancelled\n\
+        D    Durations\n\
+        T    Time limit\n\
+        1–8    Show or hide a player (Ctrl+click: only that one)\n\
+        \n\
+        +  −  0    Zoom in, out, reset (also Ctrl+wheel)\n\
+        Arrows, Page Up/Down, Home, End    Scroll",
+    about_text: "{0} {1}\n\
+        \n\
+        Build order viewer for StarCraft: Brood War and Remastered replays.\n\
+        \n\
+        MIT license · github.com/cketiel/buildbase",
+
+    filters: "Filters",
+    open_title: "Open a replay or a build order",
+    open_button: "Open in viewer",
+    open_filter_replays: "StarCraft replays (*.rep)",
+    open_filter_all: "All files (*.*)",
+    folder_title: "Choose the replays folder",
+    folder_button: "Use this folder",
+    panel_explorer: "Explorer",
+    panel_explorer_tip: "Explorer (Ctrl+B)",
+    panel_study: "Study",
+    explorer_change_folder: "Change the replays folder…",
+    explorer_refresh: "Refresh (F5)",
+    explorer_collapse: "Collapse all",
+    explorer_hide: "Hide the panel (Ctrl+B)",
+    explorer_missing: "This folder does not exist: {0}",
+    explorer_empty: "There are no replays, build orders or studies here.",
+    folder_count: "{0} entries",
+    more_players: "and {0} more",
+    details_new_window: "Open in a new window",
+    details_planned_study: "Studies (.bos) cannot be opened yet.",
+    study_none: "No study is open",
+    study_hint: "A study gathers build orders in folders, as a repertoire to learn and compare.",
+    tab_close: "Close (Ctrl+W)",
+    start_subtitle: "Build orders from StarCraft: Brood War replays",
+    start_recent: "RECENT",
+    start_recent_empty: "The files you open will appear here.",
+    start_begin: "GET STARTED",
+    start_open: "Open a replay…",
+    start_open_hint: "A .rep file from any folder",
+    start_browse: "Browse the replays folder",
+    start_new_bo: "New build order",
+    start_new_bo_hint: "Write one from scratch",
+    start_open_study: "Open a study…",
+    start_open_study_hint: "A .bos file with its build orders",
+    start_new_study: "New study",
+    start_new_study_hint: "A repertoire of build orders",
+    start_drop: "You can also drop a replay on the window.",
+    soon: "Soon",
+    cmd_change_folder: "Change the replays &folder…",
+    cmd_new_window: "Open in a new &window",
+    cmd_explorer: "&Explorer",
+    cmd_refresh: "&Refresh the explorer",
+    open_filter_known: "Replays and build orders (*.rep; *.bo)",
+    open_filter_bo: "Build orders (*.bo)",
+    save_title: "Save the build order",
+    save_button: "Save",
+    save_whose: "Whose build order?",
+    saved: "Saved {0}",
+    save_error: "Could not save {0}: {1}",
+    bo_not_bo: "it is not a BuildBase build order",
+    bo_newer: "it was saved by a newer version of BuildBase (format {0})",
+    bo_bad_step: "line {0} is not a valid step",
+    bo_unknown_item: "line {0}: unknown item “{1}”",
+    bo_steps: "{0} steps",
 };

@@ -1,17 +1,26 @@
 //! Win32 window: class registration, creation and the window procedure.
 
+use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_CAPTION_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute};
-use windows::Win32::Graphics::Gdi::{CreateSolidBrush, ScreenToClient, ValidateRect};
-use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::UI::Controls::Dialogs::{GetOpenFileNameW, OFN_EXPLORER, OFN_FILEMUSTEXIST, OFN_PATHMUSTEXIST, OPENFILENAMEW};
-use windows::Win32::UI::HiDpi::GetDpiForWindow;
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL};
-use windows::Win32::UI::Shell::{DragAcceptFiles, DragFinish, DragQueryFileW, HDROP};
-use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{HSTRING, PCWSTR, PWSTR, Result, w};
+use windows::Win32::Graphics::Gdi::{ClientToScreen, CreateSolidBrush, ScreenToClient, UpdateWindow, ValidateRect};
 
-use crate::app::with_app;
+use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::HiDpi::GetDpiForWindow;
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_F10, VK_SHIFT};
+use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
+use windows::Win32::UI::Shell::{
+    DragAcceptFiles, DragFinish, DragQueryFileW, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT, FOS_PATHMUSTEXIST,
+    FOS_PICKFOLDERS, FileOpenDialog, FileSaveDialog, HDROP, IFileOpenDialog, IFileSaveDialog, IShellItem, SHCreateItemFromParsingName,
+    SIGDN_FILESYSPATH,
+};
+use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::{HSTRING, PCWSTR, Result, w};
+
+use crate::app::{Deferred, NOTICE_TIMER, with_app};
+use crate::menu::{self, Command, Menu};
+use crate::shell::Hit;
 use crate::strings as s;
 use crate::theme;
 use crate::view::Hover;
@@ -19,8 +28,10 @@ use crate::view::Hover;
 /// Sent when the pointer leaves the window (requested with `TrackMouseEvent`).
 /// Not exported by the `windows` crate features this project enables.
 const WM_MOUSELEAVE: u32 = 0x02a3;
+/// `WM_ACTIVATE` code of a window that loses the focus.
+const WA_INACTIVE: usize = 0;
 /// Initial client size, in logical pixels.
-const INITIAL_SIZE: (i32, i32) = (1100, 860);
+const INITIAL_SIZE: (i32, i32) = (1280, 860);
 /// Minimum window size, in logical pixels.
 const MIN_SIZE: (i32, i32) = (760, 420);
 /// Resource ID of the application icon (see `build.rs`).
@@ -34,7 +45,8 @@ pub fn create() -> Result<HWND> {
         let icon = PCWSTR(ICON_ID as usize as *const u16);
         let wc = WNDCLASSEXW {
             cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
-            style: CS_HREDRAW | CS_VREDRAW,
+            // Double clicks open files from the explorer.
+            style: CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS,
             lpfnWndProc: Some(wndproc),
             hInstance: instance.into(),
             lpszClassName: class,
@@ -106,27 +118,75 @@ pub fn show_error(text: &str) {
     }
 }
 
-/// Shows the Open dialog and returns the chosen path.
+/// Shows the Windows file dialog: to open a replay (its button says it opens
+/// it in the viewer) or, with `folder`, to choose the replays folder.
+/// Returns the chosen path.
 ///
 /// It must be called without `App` borrowed: the dialog runs its own message
 /// loop, and the main window keeps receiving `WM_PAINT` while it is open.
-fn pick_replay(hwnd: HWND) -> Option<String> {
-    let filter: Vec<u16> = s::tr().open_filter.encode_utf16().collect();
-    let mut buffer = [0u16; 1024];
-    let mut ofn = OPENFILENAMEW {
-        lStructSize: std::mem::size_of::<OPENFILENAMEW>() as u32,
-        hwndOwner: hwnd,
-        lpstrFilter: PCWSTR(filter.as_ptr()),
-        lpstrFile: PWSTR(buffer.as_mut_ptr()),
-        nMaxFile: buffer.len() as u32,
-        Flags: OFN_EXPLORER | OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST,
-        ..Default::default()
-    };
-    if !unsafe { GetOpenFileNameW(&mut ofn) }.as_bool() {
-        return None;
+fn file_dialog(hwnd: HWND, folder: bool, start: &Path) -> Option<PathBuf> {
+    let t = s::tr();
+    unsafe {
+        let dlg: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+        let options = dlg.GetOptions().ok()? | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST;
+        // Kept alive until the dialog closes: the filter specs point into them.
+        let names = [t.open_filter_known, t.open_filter_replays, t.open_filter_bo, t.open_filter_all].map(HSTRING::from);
+        let patterns = ["*.rep;*.bo", "*.rep", "*.bo", "*.*"].map(HSTRING::from);
+        if folder {
+            dlg.SetOptions(options | FOS_PICKFOLDERS).ok()?;
+            let _ = dlg.SetTitle(&HSTRING::from(t.folder_title));
+            let _ = dlg.SetOkButtonLabel(&HSTRING::from(t.folder_button));
+        } else {
+            let specs: Vec<COMDLG_FILTERSPEC> = names
+                .iter()
+                .zip(&patterns)
+                .map(|(n, p)| COMDLG_FILTERSPEC { pszName: PCWSTR(n.as_ptr()), pszSpec: PCWSTR(p.as_ptr()) })
+                .collect();
+            let _ = dlg.SetFileTypes(&specs);
+            dlg.SetOptions(options | FOS_FILEMUSTEXIST).ok()?;
+            let _ = dlg.SetTitle(&HSTRING::from(t.open_title));
+            let _ = dlg.SetOkButtonLabel(&HSTRING::from(t.open_button));
+        }
+        // The replays folder the first time; afterwards Windows remembers the
+        // last folder used. The folder picker always starts at the current one.
+        let start = if start.is_dir() { start } else { start.parent().unwrap_or(start) };
+        if let Ok(item) = SHCreateItemFromParsingName::<_, _, IShellItem>(&HSTRING::from(start.as_os_str()), None) {
+            let _ = if folder { dlg.SetFolder(&item) } else { dlg.SetDefaultFolder(&item) };
+        }
+        dlg.Show(Some(hwnd)).ok()?;
+        let name = dlg.GetResult().ok()?.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+        let path = name.to_string().ok().map(PathBuf::from);
+        CoTaskMemFree(Some(name.0 as *const _));
+        path
     }
-    let len = buffer.iter().position(|&c| c == 0).unwrap_or(buffer.len());
-    Some(String::from_utf16_lossy(&buffer[..len]))
+}
+
+/// Shows the Windows Save dialog for a build order, starting in `folder`
+/// with the file name `name`. Returns the chosen path. Like [`file_dialog`],
+/// it must be called without `App` borrowed.
+fn save_dialog(hwnd: HWND, folder: &Path, name: &str) -> Option<PathBuf> {
+    let t = s::tr();
+    unsafe {
+        let dlg: IFileSaveDialog = CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+        let options = dlg.GetOptions().ok()? | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_OVERWRITEPROMPT;
+        dlg.SetOptions(options).ok()?;
+        let (fname, fspec) = (HSTRING::from(t.open_filter_bo), HSTRING::from("*.bo"));
+        let _ = dlg.SetFileTypes(&[COMDLG_FILTERSPEC { pszName: PCWSTR(fname.as_ptr()), pszSpec: PCWSTR(fspec.as_ptr()) }]);
+        let _ = dlg.SetDefaultExtension(&HSTRING::from(crate::bo::EXTENSION));
+        let _ = dlg.SetTitle(&HSTRING::from(t.save_title));
+        let _ = dlg.SetOkButtonLabel(&HSTRING::from(t.save_button));
+        let _ = dlg.SetFileName(&HSTRING::from(name));
+        // The library's folder may not exist yet: the dialog needs it to show it.
+        let _ = std::fs::create_dir_all(folder);
+        if let Ok(item) = SHCreateItemFromParsingName::<_, _, IShellItem>(&HSTRING::from(folder.as_os_str()), None) {
+            let _ = dlg.SetFolder(&item);
+        }
+        dlg.Show(Some(hwnd)).ok()?;
+        let name = dlg.GetResult().ok()?.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+        let path = name.to_string().ok().map(PathBuf::from);
+        CoTaskMemFree(Some(name.0 as *const _));
+        path
+    }
 }
 
 /// Physical pixels per logical pixel for a window.
@@ -150,6 +210,74 @@ fn mouse_pos(hwnd: HWND, lparam: LPARAM) -> (f32, f32) {
 
 fn ctrl_down() -> bool {
     unsafe { GetKeyState(VK_CONTROL.0 as i32) < 0 }
+}
+
+fn shift_down() -> bool {
+    unsafe { GetKeyState(VK_SHIFT.0 as i32) < 0 }
+}
+
+/// Carries out what the application asked for once its state is released:
+/// menus, dialogs and message boxes run their own message loop, during which
+/// the window keeps painting.
+fn run_deferred(hwnd: HWND, mut next: Option<Deferred>) {
+    while let Some(d) = next.take() {
+        next = match d {
+            Deferred::OpenDialog => {
+                let start = with_app(|app| app.explorer.root().to_path_buf()).unwrap_or_default();
+                if let Some(path) = file_dialog(hwnd, false, &start) {
+                    with_app(|app| app.open(&path.to_string_lossy()));
+                }
+                None
+            }
+            Deferred::PickFolder => {
+                let start = with_app(|app| app.explorer.root().to_path_buf()).unwrap_or_default();
+                if let Some(path) = file_dialog(hwnd, true, &start) {
+                    with_app(|app| app.set_folder(path));
+                }
+                None
+            }
+            Deferred::Message(title, text) => {
+                unsafe {
+                    MessageBoxW(Some(hwnd), &HSTRING::from(text), &HSTRING::from(title), MB_ICONINFORMATION);
+                }
+                None
+            }
+            Deferred::SaveDialog(player) => {
+                if let Some((folder, name)) = with_app(|app| app.save_suggestion(player)).flatten()
+                    && let Some(path) = save_dialog(hwnd, &folder, &name)
+                {
+                    with_app(|app| app.save_bo(player, &path));
+                }
+                None
+            }
+            Deferred::Menu(m) => popup(hwnd, m),
+        };
+    }
+}
+
+/// Opens a menu of the menu bar below its title and runs the chosen command.
+fn popup(hwnd: HWND, m: Menu) -> Option<Deferred> {
+    let (hmenu, (x, y)) = with_app(|app| {
+        app.menu_open = Some(m);
+        app.invalidate();
+        (menu::build(m, &app.menu_state()), app.menu_anchor(m))
+    })?;
+    unsafe {
+        // Paint the highlighted title before the menu takes over.
+        let _ = UpdateWindow(hwnd);
+        let scale = dpi_scale(hwnd);
+        let mut pt = POINT { x: (x * scale).round() as i32, y: (y * scale).round() as i32 };
+        let _ = ClientToScreen(hwnd, &mut pt);
+        let flags = TPM_RETURNCMD | TPM_LEFTALIGN | TPM_TOPALIGN | TPM_LEFTBUTTON;
+        let id = TrackPopupMenuEx(hmenu, flags.0, pt.x, pt.y, hwnd, None).0 as u32;
+        let _ = DestroyMenu(hmenu);
+        with_app(|app| {
+            app.menu_open = None;
+            app.update_hover();
+            app.invalidate();
+        });
+        Command::from_id(id).and_then(|c| with_app(|app| app.command(c)).flatten())
+    }
 }
 
 extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
@@ -190,8 +318,9 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
                 let mut pt = POINT { x, y };
                 let _ = ScreenToClient(hwnd, &mut pt);
                 let y = pt.y as f32 / dpi_scale(hwnd);
+                let x = pt.x as f32 / dpi_scale(hwnd);
                 let ctrl = ctrl_down();
-                with_app(|app| app.on_wheel(notches, y, ctrl));
+                with_app(|app| app.on_wheel(notches, x, y, ctrl));
                 LRESULT(0)
             }
             WM_MOUSEMOVE => {
@@ -206,7 +335,18 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
             WM_LBUTTONDOWN => {
                 let (x, y) = mouse_pos(hwnd, lparam);
                 let ctrl = ctrl_down();
-                with_app(|app| app.on_mouse_down(x, y, ctrl));
+                let next = with_app(|app| app.on_mouse_down(x, y, ctrl)).flatten();
+                run_deferred(hwnd, next);
+                LRESULT(0)
+            }
+            WM_LBUTTONDBLCLK => {
+                let (x, y) = mouse_pos(hwnd, lparam);
+                with_app(|app| app.on_double_click(x, y));
+                LRESULT(0)
+            }
+            WM_MBUTTONUP => {
+                let (x, y) = mouse_pos(hwnd, lparam);
+                with_app(|app| app.on_middle_click(x, y));
                 LRESULT(0)
             }
             WM_LBUTTONUP => {
@@ -214,29 +354,65 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
                 LRESULT(0)
             }
             WM_SETCURSOR if (lparam.0 & 0xffff) as u32 == HTCLIENT => {
-                let hand = with_app(|app| matches!(app.hover, Hover::Button(_))).unwrap_or(false);
-                let _ = SetCursor(LoadCursorW(None, if hand { IDC_HAND } else { IDC_ARROW }).ok());
+                let cursor = with_app(|app| {
+                    let splitter = matches!(app.drag, Some(crate::app::Drag::Splitter(..))) || app.shell_hover == Some(Hit::Splitter);
+                    let hand = matches!(app.hover, Hover::Button(_))
+                        || matches!(app.shell_hover, Some(Hit::Start(_) | Hit::Recent(_) | Hit::Details(_)));
+                    if splitter {
+                        IDC_SIZEWE
+                    } else if hand {
+                        IDC_HAND
+                    } else {
+                        IDC_ARROW
+                    }
+                })
+                .unwrap_or(IDC_ARROW);
+                let _ = SetCursor(LoadCursorW(None, cursor).ok());
                 LRESULT(1)
             }
-            WM_KEYDOWN => {
-                let ctrl = ctrl_down();
-                let key = wparam.0 as u16;
-                if ctrl && key == b'O' as u16 {
-                    if let Some(path) = pick_replay(hwnd) {
-                        with_app(|app| app.open(&path));
-                    }
-                    return LRESULT(0);
+            WM_ACTIVATE => {
+                if wparam.0 & 0xffff != WA_INACTIVE {
+                    with_app(|app| app.on_activate());
                 }
-                with_app(|app| app.on_key(key, ctrl));
+                DefWindowProcW(hwnd, msg, wparam, lparam)
+            }
+            WM_KEYDOWN => {
+                let (ctrl, shift) = (ctrl_down(), shift_down());
+                let key = wparam.0 as u16;
+                let next = with_app(|app| app.on_key(key, ctrl, shift)).flatten();
+                run_deferred(hwnd, next);
+                LRESULT(0)
+            }
+            // F10 opens the first menu, as in any Windows application.
+            WM_SYSKEYDOWN if wparam.0 as u16 == VK_F10.0 => {
+                run_deferred(hwnd, Some(Deferred::Menu(Menu::ALL[0])));
+                LRESULT(0)
+            }
+            // Alt and a menu's letter opens it.
+            WM_SYSCHAR => match char::from_u32(wparam.0 as u32).and_then(Menu::from_mnemonic) {
+                Some(m) => {
+                    run_deferred(hwnd, Some(Deferred::Menu(m)));
+                    LRESULT(0)
+                }
+                None => DefWindowProcW(hwnd, msg, wparam, lparam),
+            },
+            WM_TIMER if wparam.0 == NOTICE_TIMER => {
+                with_app(|app| app.clear_notice());
                 LRESULT(0)
             }
             WM_DROPFILES => {
+                // Each dropped file opens in its own tab.
                 let drop = HDROP(wparam.0 as *mut _);
-                let mut buffer = [0u16; 1024];
-                let len = DragQueryFileW(drop, 0, Some(&mut buffer)) as usize;
+                let count = DragQueryFileW(drop, u32::MAX, None);
+                let paths: Vec<String> = (0..count)
+                    .filter_map(|i| {
+                        let mut buffer = [0u16; 1024];
+                        let len = DragQueryFileW(drop, i, Some(&mut buffer)) as usize;
+                        (len > 0).then(|| String::from_utf16_lossy(&buffer[..len]))
+                    })
+                    .collect();
                 DragFinish(drop);
-                if len > 0 {
-                    let path = String::from_utf16_lossy(&buffer[..len]);
+                for path in paths {
                     with_app(|app| app.open(&path));
                 }
                 LRESULT(0)
@@ -252,7 +428,10 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
             WM_DESTROY => {
                 // Release the swap chain while the window still exists: if it
                 // outlives the window, process exit takes seconds and fails.
-                with_app(|app| app.gfx.discard_surface());
+                with_app(|app| {
+                    app.settings.save();
+                    app.gfx.discard_surface();
+                });
                 PostQuitMessage(0);
                 LRESULT(0)
             }

@@ -1,0 +1,562 @@
+//! Menus: the commands of the application and the menus that hold them.
+//!
+//! The menu bar is drawn by the window (see `shell`), in the same style as the
+//! rest; each menu opens as a native popup menu (dark, see [`enable_dark`]).
+//! Two more menus drop down from toolbar buttons when the toolbar is short of
+//! room: the filters, and the view and orientation.
+//! Some commands only reserve their place in the menus for now: running them
+//! shows a notice in the status bar.
+
+use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::{PCSTR, PWSTR, w};
+
+use std::path::PathBuf;
+
+use crate::i18n::{self, Lang};
+use crate::layout::{Options, Orientation, ViewMode};
+use crate::strings as s;
+use crate::view::{Filter, TIME_LIMITS};
+
+/// Something the user can ask for from a menu or a shortcut.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Command {
+    New,
+    Open,
+    Save,
+    SaveAs,
+    Print,
+    PrintPreview,
+    Close,
+    Exit,
+    StudyNew,
+    StudyOpen,
+    StudySave,
+    StudySaveAs,
+    StudyAdd,
+    StudyClose,
+    View(ViewMode),
+    Orientation(Orientation),
+    Toggle(Filter),
+    Durations,
+    /// Time limit, as an index into [`TIME_LIMITS`].
+    TimeLimit(usize),
+    ZoomIn,
+    ZoomOut,
+    ZoomReset,
+    Language(Lang),
+    Shortcuts,
+    About,
+    /// Chooses the folder the explorer shows.
+    ChangeFolder,
+    /// Opens the active document in another window.
+    NewWindow,
+    /// Shows or hides the side bar.
+    Explorer,
+    /// Reads the explorer's folders again.
+    Refresh,
+    /// A file of the recent files list (index into it).
+    Recent(usize),
+    /// Saves the build order of a player of the active document (index).
+    SavePlayer(usize),
+}
+
+/// Commands with a fixed menu ID, in ID order from [`FIRST_ID`].
+const FIXED: [Command; 29] = [
+    Command::New,
+    Command::Open,
+    Command::Save,
+    Command::SaveAs,
+    Command::Print,
+    Command::PrintPreview,
+    Command::Close,
+    Command::Exit,
+    Command::StudyNew,
+    Command::StudyOpen,
+    Command::StudySave,
+    Command::StudySaveAs,
+    Command::StudyAdd,
+    Command::StudyClose,
+    Command::View(ViewMode::Common),
+    Command::View(ViewMode::Separate),
+    Command::Orientation(Orientation::Vertical),
+    Command::Orientation(Orientation::Horizontal),
+    Command::Toggle(Filter::Workers),
+    Command::Toggle(Filter::Units),
+    Command::Toggle(Filter::Buildings),
+    Command::Toggle(Filter::Research),
+    Command::Toggle(Filter::Cancelled),
+    Command::Durations,
+    Command::ZoomIn,
+    Command::ChangeFolder,
+    Command::NewWindow,
+    Command::Explorer,
+    Command::Refresh,
+];
+const FIRST_ID: u32 = 100;
+const ZOOM_OUT_ID: u32 = 200;
+const ZOOM_RESET_ID: u32 = 201;
+const SHORTCUTS_ID: u32 = 202;
+const ABOUT_ID: u32 = 203;
+const TIME_LIMIT_ID: u32 = 300;
+const LANGUAGE_ID: u32 = 400;
+const RECENT_ID: u32 = 500;
+const SAVE_PLAYER_ID: u32 = 600;
+/// Most players a replay has.
+const MAX_PLAYERS: usize = 12;
+
+impl Command {
+    /// Menu item ID of the command (never 0).
+    pub fn id(self) -> u32 {
+        match self {
+            Command::ZoomOut => ZOOM_OUT_ID,
+            Command::ZoomReset => ZOOM_RESET_ID,
+            Command::Shortcuts => SHORTCUTS_ID,
+            Command::About => ABOUT_ID,
+            Command::TimeLimit(i) => TIME_LIMIT_ID + i as u32,
+            Command::Language(l) => LANGUAGE_ID + Lang::ALL.iter().position(|&x| x == l).unwrap_or(0) as u32,
+            Command::Recent(i) => RECENT_ID + i as u32,
+            Command::SavePlayer(i) => SAVE_PLAYER_ID + i as u32,
+            c => FIRST_ID + FIXED.iter().position(|&x| x == c).unwrap_or(0) as u32,
+        }
+    }
+
+    /// Command of a menu item ID.
+    pub fn from_id(id: u32) -> Option<Command> {
+        match id {
+            ZOOM_OUT_ID => Some(Command::ZoomOut),
+            ZOOM_RESET_ID => Some(Command::ZoomReset),
+            SHORTCUTS_ID => Some(Command::Shortcuts),
+            ABOUT_ID => Some(Command::About),
+            _ if (TIME_LIMIT_ID..TIME_LIMIT_ID + TIME_LIMITS.len() as u32).contains(&id) => {
+                Some(Command::TimeLimit((id - TIME_LIMIT_ID) as usize))
+            }
+            _ if (LANGUAGE_ID..LANGUAGE_ID + Lang::ALL.len() as u32).contains(&id) => {
+                Some(Command::Language(Lang::ALL[(id - LANGUAGE_ID) as usize]))
+            }
+            _ if (RECENT_ID..RECENT_ID + crate::settings::MAX_RECENT as u32).contains(&id) => {
+                Some(Command::Recent((id - RECENT_ID) as usize))
+            }
+            _ if (SAVE_PLAYER_ID..SAVE_PLAYER_ID + MAX_PLAYERS as u32).contains(&id) => {
+                Some(Command::SavePlayer((id - SAVE_PLAYER_ID) as usize))
+            }
+            _ => FIXED.get(id.checked_sub(FIRST_ID)? as usize).copied(),
+        }
+    }
+
+    /// Menu text of the command, with its `&` mnemonic.
+    pub fn text(self) -> String {
+        let t = s::tr();
+        match self {
+            Command::New => t.cmd_new.into(),
+            Command::Open => t.cmd_open.into(),
+            Command::Save => t.cmd_save.into(),
+            Command::SaveAs => t.cmd_save_as.into(),
+            Command::Print => t.cmd_print.into(),
+            Command::PrintPreview => t.cmd_print_preview.into(),
+            Command::Close => t.cmd_close.into(),
+            Command::Exit => t.cmd_exit.into(),
+            Command::StudyNew => t.cmd_study_new.into(),
+            Command::StudyOpen => t.cmd_study_open.into(),
+            Command::StudySave => t.cmd_study_save.into(),
+            Command::StudySaveAs => t.cmd_study_save_as.into(),
+            Command::StudyAdd => t.cmd_study_add.into(),
+            Command::StudyClose => t.cmd_study_close.into(),
+            Command::View(ViewMode::Common) => t.cmd_view_common.into(),
+            Command::View(ViewMode::Separate) => t.cmd_view_separate.into(),
+            Command::Orientation(Orientation::Vertical) => t.cmd_vertical.into(),
+            Command::Orientation(Orientation::Horizontal) => t.cmd_horizontal.into(),
+            Command::Toggle(Filter::Workers) => t.filter_workers.into(),
+            Command::Toggle(Filter::Units) => t.filter_units.into(),
+            Command::Toggle(Filter::Buildings) => t.filter_buildings.into(),
+            Command::Toggle(Filter::Research) => t.filter_research.into(),
+            Command::Toggle(Filter::Cancelled) => t.filter_cancelled.into(),
+            Command::Durations => t.cmd_durations.into(),
+            Command::TimeLimit(i) => s::time_limit(TIME_LIMITS[i]),
+            Command::ZoomIn => t.cmd_zoom_in.into(),
+            Command::ZoomOut => t.cmd_zoom_out.into(),
+            Command::ZoomReset => t.cmd_zoom_reset.into(),
+            Command::Language(l) => l.native_name().into(),
+            Command::Shortcuts => t.cmd_shortcuts.into(),
+            Command::About => s::about_command(),
+            Command::ChangeFolder => t.cmd_change_folder.into(),
+            Command::NewWindow => t.cmd_new_window.into(),
+            Command::Explorer => t.cmd_explorer.into(),
+            Command::Refresh => t.cmd_refresh.into(),
+            // The menu shows the file's path instead (see `entries`).
+            Command::Recent(i) | Command::SavePlayer(i) => format!("&{}", i + 1),
+        }
+    }
+
+    /// Keyboard shortcut shown next to the command. Language-neutral.
+    pub fn shortcut(self) -> &'static str {
+        match self {
+            Command::New => "Ctrl+N",
+            Command::Open => "Ctrl+O",
+            Command::Save => "Ctrl+S",
+            Command::SaveAs => "Ctrl+Shift+S",
+            Command::Print => "Ctrl+P",
+            Command::Close => "Ctrl+W",
+            Command::Exit => "Alt+F4",
+            Command::View(_) => "V",
+            Command::Orientation(_) => "O",
+            Command::Toggle(Filter::Workers) => "W",
+            Command::Toggle(Filter::Units) => "U",
+            Command::Toggle(Filter::Buildings) => "B",
+            Command::Toggle(Filter::Research) => "R",
+            Command::Toggle(Filter::Cancelled) => "C",
+            Command::Durations => "D",
+            Command::ZoomIn => "+",
+            Command::ZoomOut => "−",
+            Command::ZoomReset => "0",
+            Command::Shortcuts => "F1",
+            Command::Explorer => "Ctrl+B",
+            Command::Refresh => "F5",
+            _ => "",
+        }
+    }
+
+    /// The command only reserves its place for now.
+    pub fn is_planned(self) -> bool {
+        matches!(
+            self,
+            Command::New
+                | Command::Save
+                | Command::Print
+                | Command::PrintPreview
+                | Command::StudyNew
+                | Command::StudyOpen
+                | Command::StudySave
+                | Command::StudySaveAs
+                | Command::StudyAdd
+                | Command::StudyClose
+        )
+    }
+}
+
+/// The menus of the menu bar, in order.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Menu {
+    File,
+    Study,
+    View,
+    Language,
+    Help,
+    /// Drop-down of the toolbar's filters.
+    Filters,
+    /// Drop-down of the toolbar's view and orientation.
+    Layout,
+    /// The players of the active document, to choose whose build order is saved.
+    SaveAs,
+}
+
+impl Menu {
+    pub const ALL: [Menu; 5] = [Menu::File, Menu::Study, Menu::View, Menu::Language, Menu::Help];
+
+    /// Title with its `&` mnemonic.
+    pub fn title(self) -> &'static str {
+        let t = s::tr();
+        match self {
+            Menu::File => t.menu_file,
+            Menu::Study => t.menu_study,
+            Menu::View => t.menu_view,
+            Menu::Language => t.menu_language,
+            Menu::Help => t.menu_help,
+            Menu::Filters => t.filters,
+            Menu::Layout => t.menu_view,
+            Menu::SaveAs => t.cmd_save_as,
+        }
+    }
+
+    /// Menu opened by Alt and a letter, if any.
+    pub fn from_mnemonic(c: char) -> Option<Menu> {
+        Menu::ALL.into_iter().find(|m| mnemonic(m.title()).is_some_and(|k| k.eq_ignore_ascii_case(&c)))
+    }
+}
+
+/// Letter after the `&` of a menu text.
+pub fn mnemonic(text: &str) -> Option<char> {
+    text.split_once('&').and_then(|(_, rest)| rest.chars().next())
+}
+
+/// Menu text without its `&` mnemonic marker.
+pub fn plain(text: &str) -> String {
+    text.replacen('&', "", 1)
+}
+
+/// What the menus need to know to show checks and disabled items.
+pub struct State {
+    pub options: Options,
+    /// The view actually shown (columns when the common one is not possible).
+    pub shown: ViewMode,
+    pub has_doc: bool,
+    pub sidebar: bool,
+    pub recent: Vec<PathBuf>,
+    /// Players of the active document: name and race.
+    pub players: Vec<(String, rep_core::header::Race)>,
+}
+
+/// An entry of a menu, before it becomes a native menu.
+enum Entry {
+    Item {
+        command: Command,
+        checked: bool,
+        radio: bool,
+        enabled: bool,
+    },
+    /// An item whose text is a file path (recent files).
+    Path {
+        command: Command,
+        text: String,
+    },
+    Sub {
+        text: String,
+        entries: Vec<Entry>,
+    },
+    /// An item that cannot be chosen.
+    Note(String),
+    Separator,
+}
+
+fn item(command: Command) -> Entry {
+    Entry::Item { command, checked: false, radio: false, enabled: true }
+}
+
+fn check(command: Command, checked: bool) -> Entry {
+    Entry::Item { command, checked, radio: false, enabled: true }
+}
+
+fn radio(command: Command, checked: bool) -> Entry {
+    Entry::Item { command, checked, radio: true, enabled: true }
+}
+
+/// Entries of a menu.
+fn entries(menu: Menu, st: &State) -> Vec<Entry> {
+    let o = &st.options;
+    let t = s::tr();
+    match menu {
+        Menu::File => vec![
+            item(Command::New),
+            item(Command::Open),
+            Entry::Sub { text: t.cmd_recent.into(), entries: recent(st) },
+            Entry::Separator,
+            item(Command::ChangeFolder),
+            Entry::Separator,
+            item(Command::Save),
+            if st.players.len() > 1 {
+                Entry::Sub { text: t.cmd_save_as.into(), entries: players(st) }
+            } else {
+                Entry::Item { command: Command::SaveAs, checked: false, radio: false, enabled: st.has_doc }
+            },
+            Entry::Separator,
+            item(Command::Print),
+            item(Command::PrintPreview),
+            Entry::Separator,
+            Entry::Item { command: Command::NewWindow, checked: false, radio: false, enabled: st.has_doc },
+            Entry::Item { command: Command::Close, checked: false, radio: false, enabled: st.has_doc },
+            item(Command::Exit),
+        ],
+        Menu::Study => vec![
+            item(Command::StudyNew),
+            item(Command::StudyOpen),
+            Entry::Separator,
+            item(Command::StudySave),
+            item(Command::StudySaveAs),
+            Entry::Separator,
+            item(Command::StudyAdd),
+            Entry::Separator,
+            item(Command::StudyClose),
+        ],
+        Menu::View => {
+            let common = st.shown == ViewMode::Common;
+            let limits = (0..TIME_LIMITS.len()).map(|i| radio(Command::TimeLimit(i), o.time_limit == TIME_LIMITS[i])).collect();
+            vec![
+                check(Command::Explorer, st.sidebar),
+                item(Command::Refresh),
+                Entry::Separator,
+                radio(Command::View(ViewMode::Common), common),
+                radio(Command::View(ViewMode::Separate), !common),
+                Entry::Separator,
+                radio(Command::Orientation(Orientation::Vertical), o.orientation == Orientation::Vertical),
+                radio(Command::Orientation(Orientation::Horizontal), o.orientation == Orientation::Horizontal),
+                Entry::Separator,
+                check(Command::Toggle(Filter::Workers), o.workers),
+                check(Command::Toggle(Filter::Units), o.units),
+                check(Command::Toggle(Filter::Buildings), o.buildings),
+                check(Command::Toggle(Filter::Research), o.research),
+                check(Command::Toggle(Filter::Cancelled), o.cancelled),
+                Entry::Separator,
+                check(Command::Durations, o.durations),
+                Entry::Sub { text: t.cmd_time_limit.into(), entries: limits },
+                Entry::Separator,
+                item(Command::ZoomIn),
+                item(Command::ZoomOut),
+                item(Command::ZoomReset),
+            ]
+        }
+        Menu::Language => Lang::ALL.into_iter().map(|l| radio(Command::Language(l), i18n::active() == l)).collect(),
+        Menu::Help => vec![item(Command::Shortcuts), Entry::Separator, item(Command::About)],
+        Menu::Filters => vec![
+            check(Command::Toggle(Filter::Workers), o.workers),
+            check(Command::Toggle(Filter::Units), o.units),
+            check(Command::Toggle(Filter::Buildings), o.buildings),
+            check(Command::Toggle(Filter::Research), o.research),
+            Entry::Separator,
+            check(Command::Toggle(Filter::Cancelled), o.cancelled),
+        ],
+        Menu::Layout => {
+            let common = st.shown == ViewMode::Common;
+            vec![
+                radio(Command::View(ViewMode::Common), common),
+                radio(Command::View(ViewMode::Separate), !common),
+                Entry::Separator,
+                radio(Command::Orientation(Orientation::Vertical), o.orientation == Orientation::Vertical),
+                radio(Command::Orientation(Orientation::Horizontal), o.orientation == Orientation::Horizontal),
+            ]
+        }
+        Menu::SaveAs => {
+            let mut v = vec![Entry::Note(t.save_whose.into()), Entry::Separator];
+            v.extend(players(st));
+            v
+        }
+    }
+}
+
+/// One entry per player of the active document: "&1  Name  (Protoss)".
+fn players(st: &State) -> Vec<Entry> {
+    st.players
+        .iter()
+        .enumerate()
+        .take(MAX_PLAYERS)
+        .map(|(i, (name, race))| Entry::Path {
+            command: Command::SavePlayer(i),
+            text: format!("&{}  {}  ({})", (i + 1) % 10, name.replace('&', "&&"), crate::shell::race_name(*race)),
+        })
+        .collect()
+}
+
+/// Entries of the recent files menu.
+fn recent(st: &State) -> Vec<Entry> {
+    if st.recent.is_empty() {
+        return vec![Entry::Note(s::tr().cmd_recent_empty.into())];
+    }
+    st.recent
+        .iter()
+        .enumerate()
+        // "&1 C:\…\game.rep": the number is the menu key; a & in the path is doubled.
+        .map(|(i, p)| Entry::Path {
+            command: Command::Recent(i),
+            text: format!("&{}  {}", (i + 1) % 10, p.display().to_string().replace('&', "&&")),
+        })
+        .collect()
+}
+
+/// Builds the native popup menu of a menu. The caller destroys it.
+pub fn build(menu: Menu, st: &State) -> HMENU {
+    fill(&entries(menu, st))
+}
+
+fn fill(entries: &[Entry]) -> HMENU {
+    unsafe {
+        let Ok(h) = CreatePopupMenu() else { return HMENU::default() };
+        for (pos, e) in entries.iter().enumerate() {
+            let mut mii = MENUITEMINFOW { cbSize: std::mem::size_of::<MENUITEMINFOW>() as u32, ..Default::default() };
+            let mut text: Vec<u16>;
+            match e {
+                Entry::Separator => {
+                    mii.fMask = MIIM_FTYPE;
+                    mii.fType = MFT_SEPARATOR;
+                    text = Vec::new();
+                }
+                Entry::Item { command, checked, radio, enabled } => {
+                    let label = match command.shortcut() {
+                        "" => command.text(),
+                        k => format!("{}\t{k}", command.text()),
+                    };
+                    text = label.encode_utf16().chain([0]).collect();
+                    mii.fMask = MIIM_ID | MIIM_STRING | MIIM_FTYPE | MIIM_STATE;
+                    mii.fType = if *radio { MFT_RADIOCHECK } else { MFT_STRING };
+                    mii.fState =
+                        MENU_ITEM_STATE(if *checked { MFS_CHECKED.0 } else { 0 } | if *enabled { MFS_ENABLED.0 } else { MFS_DISABLED.0 });
+                    mii.wID = command.id();
+                }
+                Entry::Path { command, text: label } => {
+                    text = label.encode_utf16().chain([0]).collect();
+                    mii.fMask = MIIM_ID | MIIM_STRING | MIIM_FTYPE;
+                    mii.fType = MFT_STRING;
+                    mii.wID = command.id();
+                }
+                Entry::Sub { text: label, entries } => {
+                    text = label.encode_utf16().chain([0]).collect();
+                    mii.fMask = MIIM_STRING | MIIM_SUBMENU;
+                    mii.hSubMenu = fill(entries);
+                }
+                Entry::Note(label) => {
+                    text = label.encode_utf16().chain([0]).collect();
+                    mii.fMask = MIIM_STRING | MIIM_STATE;
+                    mii.fState = MFS_DISABLED;
+                }
+            }
+            if !text.is_empty() {
+                mii.dwTypeData = PWSTR(text.as_mut_ptr());
+            }
+            let _ = InsertMenuItemW(h, pos as u32, true, &mii);
+        }
+        h
+    }
+}
+
+/// Asks Windows to draw popup menus dark, to match the window.
+///
+/// It uses `SetPreferredAppMode` from `uxtheme.dll`, which Windows exports only
+/// by ordinal (135) since Windows 10 1903. If it is missing the menus are
+/// simply light.
+pub fn enable_dark() {
+    unsafe {
+        let Ok(uxtheme) = LoadLibraryW(w!("uxtheme.dll")) else { return };
+        // SAFETY: ordinal 135 is `PreferredAppMode SetPreferredAppMode(PreferredAppMode)`
+        // and 136 is `void FlushMenuThemes()`.
+        if let Some(set_mode) = GetProcAddress(uxtheme, PCSTR(135usize as *const u8)) {
+            let set_mode: unsafe extern "system" fn(i32) -> i32 = std::mem::transmute(set_mode);
+            set_mode(2); // ForceDark
+        }
+        if let Some(flush) = GetProcAddress(uxtheme, PCSTR(136usize as *const u8)) {
+            let flush: unsafe extern "system" fn() = std::mem::transmute(flush);
+            flush();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ids_round_trip() {
+        let mut all: Vec<Command> = FIXED.to_vec();
+        all.extend([Command::ZoomOut, Command::ZoomReset, Command::Shortcuts, Command::About]);
+        all.extend((0..TIME_LIMITS.len()).map(Command::TimeLimit));
+        all.extend(Lang::ALL.map(Command::Language));
+        all.extend((0..crate::settings::MAX_RECENT).map(Command::Recent));
+        all.extend((0..MAX_PLAYERS).map(Command::SavePlayer));
+        let mut ids = std::collections::HashSet::new();
+        for c in all {
+            assert_ne!(c.id(), 0);
+            assert!(ids.insert(c.id()), "duplicate id for {c:?}");
+            assert_eq!(Command::from_id(c.id()), Some(c));
+        }
+        assert_eq!(Command::from_id(0), None);
+    }
+
+    #[test]
+    fn mnemonics_are_unique() {
+        for lang in Lang::ALL {
+            let c = lang.catalog();
+            let titles = [c.menu_file, c.menu_study, c.menu_view, c.menu_language, c.menu_help];
+            let mut keys: Vec<char> = titles.iter().map(|t| mnemonic(t).expect("mnemonic").to_ascii_lowercase()).collect();
+            keys.sort_unstable();
+            keys.dedup();
+            assert_eq!(keys.len(), titles.len(), "{}: repeated menu mnemonic", lang.code());
+        }
+    }
+}

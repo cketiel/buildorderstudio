@@ -14,14 +14,12 @@ pub static CATALOG: Catalog = Catalog {
     time_limit: "Hasta {0}",
     zoom: "{0} %",
 
-    drop_title: "Arrastra un replay (.rep) aquí",
-    drop_hint: "o pulsa Ctrl+O para buscarlo",
     no_orders: "Este replay no tiene órdenes de construcción de ningún jugador",
     nothing_filtered: "Ningún elemento con los filtros actuales",
     player_left: "Abandona · {0}",
 
-    card_detail: "{0}   ·   Suministro {1}/{2}",
-    card_cancelled: "{0}   ·   Cancelada",
+    card_detail: "{0}  ·  Suministro {1}/{2}",
+    card_cancelled: "{0}  ·  Cancelada",
 
     tip_order: "Orden",
     tip_done: "Termina",
@@ -52,7 +50,6 @@ pub static CATALOG: Catalog = Catalog {
     parse_time: "Lectura {0} ms",
     startup_time: "Arranque {0} ms",
 
-    open_filter: "Replays de StarCraft (*.rep)\0*.rep\0Todos los archivos\0*.*\0\0",
     read_not_found: "No se encuentra el archivo.",
     read_denied: "No hay permiso para leer el archivo.",
     read_other: "No se pudo abrir el archivo ({0}).",
@@ -63,4 +60,118 @@ pub static CATALOG: Catalog = Catalog {
     parse_zlib: "los datos comprimidos (formato Remastered) están dañados",
     parse_malformed: "el archivo está dañado",
     startup_error: "No se pudo iniciar {0}: {1}",
+
+    view_durations: "Duraciones",
+    tip_duration: "Duración",
+    menu_file: "&Archivo",
+    menu_study: "&Estudio",
+    menu_view: "&Ver",
+    menu_language: "&Idioma",
+    menu_help: "A&yuda",
+    cmd_new: "&Nuevo build order",
+    cmd_open: "&Abrir…",
+    cmd_recent: "Archivos &recientes",
+    cmd_recent_empty: "(vacío)",
+    cmd_save: "&Guardar",
+    cmd_save_as: "Guardar &como…",
+    cmd_print: "&Imprimir…",
+    cmd_print_preview: "&Vista previa de impresión",
+    cmd_close: "&Cerrar",
+    cmd_exit: "&Salir",
+    cmd_study_new: "&Nuevo estudio",
+    cmd_study_open: "&Abrir estudio…",
+    cmd_study_save: "&Guardar estudio",
+    cmd_study_save_as: "Guardar estudio &como…",
+    cmd_study_add: "A&ñadir este build order al estudio",
+    cmd_study_close: "&Cerrar estudio",
+    cmd_view_common: "Vista &común",
+    cmd_view_separate: "Vista &separada",
+    cmd_vertical: "Línea de tiempo &vertical",
+    cmd_horizontal: "Línea de tiempo &horizontal",
+    cmd_durations: "Mostrar &duraciones",
+    cmd_time_limit: "&Límite de tiempo",
+    cmd_zoom_in: "&Acercar",
+    cmd_zoom_out: "A&lejar",
+    cmd_zoom_reset: "&Restablecer el zoom",
+    cmd_shortcuts: "&Atajos de teclado",
+    cmd_about: "Acerca &de {0}",
+    not_available: "«{0}» todavía no está disponible.",
+    shortcuts_title: "Atajos de teclado",
+    shortcuts_text: "Ctrl+O    Abrir un replay\n\
+        Ctrl+W    Cerrar la pestaña\n\
+        Ctrl+Tab    Pestaña siguiente (Ctrl+Mayús+Tab: anterior)\n\
+        Ctrl+B    Mostrar u ocultar el explorador\n\
+        F5    Actualizar el explorador\n\
+        Flechas, Intro    Moverse por el explorador y abrir (cuando tiene el foco)\n\
+        F10, Alt+letra    Abrir los menús\n\
+        \n\
+        V    Vista común o separada\n\
+        O    Línea de tiempo vertical u horizontal\n\
+        W U B R C    Trabajadores, unidades, edificios, investigación, canceladas\n\
+        D    Duraciones\n\
+        T    Límite de tiempo\n\
+        1–8    Mostrar u ocultar un jugador (Ctrl+clic: solo ese)\n\
+        \n\
+        +  −  0    Acercar, alejar, restablecer (también Ctrl+rueda)\n\
+        Flechas, Re Pág/Av Pág, Inicio, Fin    Desplazarse",
+    about_text: "{0} {1}\n\
+        \n\
+        Visor de build orders para replays de StarCraft: Brood War y Remastered.\n\
+        \n\
+        Licencia MIT · github.com/cketiel/buildbase",
+
+    filters: "Filtros",
+    open_title: "Abrir un replay o un build order",
+    open_button: "Abrir en el visor",
+    open_filter_replays: "Replays de StarCraft (*.rep)",
+    open_filter_all: "Todos los archivos (*.*)",
+    folder_title: "Elige la carpeta de replays",
+    folder_button: "Usar esta carpeta",
+    panel_explorer: "Explorador",
+    panel_explorer_tip: "Explorador (Ctrl+B)",
+    panel_study: "Estudio",
+    explorer_change_folder: "Cambiar la carpeta de replays…",
+    explorer_refresh: "Actualizar (F5)",
+    explorer_collapse: "Contraer todo",
+    explorer_hide: "Ocultar el panel (Ctrl+B)",
+    explorer_missing: "Esta carpeta no existe: {0}",
+    explorer_empty: "Aquí no hay replays, build orders ni estudios.",
+    folder_count: "{0} elementos",
+    more_players: "y {0} más",
+    details_new_window: "Abrir en una ventana nueva",
+    details_planned_study: "Los estudios (.bos) todavía no se pueden abrir.",
+    study_none: "No hay ningún estudio abierto",
+    study_hint: "Un estudio reúne build orders en carpetas, como un repertorio para aprender y comparar.",
+    tab_close: "Cerrar (Ctrl+W)",
+    start_subtitle: "Build orders de replays de StarCraft: Brood War",
+    start_recent: "RECIENTES",
+    start_recent_empty: "Aquí aparecerán los archivos que abras.",
+    start_begin: "COMENZAR",
+    start_open: "Abrir un replay…",
+    start_open_hint: "Un archivo .rep de cualquier carpeta",
+    start_browse: "Explorar la carpeta de replays",
+    start_new_bo: "Nuevo build order",
+    start_new_bo_hint: "Escribir uno desde cero",
+    start_open_study: "Abrir un estudio…",
+    start_open_study_hint: "Un archivo .bos con sus build orders",
+    start_new_study: "Nuevo estudio",
+    start_new_study_hint: "Un repertorio de build orders",
+    start_drop: "También puedes arrastrar un replay a la ventana.",
+    soon: "Pronto",
+    cmd_change_folder: "Cambiar la carpeta de &replays…",
+    cmd_new_window: "Abrir en una &ventana nueva",
+    cmd_explorer: "&Explorador",
+    cmd_refresh: "Ac&tualizar el explorador",
+    open_filter_known: "Replays y build orders (*.rep; *.bo)",
+    open_filter_bo: "Build orders (*.bo)",
+    save_title: "Guardar el build order",
+    save_button: "Guardar",
+    save_whose: "¿El build order de quién?",
+    saved: "Guardado {0}",
+    save_error: "No se pudo guardar {0}: {1}",
+    bo_not_bo: "no es un build order de BuildBase",
+    bo_newer: "lo guardó una versión más nueva de BuildBase (formato {0})",
+    bo_bad_step: "la línea {0} no es un paso válido",
+    bo_unknown_item: "línea {0}: elemento desconocido «{1}»",
+    bo_steps: "{0} pasos",
 };

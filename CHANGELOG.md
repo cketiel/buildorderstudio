@@ -45,6 +45,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Database → Edit help page** opens `help/<lang>/builds/<id>.md` of the database copy in the
   interface language, created with the title when missing, in the program Windows has for `.md` files
   or Notepad.
+- The editor panel has two tabs, **Properties** and **Help**. Help previews the build order's help
+  (the database copy's page in the interface language, else its `[help]` section) and has a button to
+  edit the page; clicking the tab again reloads it.
 - The steps of an open variation are edited like the main line's: click a card in its column to select
   it, then add, delete, move or change it. The steps it shares with the line it leaves are changed in
   that line.

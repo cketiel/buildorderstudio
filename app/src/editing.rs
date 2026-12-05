@@ -166,6 +166,46 @@ impl App {
         }
     }
 
+    /// Reads the help of the open build order for the Help tab, wrapped to the
+    /// panel: the page of its database copy in the interface language, else the
+    /// file's own `[help]` section, else the English one.
+    fn load_help(&mut self) {
+        let t = s::tr();
+        let lang = &crate::i18n::active().locale()[..2];
+        let Some(d) = self.bo_doc() else { return };
+        let Some(f) = d.file.as_ref() else { return };
+        let page = crate::proposal::database_root(&d.path)
+            .zip(f.values("id").next())
+            .map(|(root, id)| root.join("help").join(lang).join("builds").join(format!("{id}.md")));
+        let (text, source) = if let Some(text) = page.as_ref().and_then(|p| std::fs::read_to_string(p).ok()) {
+            (text, page.map(|p| p.display().to_string()).unwrap_or_default())
+        } else if let Some(text) = f.help_in(lang) {
+            (text.to_owned(), format!("[help {lang}]"))
+        } else if let Some(text) = f.help_in("en") {
+            (text.to_owned(), "[help en]".to_owned())
+        } else {
+            (String::new(), t.help_none.to_owned())
+        };
+        let width = self.shell.editor.map_or(260.0, |r| r.right - r.left - 28.0);
+        let mut lines = Vec::new();
+        for (block, kind) in editor::help_blocks(&text) {
+            let font = if kind == editor::HelpLine::Heading { &self.gfx.fonts.bold } else { &self.gfx.fonts.small };
+            let mut line = String::new();
+            for word in block.split(' ') {
+                let candidate = if line.is_empty() { word.to_owned() } else { format!("{line} {word}") };
+                if !line.is_empty() && self.gfx.measure(&candidate, font) > width {
+                    lines.push((std::mem::take(&mut line), kind));
+                    line = word.to_owned();
+                } else {
+                    line = candidate;
+                }
+            }
+            lines.push((line, kind));
+        }
+        self.editor.help_lines = lines;
+        self.editor.help_source = source;
+    }
+
     /// Loads the copy of the database the open file is in (once per copy),
     /// unless it is one of the loaded databases.
     fn load_db_copy(&mut self) {
@@ -200,6 +240,9 @@ impl App {
         if self.bo_doc().is_some() {
             self.load_db_copy();
             self.editor.weak_vs = self.weak_vs();
+            if self.editor.help_tab {
+                self.load_help();
+            }
         }
         self.editor_rects = match (self.shell.editor, self.docs.get(self.active)) {
             (Some(r), Some(d)) if d.file.is_some() => {
@@ -705,6 +748,13 @@ impl App {
             Hit::AddOpponent => self.open_players_dialog(true, None),
             Hit::Delete => self.delete_step(),
             Hit::Duplicate => self.duplicate_step(),
+            Hit::Tab(help) => {
+                self.commit_field();
+                self.editor.help_tab = help;
+                self.editor.scroll = 0.0;
+                self.layout_editor();
+            }
+            Hit::EditHelp => self.edit_help(),
             Hit::Suggest(i) => {
                 self.editor.accept_suggestion(i);
                 self.layout_editor();

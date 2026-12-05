@@ -354,6 +354,7 @@ cargo test --workspace
 - [x] Árboles de variantes de build orders (variantes con lo que se ve del rival, y **Recalcular tiempos**)
 - [x] Claves de la base en el panel del editor, comprobadas al guardarlas, con sugerencias de ids al escribir y el Débil vs calculado a partir de los demás build orders
 - [x] Páginas de ayuda abiertas desde el menú Base de datos
+- [x] Pestaña de ayuda con vista previa en el panel del editor
 - [x] Mapas, controles, exploración, partidas profesionales y créditos en el panel del editor
 - [x] Editar el árbol de variantes desde el menú Edición: añadir, mover el punto de salida, promover, borrar
 - [x] Editar los pasos de una variante en su propia columna

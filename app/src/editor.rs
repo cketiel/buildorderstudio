@@ -181,6 +181,10 @@ pub enum Hit {
     AddOpponent,
     /// A suggested id under the field being edited.
     Suggest(usize),
+    /// The panel's tabs: properties (`false`) or help (`true`).
+    Tab(bool),
+    /// Opens the help page in an editor.
+    EditHelp,
     /// Anywhere else in the panel.
     Panel,
 }
@@ -226,6 +230,52 @@ pub struct Editor {
     /// The copy of the database the open file is in, when it is not one of
     /// the loaded databases.
     pub db_copy: Option<crate::database::Database>,
+    /// The Help tab is shown instead of the properties.
+    pub help_tab: bool,
+    /// The help, wrapped to the panel's width: text and kind (see [`HelpLine`]).
+    pub help_lines: Vec<(String, HelpLine)>,
+    /// Where the help comes from, shown above it.
+    pub help_source: String,
+}
+
+/// How a line of the help preview is drawn.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum HelpLine {
+    Heading,
+    Text,
+    /// An empty line between paragraphs.
+    Gap,
+}
+
+/// Height of a line of the help preview.
+pub fn help_line_h(kind: HelpLine) -> f32 {
+    match kind {
+        HelpLine::Heading => 26.0,
+        HelpLine::Text => 18.0,
+        HelpLine::Gap => 8.0,
+    }
+}
+
+/// Markdown as the preview shows it: headings, paragraphs and list items,
+/// with the emphasis marks taken out. Wrapping is left to the caller.
+pub fn help_blocks(md: &str) -> Vec<(String, HelpLine)> {
+    let clean = |s: &str| s.replace("**", "").replace('`', "").replace("\\[", "[");
+    let mut out = Vec::new();
+    for line in md.lines() {
+        let l = line.trim();
+        if l.is_empty() {
+            if out.last().is_some_and(|(_, k)| *k != HelpLine::Gap) {
+                out.push((String::new(), HelpLine::Gap));
+            }
+        } else if l.starts_with('#') {
+            out.push((clean(l.trim_start_matches('#').trim()), HelpLine::Heading));
+        } else if let Some(item) = l.strip_prefix("- ").or_else(|| l.strip_prefix("* ")) {
+            out.push((format!("• {}", clean(item)), HelpLine::Text));
+        } else {
+            out.push((clean(l), HelpLine::Text));
+        }
+    }
+    out
 }
 
 impl Default for Editor {
@@ -243,6 +293,9 @@ impl Default for Editor {
             pick: 0,
             weak_vs: String::new(),
             db_copy: None,
+            help_tab: false,
+            help_lines: Vec::new(),
+            help_source: String::new(),
         }
     }
 }
@@ -271,6 +324,9 @@ pub struct Rects {
     ctx: PaletteContext,
     /// Box under the palette that explains the item pointed at.
     status: Option<D2D_RECT_F>,
+    /// The help preview: its lines, and where it comes from.
+    help: Vec<(String, HelpLine, D2D_RECT_F)>,
+    help_source: Option<(String, f32)>,
 }
 
 /// What the palette shows besides its items (see `App::palette_context`).
@@ -362,6 +418,27 @@ pub fn layout(
         r.hits.push((Hit::Field(field), rect(x0 + LABEL_W, *y, x1, *y + ROW_H - 4.0)));
         *y += ROW_H + 4.0;
     };
+
+    // The tabs: properties or help.
+    let half = (x1 - x0) / 2.0;
+    r.hits.push((Hit::Tab(false), rect(x0, y, x0 + half, y + 26.0)));
+    r.hits.push((Hit::Tab(true), rect(x0 + half, y, x1, y + 26.0)));
+    y += 36.0;
+    if ed.help_tab {
+        r.hints.push((t.help_preview_hint, rect(x0, y, x1, y + 34.0)));
+        y += 38.0;
+        r.hits.push((Hit::EditHelp, rect(x0, y, x1, y + 30.0)));
+        y += 40.0;
+        r.help_source = Some((ed.help_source.clone(), y));
+        y += 22.0;
+        for (text, kind) in &ed.help_lines {
+            let h = help_line_h(*kind);
+            r.help.push((text.clone(), *kind, rect(x0, y, x1, y + h)));
+            y += h;
+        }
+        r.content_h = y + 20.0 + ed.scroll - panel.top;
+        return r;
+    }
 
     r.headings.push((t.editor_build_order.to_owned(), y));
     y += 26.0;
@@ -651,7 +728,31 @@ pub fn paint(
                 p.text(id, &fonts.small, rect(b.left + 8.0, b.top, b.left + w * 0.62, b.bottom), rgba(TEXT, 1.0));
                 p.text(title, &fonts.small, rect(b.left + w * 0.62, b.top, b.right - 6.0, b.bottom), rgba(MUTED, 1.0));
             }
+            Hit::Tab(help) => {
+                let active = ed.help_tab == help;
+                p.fill_round(b, 4.0, rgba(if active { CARD_HOVER } else if on { CARD } else { PANEL }, 1.0));
+                if active {
+                    p.fill(rect(b.left + 8.0, b.bottom - 2.0, b.right - 8.0, b.bottom), rgba(ACCENT, 1.0));
+                }
+                let text = if help { t.editor_tab_help } else { t.editor_tab_properties };
+                crate::view::centered(p, g, text, &fonts.small, b, rgba(if active { TEXT } else { MUTED }, 1.0));
+            }
+            Hit::EditHelp => {
+                p.fill_round(b, 5.0, rgba(if on { CARD_HOVER } else { CARD }, 1.0));
+                p.stroke_round(rect(b.left + 0.5, b.top + 0.5, b.right - 0.5, b.bottom - 0.5), 5.0, rgba(BORDER, 1.0), 1.0);
+                crate::view::centered(p, g, t.editor_edit_help, &fonts.body, b, rgba(TEXT, 1.0));
+            }
             Hit::Panel => {}
+        }
+    }
+    if let Some((text, y)) = &r.help_source {
+        p.text(text, &fonts.small, rect(x0, *y, x1, *y + 18.0), rgba(MUTED, 1.0));
+    }
+    for (text, kind, b) in &r.help {
+        match kind {
+            HelpLine::Heading => p.text(text, &fonts.bold, rect(b.left, b.top + 4.0, b.right, b.bottom), rgba(TEXT, 1.0)),
+            HelpLine::Text => p.text(text, &fonts.small, *b, rgba(TEXT, 0.9)),
+            HelpLine::Gap => {}
         }
     }
     if let Some(b) = r.status {
@@ -994,5 +1095,16 @@ mod tests {
         assert!(key_problem("reference", "Flash vs Jaedong").is_some());
         assert!(key_problem("contributor", "Ana | timings | 2026-12-05; Bo | help | 2026-12-06 | https://b.c").is_none());
         assert!(key_problem("contributor", "Ana | timings").is_some());
+    }
+
+    #[test]
+    fn help_markdown() {
+        let b = help_blocks("# Title\n\nSome **bold** `x`.\n- one\n\n\n## Next\n");
+        assert_eq!(b[0], ("Title".into(), HelpLine::Heading));
+        assert_eq!(b[1].1, HelpLine::Gap);
+        assert_eq!(b[2], ("Some bold x.".into(), HelpLine::Text));
+        assert_eq!(b[3], ("• one".into(), HelpLine::Text));
+        assert_eq!(b[4].1, HelpLine::Gap);
+        assert_eq!(b[5], ("Next".into(), HelpLine::Heading));
     }
 }

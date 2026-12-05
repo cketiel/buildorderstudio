@@ -702,6 +702,16 @@ pub struct Catalog {
     pub rename_save_first: &'static str,
     /// Notice after changing an id. {0} = old, {1} = new, {2} = files.
     pub renamed_id: &'static str,
+    /// Tab of the editor panel: the build order's fields.
+    pub editor_tab_properties: &'static str,
+    /// Tab of the editor panel: the help preview.
+    pub editor_tab_help: &'static str,
+    /// Button that opens the help page in an editor.
+    pub editor_edit_help: &'static str,
+    /// Under the Help tab.
+    pub help_preview_hint: &'static str,
+    /// When the build order has no help yet.
+    pub help_none: &'static str,
     /// Name of the main line next to an open variation.
     pub var_main: &'static str,
     /// Label of a variation's trigger: what is seen of the opponent.
@@ -1106,6 +1116,11 @@ mod tests {
             ("rename_confirm", c.rename_confirm),
             ("rename_save_first", c.rename_save_first),
             ("renamed_id", c.renamed_id),
+            ("editor_tab_properties", c.editor_tab_properties),
+            ("editor_tab_help", c.editor_tab_help),
+            ("editor_edit_help", c.editor_edit_help),
+            ("help_preview_hint", c.help_preview_hint),
+            ("help_none", c.help_none),
             ("var_main", c.var_main),
             ("var_seen", c.var_seen),
             ("var_more", c.var_more),

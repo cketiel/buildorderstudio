@@ -1,17 +1,26 @@
 ﻿# Opens the app with a replay, saves a PNG of its window and closes it.
 #
-# Usage: scripts\capture-window.ps1 -Replay <file.rep> -Out <capture.png> [-Lang <code>] [-Keys <keys>]
+# Usage: scripts\capture-window.ps1 [-Replay <file.rep>] -Out <capture.png> [-Lang <code>] [-Keys <keys>]
 #
+# Without -Replay the app shows its start page. The app keeps its settings in
+# a temporary file (BUILDBASE_SETTINGS), so the user's own are left alone.
 # -Lang picks the interface language (en, es); by default, the system one.
 # -Keys is sent with SendKeys before the capture (for example "v" or "{PGDN}{PGDN}").
+# -Size sets the window size in physical pixels ("900,700").
+# -Folder sets the folder the explorer shows (for example tests\corpus, so a
+# screenshot does not show your own replays).
 
 param(
-    [Parameter(Mandatory)][string]$Replay,
+    [string]$Replay,
     [Parameter(Mandatory)][string]$Out,
     [string]$Exe = (Join-Path (Split-Path $PSScriptRoot -Parent) 'target\release\buildbase.exe'),
     [string]$Lang,
     [int]$WaitMs = 800,
-    [string]$Keys
+    [string]$Keys,
+    # Window size in physical pixels, "width,height" (by default, the app's own).
+    [string]$Size,
+    # Folder the explorer shows (by default, StarCraft's replays folder).
+    [string]$Folder
 )
 
 $ErrorActionPreference = 'Stop'
@@ -30,16 +39,25 @@ public static class Win {
 }
 '@
 
-$arguments = @("`"$Replay`"")
+$arguments = @()
+if ($Replay) { $arguments += "`"$Replay`"" }
 if ($Lang) { $arguments = @('--lang', $Lang) + $arguments }
-$p = Start-Process $Exe -ArgumentList $arguments -PassThru
+$env:BUILDBASE_SETTINGS = Join-Path $env:TEMP 'buildbase-capture-settings.ini'
+$settings = if ($Folder) { "replays_dir=$((Resolve-Path $Folder).Path)" } else { '' }
+Set-Content -Path $env:BUILDBASE_SETTINGS -Value $settings -Encoding UTF8
+$p = if ($arguments) { Start-Process $Exe -ArgumentList $arguments -PassThru } else { Start-Process $Exe -PassThru }
 try {
     $deadline = (Get-Date).AddSeconds(5)
     while ($p.MainWindowHandle -eq 0 -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 50; $p.Refresh() }
     $h = $p.MainWindowHandle
     # Top-left corner of the screen, so no other window or the taskbar covers it
     # (SWP_NOSIZE | SWP_NOZORDER).
-    [void][Win]::SetWindowPos($h, [IntPtr]::Zero, 16, 16, 0, 0, 0x0005)
+    if ($Size) {
+        $w, $hh = $Size.Split(',') | ForEach-Object { [int]$_ }
+        [void][Win]::SetWindowPos($h, [IntPtr]::Zero, 16, 16, $w, $hh, 0x0004)
+    } else {
+        [void][Win]::SetWindowPos($h, [IntPtr]::Zero, 16, 16, 0, 0, 0x0005)
+    }
     Start-Sleep -Milliseconds $WaitMs
     $r = New-Object Win+RECT
     if ([Win]::DwmGetWindowAttribute($h, 9, [ref]$r, 16) -ne 0) { [void][Win]::GetWindowRect($h, [ref]$r) }

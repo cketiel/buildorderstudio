@@ -89,6 +89,8 @@ pub enum Deferred {
     ProposalImportDialog,
     /// Ask for a database copy and list its missing help.
     MissingHelpDialog,
+    /// Ask before changing an id everywhere in a database copy: root, old id, new id.
+    RenameIdConfirm(PathBuf, String, String),
 }
 
 /// An open document (a replay, for now) and how it was being viewed.

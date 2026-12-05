@@ -127,6 +127,45 @@ impl App {
         self.set_notice(crate::i18n::fill(t.help_opened, &[&page.display()]));
     }
 
+    /// A new id typed for a build order that already had one, inside a copy of
+    /// the database: changing it has to follow every link, so it is asked first.
+    fn rename_request(&mut self) -> Option<Deferred> {
+        let new = self.editor.text.trim().to_owned();
+        let d = self.bo_doc()?;
+        let old = d.file.as_ref()?.values("id").next()?;
+        let root = crate::proposal::database_root(&d.path)?;
+        if new.is_empty() || new == old || editor::key_problem("id", &new).is_some() {
+            return None;
+        }
+        if d.dirty {
+            self.set_notice(s::tr().rename_save_first.to_owned());
+            return None;
+        }
+        self.editor.end();
+        self.invalidate();
+        Some(Deferred::RenameIdConfirm(root, old, new))
+    }
+
+    /// Changes an id everywhere in a database copy and opens the renamed file
+    /// in place of the old one.
+    pub fn rename_id(&mut self, root: &std::path::Path, old: &str, new: &str) {
+        let t = s::tr();
+        match crate::maintainer::rename_id(root, old, new) {
+            Ok(files) => {
+                // The copy in memory still has the old links.
+                self.editor.db_copy = None;
+                let renamed = files.iter().find(|f| f.ends_with(&format!("/{new}.bo"))).map(|f| root.join(f));
+                if let Some(path) = renamed {
+                    let active = self.active;
+                    self.close_tab(active);
+                    self.open(&path.to_string_lossy());
+                }
+                self.set_notice(crate::i18n::fill(t.renamed_id, &[&old, &new, &files.len()]));
+            }
+            Err(e) => self.set_notice(e),
+        }
+    }
+
     /// Loads the copy of the database the open file is in (once per copy),
     /// unless it is one of the loaded databases.
     fn load_db_copy(&mut self) {
@@ -704,6 +743,12 @@ impl App {
     }
 
     fn editor_key_plain(&mut self, field: Field, key: VIRTUAL_KEY, ctrl: bool, shift: bool) -> Option<Option<Deferred>> {
+        if field == Field::Key("id")
+            && matches!(key, VK_RETURN | VK_TAB)
+            && let Some(ask) = self.rename_request()
+        {
+            return Some(Some(ask));
+        }
         match self.editor.on_key(key, ctrl, shift) {
             KeyResult::Ignored => return None,
             KeyResult::Handled => self.refresh_suggestions(),

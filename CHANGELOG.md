@@ -36,6 +36,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The editor panel also edits the maps where the build order is strong or weak, checkpoints, scouting,
   professional games and credits. Values that are sentences are separated with `;` (`3:30 | 3 Hatch,
   Pool; 4:45 | Lair`), and each is checked like the database does.
+- Changing the id in the editor panel of a build order inside a copy of the database asks first, then
+  renames the file and its help pages and updates every `counters`, `counters-soft` and `parent` that
+  names it (the same as `--rename-id`), and opens the renamed file.
 - **Weak vs** in the editor panel: what beats the build order, worked out from the other build orders'
   `counters` (clear first, then those with an edge). It is not written in the file, so the two sides
   never disagree; it stays empty when nothing is known.

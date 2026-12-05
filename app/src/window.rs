@@ -431,6 +431,15 @@ fn run_deferred(hwnd: HWND, mut next: Option<Deferred>) {
                 }
                 None
             }
+            Deferred::RenameIdConfirm(root, old, new) => {
+                let t = s::tr();
+                let text = crate::i18n::fill(t.rename_confirm, &[&old, &new]);
+                let answer = unsafe { MessageBoxW(Some(hwnd), &HSTRING::from(text), &HSTRING::from(t.rename_title), MB_OKCANCEL | MB_ICONQUESTION) };
+                if answer == IDOK {
+                    with_app(|app| app.rename_id(&root, &old, &new));
+                }
+                None
+            }
             Deferred::StudyAddDialog => {
                 let t = s::tr();
                 if let Some(path) = open_dialog_for(

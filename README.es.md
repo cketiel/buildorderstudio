@@ -357,6 +357,7 @@ cargo test --workspace
 - [x] Mapas, controles, exploración, partidas profesionales y créditos en el panel del editor
 - [x] Editar el árbol de variantes desde el menú Edición: añadir, mover el punto de salida, promover, borrar
 - [x] Editar los pasos de una variante en su propia columna
+- [x] Cambiar un id en todas partes desde el panel del editor
 - [ ] Referencias a partidas profesionales en cada variante
 - [ ] Guía de estrategias basada en build orders
 

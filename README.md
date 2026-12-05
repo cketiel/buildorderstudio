@@ -346,6 +346,7 @@ cargo test --workspace
 - [x] Maps, checkpoints, scouting, professional games and credits in the editor panel
 - [x] Editing the variation tree from the Edit menu: add, move the branch point, promote, delete
 - [x] Editing the steps of a variation in its own column
+- [x] Changing an id everywhere from the editor panel
 - [ ] References to professional games in each variation
 - [ ] Strategy guide based on build orders
 

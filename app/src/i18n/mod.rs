@@ -694,6 +694,14 @@ pub struct Catalog {
     pub key_contributor: &'static str,
     /// Notice when a change touches steps a variation shares with its line.
     pub var_shared_steps: &'static str,
+    /// Title of the question before changing an id.
+    pub rename_title: &'static str,
+    /// Question before changing an id. {0} = old, {1} = new.
+    pub rename_confirm: &'static str,
+    /// Notice when the id is changed with unsaved changes.
+    pub rename_save_first: &'static str,
+    /// Notice after changing an id. {0} = old, {1} = new, {2} = files.
+    pub renamed_id: &'static str,
     /// Name of the main line next to an open variation.
     pub var_main: &'static str,
     /// Label of a variation's trigger: what is seen of the opponent.
@@ -1094,6 +1102,10 @@ mod tests {
             ("key_reference", c.key_reference),
             ("key_contributor", c.key_contributor),
             ("var_shared_steps", c.var_shared_steps),
+            ("rename_title", c.rename_title),
+            ("rename_confirm", c.rename_confirm),
+            ("rename_save_first", c.rename_save_first),
+            ("renamed_id", c.renamed_id),
             ("var_main", c.var_main),
             ("var_seen", c.var_seen),
             ("var_more", c.var_more),

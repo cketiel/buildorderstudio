@@ -30,17 +30,18 @@ $units = [regex]::Matches($data.Substring(0, $techStart), '\b[ub]\((\d+),') | Fo
 $techs = [regex]::Matches($data.Substring($techStart, $upgradeStart - $techStart), '\b(?:r|lv)\((0x[0-9a-f]+),') | ForEach-Object { [Convert]::ToInt32($_.Groups[1].Value, 16) }
 $upgrades = [regex]::Matches($data.Substring($upgradeStart), '\b(?:r|lv)\((0x[0-9a-f]+),') | ForEach-Object { [Convert]::ToInt32($_.Groups[1].Value, 16) }
 
-# Icon files by icon number.
+# Icon files by icon number. assets\icons\extra holds icons the game set lacks
+# (the Lurker), made to match the others; they win over the source folder.
 $files = @{}
-foreach ($f in Get-ChildItem $Source -Filter 'cmdicons.*.png') {
+foreach ($f in @(Get-ChildItem $Source -Filter 'cmdicons.*.png') + @(Get-ChildItem (Join-Path $root 'assets\icons\extra') -Filter 'cmdicons.*.png')) {
     if ($f.Name -match '^cmdicons\.(\d+)-') { $files[[int]$Matches[1]] = $f.FullName }
 }
 
 $entries = [Collections.Generic.List[object]]::new()
 $missing = @()
 # Missing icons are replaced by the equivalent hero's icon.
-# The Lurker has no icon of its own: it uses Lurker Aspect's (a lurker with the morph arrow).
-$unitAlias = @{ 32 = 10; 83 = 81; 103 = 377 }   # Firebat -> Gui Montag, Reaver -> Warbringer
+# The Lurker's icon is in assets\icons\extra (see docs/ICONS.md).
+$unitAlias = @{ 32 = 10; 83 = 81 }   # Firebat -> Gui Montag, Reaver -> Warbringer
 $techIcons[5] = 5                     # Siege Mode -> Siege Tank
 foreach ($id in $units) { $icon = if ($unitAlias.ContainsKey($id)) { $unitAlias[$id] } else { $id }; $entries.Add(@('UNIT', $id, $icon)) }
 foreach ($id in $techs) { $entries.Add(@('TECH', $id, $techIcons[$id])) }

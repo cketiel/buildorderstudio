@@ -461,6 +461,9 @@ impl App {
 
     /// A character typed into the field being edited.
     pub fn on_char(&mut self, c: char) {
+        if self.search_char(c) {
+            return;
+        }
         if self.editor.focus.is_some() {
             self.editor.on_char(c);
             self.invalidate();
@@ -474,7 +477,7 @@ impl App {
             return None;
         }
         let d = self.doc()?;
-        if d.kind == Kind::BuildOrder && !d.path.as_os_str().is_empty() {
+        if d.kind == Kind::BuildOrder && !d.path.as_os_str().is_empty() && !crate::library::in_official(&d.path) {
             let path = d.path.clone();
             self.save_bo(0, &path);
             return None;

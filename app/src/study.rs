@@ -6,9 +6,6 @@
 //! study, never created on disk. See docs/FILE-FORMATS.md and
 //! docs/STUDIES-AND-DATABASE.md.
 
-// Not wired into the window yet.
-#![allow(dead_code)]
-
 use std::path::{Path, PathBuf};
 
 use crate::bo::{escape, race_from_name, race_name, unescape};
@@ -97,12 +94,14 @@ impl Study {
     }
 
     /// Removes a folder, its subfolders and their entries.
+    #[allow(dead_code)] // folder editing and links, not offered in the panel yet
     pub fn remove_folder(&mut self, path: &str) {
         let prefix = format!("{path}/");
         self.folders.retain(|f| f.path.is_empty() || (f.path != path && !f.path.starts_with(&prefix)));
     }
 
     /// Renames a folder and its subfolders.
+    #[allow(dead_code)] // folder editing and links, not offered in the panel yet
     pub fn rename_folder(&mut self, from: &str, to: &str) {
         let prefix = format!("{from}/");
         for f in &mut self.folders {
@@ -150,6 +149,7 @@ impl Study {
     }
 
     /// Adds a reference to a file kept elsewhere (shown with a link icon).
+    #[allow(dead_code)] // folder editing and links, not offered in the panel yet
     pub fn add_link(&mut self, study_file: &Path, folder: &str, kind: Kind, target: &Path) -> Entry {
         let base = study_file.parent().unwrap_or(Path::new(""));
         let entry = Entry { kind, path: relative(base, target) };
@@ -228,6 +228,7 @@ impl Study {
 }
 
 /// `target` relative to `base`, with `/` as separator (`..` where needed).
+#[allow(dead_code)] // folder editing and links, not offered in the panel yet
 fn relative(base: &Path, target: &Path) -> String {
     let b: Vec<_> = base.components().collect();
     let t: Vec<_> = target.components().collect();

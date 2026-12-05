@@ -29,6 +29,7 @@ use windows::Win32::Graphics::DirectWrite::IDWriteTextFormat;
 
 use crate::explorer::{self, Explorer, Kind};
 use crate::gfx::{Gfx, Painter, rect, rgba};
+use crate::library::{self, RowKind};
 use crate::menu::{self, Menu};
 use crate::settings::Panel;
 use crate::strings as s;
@@ -71,6 +72,17 @@ const ICON_HIDE: &str = "\u{E8A0}";
 const ICON_CLOSE: &str = "\u{E711}";
 const ICON_NEW_WINDOW: &str = "\u{E8A7}";
 const ICON_NEW: &str = "\u{E710}";
+const ICON_DATABASE: &str = "\u{E81E}";
+const ICON_OPEN: &str = "\u{E8E5}";
+const ICON_EXPORT: &str = "\u{E72D}";
+const ICON_DOWNLOAD: &str = "\u{E896}";
+const ICON_ADD_STUDY: &str = "\u{E8F4}";
+const ICON_SUGGEST: &str = "\u{E8BD}";
+const ICON_SEARCH: &str = "\u{E721}";
+const ICON_LINK: &str = "\u{E71B}";
+const ICON_NEW_STUDY: &str = "\u{E8A5}";
+/// Height of the search box of the Database panel.
+const SEARCH_H: f32 = 34.0;
 
 /// Buttons of the side bar header.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -79,6 +91,14 @@ pub enum SideButton {
     Refresh,
     CollapseAll,
     Hide,
+    StudyNew,
+    StudyOpen,
+    StudyAdd,
+    StudyExport,
+    DbDownload,
+    DbAddToStudy,
+    DbAddMine,
+    DbSuggest,
 }
 
 /// Buttons of the details of the selected file.
@@ -104,7 +124,7 @@ impl StartItem {
 
     /// The action only reserves its place for now.
     pub fn is_planned(self) -> bool {
-        matches!(self, StartItem::OpenStudy | StartItem::NewStudy)
+        false
     }
 
     fn texts(self, replays: &Path) -> (String, String, &'static str) {
@@ -128,6 +148,8 @@ pub enum Hit {
     /// A row of the tree (index into `Explorer::rows`).
     Row(usize),
     TreeScrollbar,
+    /// The search box of the Database panel.
+    Search,
     Splitter,
     Tab(usize),
     TabClose(usize),
@@ -151,9 +173,15 @@ pub enum Details {
         name: String,
         count: usize,
     },
-    /// A study, which cannot be opened yet.
-    Planned {
+    /// A study file: double click or Open shows it in the Study panel.
+    Study {
         name: String,
+        lines: Vec<String>,
+    },
+    /// A build order of a database: its matchup, names and counters.
+    Entry {
+        name: String,
+        lines: Vec<String>,
     },
     Error {
         name: String,
@@ -186,6 +214,8 @@ pub struct Rects {
     pub sidebar: Option<D2D_RECT_F>,
     pub side_buttons: Vec<(SideButton, D2D_RECT_F)>,
     pub tree: D2D_RECT_F,
+    /// Search box above the list (Database panel).
+    pub search: Option<D2D_RECT_F>,
     pub details: Option<D2D_RECT_F>,
     pub detail_buttons: Vec<(DetailButton, D2D_RECT_F)>,
     pub splitter: Option<D2D_RECT_F>,
@@ -223,7 +253,7 @@ pub fn layout(g: &Gfx, inp: &Input, width: f32, height: f32) -> Rects {
         r.menu.push((m, rect(mx, 3.0, mx + w, MENU_H - 3.0)));
         mx += w + 2.0;
     }
-    for (i, p) in [Panel::Explorer, Panel::Study].into_iter().enumerate() {
+    for (i, p) in [Panel::Explorer, Panel::Study, Panel::Database].into_iter().enumerate() {
         let y = body_top + 4.0 + i as f32 * 46.0;
         r.activity.push((p, rect(0.0, y, ACTIVITY_W, y + 44.0)));
     }
@@ -236,15 +266,24 @@ pub fn layout(g: &Gfx, inp: &Input, width: f32, height: f32) -> Rects {
         // Header buttons, right-aligned.
         let buttons: &[SideButton] = match inp.panel {
             Panel::Explorer => &[SideButton::ChangeFolder, SideButton::Refresh, SideButton::CollapseAll, SideButton::Hide],
-            Panel::Study => &[SideButton::Hide],
+            Panel::Study => &[SideButton::StudyNew, SideButton::StudyOpen, SideButton::StudyAdd, SideButton::StudyExport, SideButton::Hide],
+            Panel::Database => {
+                &[SideButton::DbDownload, SideButton::DbAddToStudy, SideButton::DbAddMine, SideButton::DbSuggest, SideButton::Hide]
+            }
         };
         let mut bx = side.right - 6.0;
         for &b in buttons.iter().rev() {
             r.side_buttons.push((b, rect(bx - 26.0, body_top + 4.0, bx, body_top + 30.0)));
             bx -= 28.0;
         }
-        let tree_top = body_top + SIDE_HEAD_H;
-        let details_top = if inp.details && inp.panel == Panel::Explorer { body_bottom - DETAILS_H } else { body_bottom };
+        let mut tree_top = body_top + SIDE_HEAD_H;
+        if inp.panel == Panel::Database {
+            // A summary line, then the search box.
+            tree_top += 22.0;
+            r.search = Some(rect(side.left + 10.0, tree_top, side.right - 10.0, tree_top + SEARCH_H - 6.0));
+            tree_top += SEARCH_H;
+        }
+        let details_top = if inp.details { body_bottom - DETAILS_H } else { body_bottom };
         r.tree = rect(side.left, tree_top, side.right, details_top.max(tree_top));
         if details_top < body_bottom {
             let d = rect(side.left, details_top, side.right, body_bottom);
@@ -308,7 +347,9 @@ fn start_page(inp: &Input, r: &mut Rects) {
 }
 
 /// What is under the pointer, outside the viewer.
-pub fn hit(r: &Rects, ex: &Explorer, x: f32, y: f32) -> Option<Hit> {
+/// `rows` and `scroll` belong to the list the side bar shows (the explorer's
+/// or the panel's).
+pub fn hit(r: &Rects, rows: usize, scroll: f32, x: f32, y: f32) -> Option<Hit> {
     if let Some(&(m, _)) = r.menu.iter().find(|(_, b)| contains(b, x, y)) {
         return Some(Hit::Menu(m));
     }
@@ -326,12 +367,17 @@ pub fn hit(r: &Rects, ex: &Explorer, x: f32, y: f32) -> Option<Hit> {
     if let Some(&(b, _)) = r.detail_buttons.iter().find(|(_, b)| contains(b, x, y)) {
         return Some(Hit::Details(b));
     }
+    if let Some(sr) = r.search
+        && contains(&sr, x, y)
+    {
+        return Some(Hit::Search);
+    }
     if r.sidebar.is_some() && contains(&r.tree, x, y) {
-        if x >= r.tree.right - TREE_SCROLL_W - 2.0 && tree_thumb(r, ex).is_some() {
+        if x >= r.tree.right - TREE_SCROLL_W - 2.0 && tree_thumb(r, rows, scroll).is_some() {
             return Some(Hit::TreeScrollbar);
         }
-        let row = ((y - r.tree.top + ex.scroll) / explorer::ROW_H) as usize;
-        return (row < ex.rows.len()).then_some(Hit::Row(row));
+        let row = ((y - r.tree.top + scroll) / explorer::ROW_H) as usize;
+        return (row < rows).then_some(Hit::Row(row));
     }
     for (i, (tab, close)) in r.tabs.iter().enumerate() {
         if contains(close, x, y) {
@@ -356,6 +402,15 @@ pub fn tooltip(h: Hit) -> Option<&'static str> {
     Some(match h {
         Hit::Activity(Panel::Explorer) => t.panel_explorer_tip,
         Hit::Activity(Panel::Study) => t.panel_study,
+        Hit::Activity(Panel::Database) => t.panel_database,
+        Hit::SideButton(SideButton::StudyNew) => t.tip_study_new,
+        Hit::SideButton(SideButton::StudyOpen) => t.tip_study_open,
+        Hit::SideButton(SideButton::StudyAdd) => t.tip_study_add,
+        Hit::SideButton(SideButton::StudyExport) => t.tip_study_export,
+        Hit::SideButton(SideButton::DbDownload) => t.tip_db_download,
+        Hit::SideButton(SideButton::DbAddToStudy) => t.tip_db_add_to_study,
+        Hit::SideButton(SideButton::DbAddMine) => t.tip_db_add_mine,
+        Hit::SideButton(SideButton::DbSuggest) => t.tip_db_suggest,
         Hit::SideButton(SideButton::ChangeFolder) => t.explorer_change_folder,
         Hit::SideButton(SideButton::Refresh) => t.explorer_refresh,
         Hit::SideButton(SideButton::CollapseAll) => t.explorer_collapse,
@@ -367,14 +422,14 @@ pub fn tooltip(h: Hit) -> Option<&'static str> {
 }
 
 /// Thumb of the tree's scroll bar, if the tree needs scrolling.
-pub fn tree_thumb(r: &Rects, ex: &Explorer) -> Option<D2D_RECT_F> {
+pub fn tree_thumb(r: &Rects, rows: usize, scroll: f32) -> Option<D2D_RECT_F> {
     let view = r.tree.bottom - r.tree.top;
-    let content = ex.rows.len() as f32 * explorer::ROW_H;
+    let content = rows as f32 * explorer::ROW_H;
     if content <= view + 0.5 {
         return None;
     }
     let size = (view * view / content).max(24.0);
-    let at = r.tree.top + (view - size) * ex.scroll / (content - view);
+    let at = r.tree.top + (view - size) * scroll / (content - view);
     Some(rect(r.tree.right - TREE_SCROLL_W, at, r.tree.right - 2.0, at + size))
 }
 
@@ -397,6 +452,15 @@ pub struct State<'a> {
     pub mouse: (f32, f32),
     pub status_left: &'a str,
     pub status_right: &'a str,
+    /// Rows of the Study or Database panel.
+    pub list: &'a [library::Row],
+    pub list_scroll: f32,
+    pub list_selected: Option<usize>,
+    pub search: &'a str,
+    pub search_focused: bool,
+    pub study_open: bool,
+    /// The official database's version and size, or that it is missing.
+    pub db_summary: &'a str,
 }
 
 /// Icon and colour of a kind of file.
@@ -434,7 +498,11 @@ pub fn paint(p: &Painter, g: &Gfx, st: &State, width: f32, height: f32) {
         if active {
             p.fill(rect(b.left, b.top + 8.0, b.left + 2.0, b.bottom - 8.0), rgba(ACCENT, 1.0));
         }
-        let icon = if panel == Panel::Explorer { ICON_FOLDER } else { ICON_STUDY };
+        let icon = match panel {
+            Panel::Explorer => ICON_FOLDER,
+            Panel::Study => ICON_STUDY,
+            Panel::Database => ICON_DATABASE,
+        };
         let color = if active || lit(Hit::Activity(panel)) { TEXT } else { FAINT };
         p.text(icon, &f.icons_big, b, rgba(color, 1.0));
     }
@@ -488,6 +556,7 @@ fn paint_sidebar(p: &Painter, g: &Gfx, st: &State, side: D2D_RECT_F) {
     let title = match st.panel {
         Panel::Explorer => t.panel_explorer,
         Panel::Study => t.panel_study,
+        Panel::Database => t.panel_database,
     };
     let buttons_left = r.side_buttons.iter().map(|(_, b)| b.left).fold(side.right, f32::min);
     p.text(
@@ -506,17 +575,48 @@ fn paint_sidebar(p: &Painter, g: &Gfx, st: &State, side: D2D_RECT_F) {
             SideButton::Refresh => ICON_REFRESH,
             SideButton::CollapseAll => ICON_COLLAPSE,
             SideButton::Hide => ICON_HIDE,
+            SideButton::StudyNew => ICON_NEW_STUDY,
+            SideButton::StudyOpen => ICON_OPEN,
+            SideButton::StudyAdd | SideButton::DbAddMine => ICON_NEW,
+            SideButton::StudyExport => ICON_EXPORT,
+            SideButton::DbDownload => ICON_DOWNLOAD,
+            SideButton::DbAddToStudy => ICON_ADD_STUDY,
+            SideButton::DbSuggest => ICON_SUGGEST,
         };
         p.text(icon, &f.icons, br, rgba(if on { TEXT } else { MUTED }, 1.0));
     }
 
     match st.panel {
         Panel::Explorer => paint_tree(p, g, st),
-        Panel::Study => {
+        Panel::Study if !st.study_open => {
             let tr = r.tree;
             p.text(ICON_STUDY, &f.icons_big, rect(tr.left, tr.top + 40.0, tr.right, tr.top + 80.0), rgba(FAINT, 1.0));
             p.text(t.study_none, &f.small_center, rect(tr.left + 12.0, tr.top + 84.0, tr.right - 12.0, tr.top + 104.0), rgba(MUTED, 1.0));
-            paint_wrapped(p, g, t.study_hint, rect(tr.left + 16.0, tr.top + 108.0, tr.right - 16.0, tr.top + 170.0));
+            paint_wrapped(p, g, t.study_hint, rect(tr.left + 16.0, tr.top + 108.0, tr.right - 16.0, tr.top + 190.0));
+        }
+        Panel::Study => paint_list(p, g, st),
+        Panel::Database => {
+            let head = side.top + SIDE_HEAD_H;
+            p.text(st.db_summary, &f.small, rect(side.left + 14.0, head, side.right - 12.0, head + 22.0), rgba(FAINT, 1.0));
+            if let Some(sr) = r.search {
+                let on = st.search_focused || st.hover == Some(Hit::Search);
+                p.fill_round(sr, 5.0, rgba(BG, 1.0));
+                p.stroke_round(
+                    rect(sr.left + 0.5, sr.top + 0.5, sr.right - 0.5, sr.bottom - 0.5),
+                    5.0,
+                    rgba(if st.search_focused { ACCENT } else { BORDER }, if on { 1.0 } else { 0.8 }),
+                    1.0,
+                );
+                p.text(ICON_SEARCH, &f.icons, rect(sr.left + 6.0, sr.top, sr.left + 26.0, sr.bottom), rgba(FAINT, 1.0));
+                let inner = rect(sr.left + 30.0, sr.top, sr.right - 8.0, sr.bottom);
+                if st.search.is_empty() && !st.search_focused {
+                    p.text(t.db_search_hint, &f.small, inner, rgba(FAINT, 1.0));
+                } else {
+                    let caret = if st.search_focused { "|" } else { "" };
+                    p.text(&format!("{}{caret}", st.search), &f.body, inner, rgba(TEXT, 1.0));
+                }
+            }
+            paint_list(p, g, st);
         }
     }
 
@@ -603,7 +703,74 @@ fn paint_tree(p: &Painter, g: &Gfx, st: &State) {
         paint_wrapped(p, g, &note, rect(tr.left + 16.0, top, tr.right - 16.0, top + 108.0));
     }
     p.unclip();
-    if let Some(th) = tree_thumb(r, ex) {
+    if let Some(th) = tree_thumb(r, ex.rows.len(), ex.scroll) {
+        let strong = st.hover == Some(Hit::TreeScrollbar);
+        p.fill_round(th, 3.0, rgba(if strong { MUTED } else { BORDER }, 1.0));
+    }
+}
+
+/// Rows of the Study or Database panel.
+fn paint_list(p: &Painter, g: &Gfx, st: &State) {
+    let f = &g.fonts;
+    let r = st.rects;
+    let tr = r.tree;
+    p.clip(tr);
+    let first = (st.list_scroll / explorer::ROW_H) as usize;
+    let count = ((tr.bottom - tr.top) / explorer::ROW_H) as usize + 2;
+    for (i, row) in st.list.iter().enumerate().skip(first).take(count) {
+        let y = tr.top + i as f32 * explorer::ROW_H - st.list_scroll;
+        let line = rect(tr.left, y, tr.right, y + explorer::ROW_H);
+        if st.list_selected == Some(i) {
+            p.fill(line, if st.tree_focused { rgba(ACCENT, 0.24) } else { rgba(CARD_HOVER, 1.0) });
+            if st.tree_focused {
+                p.fill(rect(line.left, line.top, line.left + 2.0, line.bottom), rgba(ACCENT, 1.0));
+            }
+        } else if st.hover == Some(Hit::Row(i)) && row.kind != RowKind::Note {
+            p.fill(line, rgba(CARD, 1.0));
+        }
+        let x = tr.left + 8.0 + row.depth as f32 * explorer::INDENT;
+        let open = match row.kind {
+            RowKind::Folder { open } | RowKind::Group { open } => Some(open),
+            _ => None,
+        };
+        if let Some(open) = open {
+            let chevron = if open { ICON_CHEVRON_DOWN } else { ICON_CHEVRON_RIGHT };
+            p.text(chevron, &f.icons, rect(x, y, x + 14.0, y + explorer::ROW_H), rgba(MUTED, 1.0));
+        }
+        let (icon, color, alpha) = match row.kind {
+            RowKind::StudyRoot => (ICON_STUDY, 0xbc8cff, 1.0),
+            RowKind::Folder { open } => (if open { ICON_FOLDER_OPEN } else { ICON_FOLDER }, FOLDER, 1.0),
+            RowKind::Group { .. } => ("", FOLDER, 1.0),
+            RowKind::Entry { replay, own, found } => {
+                let icon = if !own && found {
+                    ICON_LINK
+                } else if replay {
+                    ICON_REPLAY
+                } else {
+                    ICON_BUILD_ORDER
+                };
+                (icon, if replay { ACCENT } else { 0x3fb950 }, if found { 1.0 } else { 0.45 })
+            }
+            RowKind::DbEntry { official } => (ICON_BUILD_ORDER, if official { 0x3fb950 } else { WARNING }, 1.0),
+            RowKind::Note => ("", FAINT, 1.0),
+        };
+        if row.kind == RowKind::Note {
+            paint_wrapped(p, g, &row.text, rect(tr.left + 16.0, y + 8.0, tr.right - 16.0, y + 80.0));
+            continue;
+        }
+        let tx = if icon.is_empty() { x + 18.0 } else { x + 38.0 };
+        if !icon.is_empty() {
+            p.text(icon, &f.icons, rect(x + 15.0, y, x + 33.0, y + explorer::ROW_H), rgba(color, alpha));
+        }
+        let font = if matches!(row.kind, RowKind::StudyRoot | RowKind::Group { .. }) { &f.bold } else { &f.body };
+        let sub_w = if row.sub.is_empty() { 0.0 } else { (g.measure(&row.sub, &f.small) + 12.0).min((tr.right - tx) * 0.5) };
+        p.text(&row.text, font, rect(tx, y, tr.right - 10.0 - sub_w, y + explorer::ROW_H), rgba(TEXT, alpha));
+        if sub_w > 0.0 {
+            p.text(&row.sub, &f.small_right, rect(tr.right - 10.0 - sub_w, y, tr.right - 12.0, y + explorer::ROW_H), rgba(FAINT, 1.0));
+        }
+    }
+    p.unclip();
+    if let Some(th) = tree_thumb(r, st.list.len(), st.list_scroll) {
         let strong = st.hover == Some(Hit::TreeScrollbar);
         p.fill_round(th, 3.0, rgba(if strong { MUTED } else { BORDER }, 1.0));
     }
@@ -620,7 +787,8 @@ fn paint_details(p: &Painter, g: &Gfx, st: &State, d: D2D_RECT_F, details: &Deta
         Details::File { name, kind, .. } => (name, *kind),
         Details::Error { name, .. } => (name, Kind::of_file(Path::new(name)).unwrap_or(Kind::Replay)),
         Details::Folder { name, .. } => (name, Kind::Folder),
-        Details::Planned { name } => (name, Kind::Study),
+        Details::Study { name, .. } => (name, Kind::Study),
+        Details::Entry { name, .. } => (name, Kind::BuildOrder),
     };
     let (icon, color) = kind_icon(kind, false);
     p.text(icon, &f.icons, rect(x0 - 2.0, line(0.0), x0 + 16.0, line(1.0)), rgba(color, 1.0));
@@ -646,8 +814,16 @@ fn paint_details(p: &Painter, g: &Gfx, st: &State, d: D2D_RECT_F, details: &Deta
         Details::Folder { count, .. } => {
             p.text(&s::folder_count(*count), &f.small, rect(x0, line(1.0), x1, line(2.0)), rgba(MUTED, 1.0));
         }
-        Details::Planned { .. } => {
-            paint_wrapped(p, g, t.details_planned_study, rect(x0, line(1.5), x1, line(4.0)));
+        Details::Study { lines, .. } | Details::Entry { lines, .. } => {
+            can_open = true;
+            for (i, l) in lines.iter().take(5).enumerate() {
+                p.text(
+                    l,
+                    &f.small,
+                    rect(x0, line(1.0 + i as f32), x1, line(2.0 + i as f32)),
+                    rgba(if i == 0 { MUTED } else { FAINT }, 1.0),
+                );
+            }
         }
         Details::Error { message, .. } => {
             p.text(message, &f.small, rect(x0, line(1.0), x1, line(2.0)), rgba(DANGER, 1.0));

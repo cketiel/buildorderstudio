@@ -1,7 +1,7 @@
 # Studies and build order databases
 
-> Status: design proposal, not implemented. It extends the `.bos` design in
-> [FILE-FORMATS.md](FILE-FORMATS.md).
+> Status: implemented (steps 1–5 of the order of work below); unit counters and folder editing in the
+> panel are still to come. It extends the `.bos` design in [FILE-FORMATS.md](FILE-FORMATS.md).
 
 ## Two collections, two purposes
 

@@ -69,10 +69,28 @@ pub enum Command {
     Editor,
     /// Starts a new build order for a race.
     NewBo(Race),
+    /// Creates a study for a race, or for any race (`None`).
+    StudyNewFor(Option<Race>),
+    /// Packs the study and its build orders into one `.bosz` file.
+    StudyExport,
+    /// Shows the Study panel.
+    ShowStudy,
+    /// Shows the Database panel.
+    ShowDatabase,
+    /// Downloads the official database, or its update.
+    DbDownload,
+    /// Adds the active build order to the user's database.
+    DbAddMine,
+    /// Adds the build order selected in the Database panel to the study.
+    DbAddToStudy,
+    /// Opens the suggestion form of the official database.
+    DbSuggest,
+    /// Shows the user's database folder in Windows Explorer.
+    DbOpenFolder,
 }
 
 /// Commands with a fixed menu ID, in ID order from [`FIRST_ID`].
-const FIXED: [Command; 34] = [
+const FIXED: [Command; 42] = [
     Command::New,
     Command::Open,
     Command::Save,
@@ -107,6 +125,14 @@ const FIXED: [Command; 34] = [
     Command::Redo,
     Command::DeleteStep,
     Command::Editor,
+    Command::StudyExport,
+    Command::ShowStudy,
+    Command::ShowDatabase,
+    Command::DbDownload,
+    Command::DbAddMine,
+    Command::DbAddToStudy,
+    Command::DbSuggest,
+    Command::DbOpenFolder,
 ];
 const FIRST_ID: u32 = 100;
 const ZOOM_OUT_ID: u32 = 200;
@@ -118,6 +144,7 @@ const LANGUAGE_ID: u32 = 400;
 const RECENT_ID: u32 = 500;
 const SAVE_PLAYER_ID: u32 = 600;
 const NEW_BO_ID: u32 = 700;
+const STUDY_RACE_ID: u32 = 800;
 /// Races a build order can be started for, in menu order.
 const RACES: [Race; 3] = [Race::Protoss, Race::Terran, Race::Zerg];
 /// Most players a replay has.
@@ -136,6 +163,7 @@ impl Command {
             Command::Recent(i) => RECENT_ID + i as u32,
             Command::SavePlayer(i) => SAVE_PLAYER_ID + i as u32,
             Command::NewBo(r) => NEW_BO_ID + RACES.iter().position(|&x| x == r).unwrap_or(0) as u32,
+            Command::StudyNewFor(r) => STUDY_RACE_ID + r.and_then(|r| RACES.iter().position(|&x| x == r)).unwrap_or(RACES.len()) as u32,
             c => FIRST_ID + FIXED.iter().position(|&x| x == c).unwrap_or(0) as u32,
         }
     }
@@ -160,6 +188,9 @@ impl Command {
                 Some(Command::SavePlayer((id - SAVE_PLAYER_ID) as usize))
             }
             _ if (NEW_BO_ID..NEW_BO_ID + RACES.len() as u32).contains(&id) => Some(Command::NewBo(RACES[(id - NEW_BO_ID) as usize])),
+            _ if (STUDY_RACE_ID..=STUDY_RACE_ID + RACES.len() as u32).contains(&id) => {
+                Some(Command::StudyNewFor(RACES.get((id - STUDY_RACE_ID) as usize).copied()))
+            }
             _ => FIXED.get(id.checked_sub(FIRST_ID)? as usize).copied(),
         }
     }
@@ -211,6 +242,16 @@ impl Command {
             Command::DeleteStep => t.cmd_delete_step.into(),
             Command::Editor => t.cmd_editor.into(),
             Command::NewBo(r) => format!("&{}", crate::shell::race_name(r)),
+            Command::StudyNewFor(Some(r)) => format!("&{}", crate::shell::race_name(r)),
+            Command::StudyNewFor(None) => t.cmd_study_any_race.into(),
+            Command::StudyExport => t.cmd_study_export.into(),
+            Command::ShowStudy => t.cmd_show_study.into(),
+            Command::ShowDatabase => t.cmd_show_database.into(),
+            Command::DbDownload => t.cmd_db_download.into(),
+            Command::DbAddMine => t.cmd_db_add_mine.into(),
+            Command::DbAddToStudy => t.cmd_db_add_to_study.into(),
+            Command::DbSuggest => t.cmd_db_suggest.into(),
+            Command::DbOpenFolder => t.cmd_db_open_folder.into(),
         }
     }
 
@@ -249,17 +290,7 @@ impl Command {
 
     /// The command only reserves its place for now.
     pub fn is_planned(self) -> bool {
-        matches!(
-            self,
-            Command::Print
-                | Command::PrintPreview
-                | Command::StudyNew
-                | Command::StudyOpen
-                | Command::StudySave
-                | Command::StudySaveAs
-                | Command::StudyAdd
-                | Command::StudyClose
-        )
+        matches!(self, Command::Print | Command::PrintPreview)
     }
 }
 
@@ -280,10 +311,13 @@ pub enum Menu {
     SaveAs,
     /// The races, to choose the one of a new build order.
     NewRace,
+    /// The races, to choose the one of a new study.
+    StudyRace,
+    Database,
 }
 
 impl Menu {
-    pub const ALL: [Menu; 6] = [Menu::File, Menu::Edit, Menu::Study, Menu::View, Menu::Language, Menu::Help];
+    pub const ALL: [Menu; 7] = [Menu::File, Menu::Edit, Menu::Study, Menu::Database, Menu::View, Menu::Language, Menu::Help];
 
     /// Title with its `&` mnemonic.
     pub fn title(self) -> &'static str {
@@ -299,6 +333,8 @@ impl Menu {
             Menu::Layout => t.menu_view,
             Menu::SaveAs => t.cmd_save_as,
             Menu::NewRace => t.cmd_new,
+            Menu::StudyRace => t.cmd_study_new,
+            Menu::Database => t.menu_database,
         }
     }
 
@@ -335,6 +371,8 @@ pub struct State {
     /// The active document is a build order (the editor applies to it).
     pub is_bo: bool,
     pub editor: bool,
+    /// A study is open.
+    pub study: bool,
 }
 
 /// An entry of a menu, before it becomes a native menu.
@@ -406,14 +444,33 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
         Menu::Study => vec![
             item(Command::StudyNew),
             item(Command::StudyOpen),
+            item(Command::ShowStudy),
             Entry::Separator,
-            item(Command::StudySave),
-            item(Command::StudySaveAs),
+            Entry::Item { command: Command::StudySave, checked: false, radio: false, enabled: st.study },
+            Entry::Item { command: Command::StudySaveAs, checked: false, radio: false, enabled: st.study },
+            Entry::Item { command: Command::StudyExport, checked: false, radio: false, enabled: st.study },
             Entry::Separator,
-            item(Command::StudyAdd),
+            Entry::Item { command: Command::StudyAdd, checked: false, radio: false, enabled: st.study },
             Entry::Separator,
-            item(Command::StudyClose),
+            Entry::Item { command: Command::StudyClose, checked: false, radio: false, enabled: st.study },
         ],
+        Menu::Database => vec![
+            item(Command::ShowDatabase),
+            item(Command::DbDownload),
+            Entry::Separator,
+            Entry::Item { command: Command::DbAddMine, checked: false, radio: false, enabled: st.is_bo },
+            Entry::Item { command: Command::DbAddToStudy, checked: false, radio: false, enabled: st.study },
+            Entry::Item { command: Command::DbSuggest, checked: false, radio: false, enabled: st.is_bo },
+            Entry::Separator,
+            item(Command::DbOpenFolder),
+        ],
+        Menu::StudyRace => {
+            let mut v = vec![Entry::Note(t.study_race.into()), Entry::Separator];
+            v.extend(RACES.into_iter().map(|r| item(Command::StudyNewFor(Some(r)))));
+            v.push(Entry::Separator);
+            v.push(item(Command::StudyNewFor(None)));
+            v
+        }
         Menu::View => {
             let common = st.shown == ViewMode::Common;
             let limits = (0..TIME_LIMITS.len()).map(|i| radio(Command::TimeLimit(i), o.time_limit == TIME_LIMITS[i])).collect();
@@ -608,7 +665,7 @@ mod tests {
     fn mnemonics_are_unique() {
         for lang in Lang::ALL {
             let c = lang.catalog();
-            let titles = [c.menu_file, c.menu_edit, c.menu_study, c.menu_view, c.menu_language, c.menu_help];
+            let titles = [c.menu_file, c.menu_edit, c.menu_study, c.menu_database, c.menu_view, c.menu_language, c.menu_help];
             let mut keys: Vec<char> = titles.iter().map(|t| mnemonic(t).expect("mnemonic").to_ascii_lowercase()).collect();
             keys.sort_unstable();
             keys.dedup();

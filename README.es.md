@@ -92,8 +92,17 @@ está en la [hoja de ruta](#hoja-de-ruta).
   guardarlo como `.bo`). Un `.bo` guardado de un replay es fiel a él, conserva todas las órdenes con lo
   que pasó con cada una, e indica que se editó desde el primer cambio; uno escrito a mano también lo
   dice.
-- **Menús** de archivo, edición, estudio, vista, idioma y ayuda. Imprimir y los estudios ya tienen su
-  sitio en los menús y llegarán más adelante.
+- **Estudios**: un repertorio de build orders para tu raza, con una carpeta por enfrentamiento. Crea
+  uno, añade build orders (se copian junto al estudio), ábrelos desde el panel Estudio y comparte el
+  estudio entero como un único archivo `.bosz` que cualquiera puede abrir en BuildBase.
+- **Bases de datos de build orders**: el panel Base de datos muestra la base oficial
+  ([buildorders-db](https://github.com/cketiel/buildorders-db)) y la tuya, agrupadas por raza y
+  enfrentamiento, con búsqueda por nombre, alias o enfrentamiento y los counters de cada build order. La
+  oficial se descarga y se actualiza solo cuando lo pides (se comprueba su suma SHA-256); lo que añades
+  se marca como no oficial, y **Sugerir para la base de datos oficial** abre su formulario en GitHub ya
+  relleno.
+- **Menús** de archivo, edición, estudio, base de datos, vista, idioma y ayuda. Imprimir ya tiene su
+  sitio en los menús y llegará más adelante.
 - **Recuerda** el idioma, la carpeta de replays, la barra lateral y los archivos recientes entre
   sesiones.
 - **Un solo ejecutable** de alrededor de 1 MB: sin instalador, sin runtime y sin DLL propias.
@@ -330,7 +339,8 @@ cargo test --workspace
 - [x] Guardar y abrir build orders en el formato propio `.bo`
 - [x] Editar build orders y crearlos desde cero
 - [ ] Vista de impresión
-- [ ] Estudios: repertorios de build orders organizados por raza y enfrentamiento
+- [x] Estudios: repertorios de build orders organizados por raza y enfrentamiento, compartidos como `.bosz`
+- [x] Bases de datos de build orders: la oficial (descargada de GitHub) y la tuya
 - [ ] Búsqueda inteligente de replays para crear un repertorio a partir de un conjunto de replays
 - [ ] Búsqueda de jugadores en Battle.net, ShieldBattery y Liquipedia
 - [ ] Árboles de variantes de build orders con referencias a partidas profesionales

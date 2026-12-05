@@ -87,8 +87,16 @@ link each line to the professional games that played it. See the [roadmap](#road
 - **Faithful, edited or hand-made**: a replay is never edited (its tab explains why and offers to save
   it as `.bo`). A `.bo` saved from a replay is faithful to it, keeps every order with what happened to
   it, and says it was edited from its first change; one written by hand says so too.
-- **Menus** for files, editing, studies, view, language and help. Printing and studies have their place
-  in the menus and will follow.
+- **Studies**: a repertoire of build orders for your race, with a folder per matchup. Create one,
+  add build orders (copied next to the study), open them from the Study panel, and share the whole
+  study as one `.bosz` file that anyone can open in BuildBase.
+- **Build order databases**: the Database panel lists the official database
+  ([buildorders-db](https://github.com/cketiel/buildorders-db)) and your own, grouped by race and
+  matchup, with search by name, alias or matchup and the counters of each build order. The official
+  one is downloaded and updated only when you ask (its checksum is verified); your additions are marked
+  as not official, and **Suggest for the official database** opens its form on GitHub filled in.
+- **Menus** for files, editing, studies, databases, view, language and help. Printing has its place in
+  the menus and will follow.
 - **Remembers** the language, the replays folder, the side bar and the recent files between sessions.
 - **A single executable** of about 1 MB: no installer, no runtime and no DLLs of its own.
 - **Fast**: a replay on screen in under 100 ms, parsed in about half a millisecond, and smooth
@@ -321,7 +329,8 @@ cargo test --workspace
 - [x] Save and open build orders in BuildBase's own `.bo` format
 - [x] Edit build orders, and create them from scratch
 - [ ] Print view
-- [ ] Studies: repertoires of build orders organised by race and matchup
+- [x] Studies: repertoires of build orders organised by race and matchup, shared as `.bosz`
+- [x] Build order databases: the official one (downloaded from GitHub) and your own
 - [ ] Smart replay search to build a repertoire from a set of replays
 - [ ] Player search across Battle.net, ShieldBattery and Liquipedia
 - [ ] Variant trees of build orders with references to professional games

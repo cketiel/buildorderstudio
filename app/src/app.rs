@@ -30,6 +30,7 @@ use crate::explorer::{self, Explorer, Kind};
 use crate::gfx::{self, Gfx, rect};
 use crate::i18n::{self, Lang};
 use crate::layout::{self, Layout, Options, Orientation, ViewMode};
+use crate::library::Library;
 use crate::menu::{self, Command, Menu};
 use crate::settings::{self, Panel, Settings};
 use crate::shell::{self, DetailButton, Details, Hit, SideButton, StartItem};
@@ -67,6 +68,16 @@ pub enum Deferred {
     SaveDialog(usize),
     /// Ask whether to save a changed build order before closing its tab.
     ConfirmClose(usize),
+    /// Ask where to create a new study for a race (or any).
+    StudyNewDialog(Option<rep_core::header::Race>),
+    /// Ask for a study (`.bos` or `.bosz`) to open.
+    StudyOpenDialog,
+    /// Ask where to save a copy of the study (`.bos` or `.bosz`).
+    StudySaveAsDialog,
+    /// Ask where to export the study as one `.bosz` file.
+    StudyExportDialog,
+    /// Ask for a build order to add to the study.
+    StudyAddDialog,
 }
 
 /// An open document (a replay, for now) and how it was being viewed.
@@ -208,6 +219,12 @@ pub struct App {
     pub editor: Editor,
     pub editor_rects: editor::Rects,
     pub editor_hover: Option<editor::Hit>,
+    /// The open study and the databases (Study and Database panels).
+    pub library: Library,
+    /// The Database panel's search box has the keyboard.
+    pub search_focused: bool,
+    /// The official database is being downloaded.
+    pub downloading: bool,
 }
 
 thread_local! {
@@ -231,6 +248,15 @@ fn contains(r: &D2D_RECT_F, x: f32, y: f32) -> bool {
     x >= r.left && x < r.right && y >= r.top && y < r.bottom
 }
 
+/// Shows a folder in Windows Explorer.
+fn open_in_explorer(dir: &Path) {
+    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    unsafe {
+        ShellExecuteW(None, windows::core::w!("open"), &HSTRING::from(dir.as_os_str()), None, None, SW_SHOWNORMAL);
+    }
+}
+
 /// Opens a file in another instance of the application.
 fn open_in_new_window(path: &Path) {
     use windows::Win32::UI::Shell::ShellExecuteW;
@@ -249,6 +275,13 @@ impl App {
     /// Creates the state for a window with nothing open yet.
     pub fn new(hwnd: HWND, gfx: Gfx, started: Instant, settings: Settings) -> Self {
         let explorer = Explorer::new(explorer_roots(&settings));
+        let mut library = Library::new();
+        if let Some(p) = settings.study.clone()
+            && library.open_study(&p).is_err()
+        {
+            library.close_study();
+        }
+        library.rebuild(settings.panel);
         Self {
             hwnd,
             gfx,
@@ -284,6 +317,9 @@ impl App {
             editor: Editor::default(),
             editor_rects: editor::Rects::default(),
             editor_hover: None,
+            library,
+            search_focused: false,
+            downloading: false,
         }
     }
 
@@ -304,7 +340,7 @@ impl App {
         let file_name = path.file_name().map_or(path.display().to_string(), |n| n.to_string_lossy().into_owned());
         let kind = Kind::of_file(&path).unwrap_or(Kind::Replay);
         if kind == Kind::Study {
-            self.set_notice(s::tr().details_planned_study.to_owned());
+            self.open_study(&path);
             return;
         }
         // Only parsing is timed; the disk read depends on the system cache.
@@ -440,10 +476,19 @@ impl App {
     }
 
     /// Shows a panel of the side bar.
-    fn show_panel(&mut self, p: Panel) {
+    pub fn show_panel(&mut self, p: Panel) {
+        let changed = self.settings.panel != p;
         self.settings.sidebar_visible = true;
         self.settings.panel = p;
         self.settings.save();
+        if changed {
+            self.library.selected = None;
+            self.library.scroll = 0.0;
+            self.search_focused = false;
+        }
+        self.relayout();
+        self.rebuild_list();
+        self.update_details();
         self.relayout();
     }
 
@@ -466,38 +511,69 @@ impl App {
         self.relayout();
     }
 
-    /// Recomputes the details of the file selected in the explorer.
+    /// Recomputes the details of the file selected in the side bar.
     pub fn update_details(&mut self) {
-        self.details = self.explorer.selection().map(|n| {
+        if self.settings.panel != Panel::Explorer {
+            self.details = self.list_details();
+            return;
+        }
+        self.details = self.explorer.selection().and_then(|n| {
             let name = n.name.clone();
             match n.kind {
-                Kind::Folder => Details::Folder { name, count: self.explorer.selected.map_or(0, |i| self.explorer.child_count(i)) },
-                Kind::Study => Details::Planned { name },
-                Kind::BuildOrder => match std::fs::read(&n.path).map_err(|e| s::read_error(&e)).and_then(|b| read_bo(&b)) {
-                    Ok(f) => {
-                        let bo = f.to_build_order();
-                        let race = bo.players[0].player.race;
-                        let length = view::clock(bo.header.frames);
-                        Details::File {
-                            kind: Kind::BuildOrder,
-                            name,
-                            map: if f.title.is_empty() { f.map.clone() } else { f.title.clone() },
-                            summary: format!(
-                                "{}{}{}",
-                                s::replay_summary(&matchup_of(&f, race), &length),
-                                s::SEP,
-                                s::bo_steps(f.steps.len())
-                            ),
-                            date: if f.title.is_empty() { String::new() } else { f.map.clone() },
-                            players: vec![(bo.players[0].player.name.clone(), race, view::pcolor(&bo, 0))],
+                Kind::Folder => Some(Details::Folder { name, count: self.explorer.selected.map_or(0, |i| self.explorer.child_count(i)) }),
+                k => self.file_details(&n.path.clone(), k, name),
+            }
+        });
+    }
+
+    /// Details of a replay, build order or study file.
+    pub fn file_details(&self, path: &Path, kind: Kind, name: String) -> Option<Details> {
+        Some(match kind {
+            Kind::Folder => return None,
+            Kind::Study => {
+                let is_zip = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("bosz"));
+                let lines = if is_zip {
+                    vec![s::tr().study_package.to_owned()]
+                } else {
+                    match std::fs::read_to_string(path)
+                        .map_err(|e| s::read_error(&e))
+                        .and_then(|t| crate::study::Study::parse(&t).map_err(|e| s::study_error(&e)))
+                    {
+                        Ok(st) => {
+                            let n = st.entries().count();
+                            let mut l = vec![s::study_summary(
+                                st.race.map_or("", shell::race_name),
+                                n,
+                                st.folders.iter().filter(|f| !f.path.is_empty()).count(),
+                            )];
+                            if !st.notes.is_empty() {
+                                l.push(st.notes.lines().next().unwrap_or("").to_owned());
+                            }
+                            l
                         }
+                        Err(message) => return Some(Details::Error { name, message }),
                     }
-                    Err(message) => Details::Error { name, message },
-                },
-                Kind::Replay => match std::fs::read(&n.path)
-                    .map_err(|e| s::read_error(&e))
-                    .and_then(|b| rep_core::parse(&b).map_err(|e| s::parse_error(&e)))
-                {
+                };
+                Details::Study { name, lines }
+            }
+            Kind::BuildOrder => match std::fs::read(path).map_err(|e| s::read_error(&e)).and_then(|b| read_bo(&b)) {
+                Ok(f) => {
+                    let bo = f.to_build_order();
+                    let race = bo.players[0].player.race;
+                    let length = view::clock(bo.header.frames);
+                    Details::File {
+                        kind: Kind::BuildOrder,
+                        name,
+                        map: if f.title.is_empty() { f.map.clone() } else { f.title.clone() },
+                        summary: format!("{}{}{}", s::replay_summary(&matchup_of(&f, race), &length), s::SEP, s::bo_steps(f.steps.len())),
+                        date: if f.title.is_empty() { String::new() } else { f.map.clone() },
+                        players: vec![(bo.players[0].player.name.clone(), race, view::pcolor(&bo, 0))],
+                    }
+                }
+                Err(message) => Details::Error { name, message },
+            },
+            Kind::Replay => {
+                match std::fs::read(path).map_err(|e| s::read_error(&e)).and_then(|b| rep_core::parse(&b).map_err(|e| s::parse_error(&e))) {
                     Ok(bo) => {
                         let matchup = bo.players.iter().map(|p| p.player.race.letter().to_string()).collect::<Vec<_>>().join("v");
                         Details::File {
@@ -512,9 +588,9 @@ impl App {
                         }
                     }
                     Err(message) => Details::Error { name, message },
-                },
+                }
             }
-        });
+        })
     }
 
     /// Folder and file name the Save dialog suggests for the build order of a
@@ -524,6 +600,10 @@ impl App {
         let d = self.doc()?;
         if d.kind == Kind::BuildOrder && d.path.as_os_str().is_empty() {
             return Some(Self::untitled_suggestion(d));
+        }
+        if d.kind == Kind::BuildOrder && crate::library::in_official(&d.path) {
+            // The official database is never written to: a copy goes to the library.
+            return Some((settings::build_orders_dir(), d.file_name.clone()));
         }
         if d.kind == Kind::BuildOrder {
             return Some((d.path.parent()?.to_path_buf(), d.file_name.clone()));
@@ -644,6 +724,7 @@ impl App {
         self.layout_editor();
         let tree_h = self.shell.tree.bottom - self.shell.tree.top;
         self.explorer.clamp_scroll(tree_h);
+        self.library.clamp_scroll(tree_h);
 
         let (vw, vh) = self.viewer_size();
         let doc = self.docs.get(self.active).map(|d| &d.bo);
@@ -718,7 +799,8 @@ impl App {
             };
             (hover, None)
         } else {
-            (Hover::None, shell::hit(&self.shell, &self.explorer, self.mouse.0, self.mouse.1))
+            let (rows, scroll) = self.list_metrics();
+            (Hover::None, shell::hit(&self.shell, rows, scroll, self.mouse.0, self.mouse.1))
         };
         if hover != self.hover || shell_hover != self.shell_hover {
             self.hover = hover;
@@ -811,6 +893,33 @@ impl App {
         }
         match c {
             Command::Open => return Some(Deferred::OpenDialog),
+            Command::StudyNew => return Some(Deferred::Menu(Menu::StudyRace)),
+            Command::StudyNewFor(r) => return Some(Deferred::StudyNewDialog(r)),
+            Command::StudyOpen => return Some(Deferred::StudyOpenDialog),
+            Command::StudySave => match self.library.save_study() {
+                Ok(()) if self.library.study.is_some() => {
+                    let name = self.study_suggestion().1;
+                    self.set_notice(s::saved(&format!("{name}.bos")));
+                }
+                Ok(()) => self.set_notice(s::tr().study_none_open.into()),
+                Err(e) => self.set_notice(e),
+            },
+            Command::StudySaveAs | Command::StudyExport if self.library.study.is_none() => self.set_notice(s::tr().study_none_open.into()),
+            Command::StudySaveAs => return Some(Deferred::StudySaveAsDialog),
+            Command::StudyExport => return Some(Deferred::StudyExportDialog),
+            Command::StudyAdd => return self.study_add(),
+            Command::StudyClose => self.close_study(),
+            Command::ShowStudy => self.show_panel(Panel::Study),
+            Command::ShowDatabase => self.show_panel(Panel::Database),
+            Command::DbDownload => self.db_download(),
+            Command::DbAddMine => self.db_add_mine(),
+            Command::DbAddToStudy => self.db_add_to_study(),
+            Command::DbSuggest => self.db_suggest(),
+            Command::DbOpenFolder => {
+                let dir = settings::my_database_dir();
+                let _ = std::fs::create_dir_all(&dir);
+                open_in_explorer(&dir);
+            }
             Command::SaveAs => match self.doc().map_or(0, |d| d.bo.players.len()) {
                 0 => {}
                 1 => return Some(Deferred::SaveDialog(0)),
@@ -837,7 +946,11 @@ impl App {
                 }
             }
             Command::Explorer => self.toggle_sidebar(),
-            Command::Refresh => self.refresh_explorer(),
+            Command::Refresh => {
+                self.library.load_databases();
+                self.refresh_explorer();
+                self.after_list_change();
+            }
             Command::Recent(i) => {
                 if let Some(p) = self.settings.recent.get(i).cloned() {
                     self.open(&p.to_string_lossy());
@@ -879,13 +992,18 @@ impl App {
             has_step: self.bo_doc().is_some_and(|d| d.selected.is_some()),
             is_bo: self.bo_doc().is_some(),
             editor: self.settings.editor_visible,
+            study: self.library.study.is_some(),
         }
     }
 
     /// Bottom-left corner of the button that opens a menu (logical window pixels).
     pub fn menu_anchor(&self, m: Menu) -> (f32, f32) {
         // The player choice drops down from the File menu it belongs to.
-        let m = if matches!(m, Menu::SaveAs | Menu::NewRace) { Menu::File } else { m };
+        let m = match m {
+            Menu::SaveAs | Menu::NewRace => Menu::File,
+            Menu::StudyRace => Menu::Study,
+            m => m,
+        };
         if let Some((_, r)) = self.shell.menu.iter().find(|(x, _)| *x == m) {
             return (r.left, r.bottom + 1.0);
         }
@@ -950,6 +1068,7 @@ impl App {
         }
         let (left, right) = self.status();
         let tabs = self.tabs();
+        let db_summary = self.library.official_summary();
         let Some(painter) = self.gfx.painter() else { return false };
         let surface = painter.s;
         let scale = self.scale();
@@ -990,6 +1109,13 @@ impl App {
             mouse: self.mouse,
             status_left: &left,
             status_right: &right,
+            list: &self.library.rows,
+            list_scroll: self.library.scroll,
+            list_selected: self.library.selected,
+            search: &self.library.search,
+            search_focused: self.search_focused,
+            study_open: self.library.study.is_some(),
+            db_summary: &db_summary,
         };
         let t = Instant::now();
         let result = unsafe {
@@ -1092,11 +1218,18 @@ impl App {
             Some(Drag::TreeThumb(y0, s0)) => {
                 let tr = self.shell.tree;
                 let view_h = tr.bottom - tr.top;
-                let content = self.explorer.rows.len() as f32 * explorer::ROW_H;
-                if let Some(th) = shell::tree_thumb(&self.shell, &self.explorer) {
+                let (rows, scroll) = self.list_metrics();
+                let content = rows as f32 * explorer::ROW_H;
+                if let Some(th) = shell::tree_thumb(&self.shell, rows, scroll) {
                     let track = view_h - (th.bottom - th.top);
-                    self.explorer.scroll = s0 + (y - y0) * (content - view_h) / track.max(1.0);
-                    self.explorer.clamp_scroll(view_h);
+                    let value = s0 + (y - y0) * (content - view_h) / track.max(1.0);
+                    if self.settings.panel == Panel::Explorer {
+                        self.explorer.scroll = value;
+                        self.explorer.clamp_scroll(view_h);
+                    } else {
+                        self.library.scroll = value;
+                        self.library.clamp_scroll(view_h);
+                    }
                     self.invalidate();
                 }
                 return;
@@ -1223,6 +1356,25 @@ impl App {
                 self.relayout();
             }
             Hit::SideButton(SideButton::Hide) => self.toggle_sidebar(),
+            Hit::SideButton(SideButton::StudyNew) => return self.command(Command::StudyNew),
+            Hit::SideButton(SideButton::StudyOpen) => return Some(Deferred::StudyOpenDialog),
+            Hit::SideButton(SideButton::StudyAdd) => return self.study_add(),
+            Hit::SideButton(SideButton::StudyExport) => {
+                if self.library.study.is_some() {
+                    return Some(Deferred::StudyExportDialog);
+                }
+                self.set_notice(s::tr().study_none_open.into());
+            }
+            Hit::SideButton(SideButton::DbDownload) => self.db_download(),
+            Hit::SideButton(SideButton::DbAddToStudy) => self.db_add_to_study(),
+            Hit::SideButton(SideButton::DbAddMine) => self.db_add_mine(),
+            Hit::SideButton(SideButton::DbSuggest) => self.db_suggest(),
+            Hit::Search => {
+                self.focus = Focus::Tree;
+                self.search_focused = true;
+                self.invalidate();
+            }
+            Hit::Row(r) if self.settings.panel != Panel::Explorer => self.list_click(r),
             Hit::Row(r) => {
                 self.focus = Focus::Tree;
                 self.explorer.select_row(r);
@@ -1236,14 +1388,21 @@ impl App {
                 self.relayout();
             }
             Hit::TreeScrollbar => {
-                if let Some(th) = shell::tree_thumb(&self.shell, &self.explorer) {
+                let (rows, scroll) = self.list_metrics();
+                if let Some(th) = shell::tree_thumb(&self.shell, rows, scroll) {
                     let y = self.mouse.1;
                     if y >= th.top && y <= th.bottom {
-                        self.start_drag(Drag::TreeThumb(y, self.explorer.scroll));
+                        self.start_drag(Drag::TreeThumb(y, scroll));
                     } else {
-                        let page = (self.shell.tree.bottom - self.shell.tree.top) * 0.9;
-                        self.explorer.scroll += if y < th.top { -page } else { page };
-                        self.explorer.clamp_scroll(self.shell.tree.bottom - self.shell.tree.top);
+                        let view_h = self.shell.tree.bottom - self.shell.tree.top;
+                        let page = view_h * 0.9 * if y < th.top { -1.0 } else { 1.0 };
+                        if self.settings.panel == Panel::Explorer {
+                            self.explorer.scroll += page;
+                            self.explorer.clamp_scroll(view_h);
+                        } else {
+                            self.library.scroll += page;
+                            self.library.clamp_scroll(view_h);
+                        }
                         self.invalidate();
                     }
                 }
@@ -1252,13 +1411,8 @@ impl App {
             Hit::Tab(i) => self.activate(i),
             Hit::TabClose(i) => return self.request_close(i),
             Hit::Start(StartItem::NewBuildOrder) => return self.ask_new(),
-            Hit::Start(item) if item.is_planned() => {
-                let title = match item {
-                    StartItem::OpenStudy => s::tr().start_open_study,
-                    _ => s::tr().start_new_study,
-                };
-                self.set_notice(s::not_available(title.trim_end_matches('…')));
-            }
+            Hit::Start(StartItem::OpenStudy) => return Some(Deferred::StudyOpenDialog),
+            Hit::Start(StartItem::NewStudy) => return self.command(Command::StudyNew),
             Hit::Start(StartItem::OpenReplay) => return Some(Deferred::OpenDialog),
             Hit::Start(_) => {
                 self.focus = Focus::Tree;
@@ -1270,8 +1424,7 @@ impl App {
             }
             Hit::Recent(i) => return self.command(Command::Recent(i)),
             Hit::Details(b) => {
-                let path = self.explorer.selection().filter(|n| matches!(n.kind, Kind::Replay | Kind::BuildOrder)).map(|n| n.path.clone());
-                if let Some(p) = path {
+                if let Some(p) = self.details_path() {
                     match b {
                         DetailButton::Open => self.open(&p.to_string_lossy()),
                         DetailButton::NewWindow => open_in_new_window(&p),
@@ -1296,6 +1449,12 @@ impl App {
             } else {
                 self.editor_click(h, x, false);
             }
+            return;
+        }
+        if let Some(Hit::Row(r)) = self.shell_hover
+            && self.settings.panel != Panel::Explorer
+        {
+            self.list_open(r);
             return;
         }
         if let Some(Hit::Row(r)) = self.shell_hover
@@ -1347,8 +1506,14 @@ impl App {
             return;
         }
         if self.shell.sidebar.is_some() && contains(&self.shell.tree, x, y) {
-            self.explorer.scroll -= notches * 3.0 * explorer::ROW_H;
-            self.explorer.clamp_scroll(self.shell.tree.bottom - self.shell.tree.top);
+            let view_h = self.shell.tree.bottom - self.shell.tree.top;
+            if self.settings.panel == Panel::Explorer {
+                self.explorer.scroll -= notches * 3.0 * explorer::ROW_H;
+                self.explorer.clamp_scroll(view_h);
+            } else {
+                self.library.scroll -= notches * 3.0 * explorer::ROW_H;
+                self.library.clamp_scroll(view_h);
+            }
             self.update_hover();
             self.invalidate();
             return;
@@ -1379,6 +1544,10 @@ impl App {
     /// Keyboard shortcuts. Returns what the window must do afterwards.
     pub fn on_key(&mut self, key: u16, ctrl: bool, shift: bool) -> Option<Deferred> {
         let k = VIRTUAL_KEY(key);
+        // Letters typed in the search box are not shortcuts (they arrive as WM_CHAR).
+        if self.search_focused && !ctrl && k != VK_F1 && k != VK_F5 {
+            return None;
+        }
         if let Some(r) = self.editor_key(k, ctrl, shift) {
             return r;
         }
@@ -1406,6 +1575,10 @@ impl App {
             VK_F1 => return self.command(Command::Shortcuts),
             VK_F4 => return self.command(Command::Editor),
             VK_F5 => return self.command(Command::Refresh),
+            VK_DELETE if self.focus == Focus::Tree && self.settings.panel == Panel::Study && self.shell.sidebar.is_some() => {
+                self.list_delete();
+                return None;
+            }
             VK_DELETE if self.bo_doc().is_some_and(|d| d.selected.is_some()) && self.focus == Focus::Viewer => {
                 return self.command(Command::DeleteStep);
             }
@@ -1414,6 +1587,28 @@ impl App {
                 return None;
             }
             _ => {}
+        }
+        let list = self.focus == Focus::Tree && self.shell.sidebar.is_some() && self.settings.panel != Panel::Explorer;
+        if list {
+            let lk = match k {
+                VK_UP => explorer::Key::Up,
+                VK_DOWN => explorer::Key::Down,
+                VK_LEFT => explorer::Key::Left,
+                VK_RIGHT => explorer::Key::Right,
+                VK_HOME => explorer::Key::Home,
+                VK_END => explorer::Key::End,
+                VK_PRIOR => explorer::Key::PageUp,
+                VK_NEXT => explorer::Key::PageDown,
+                VK_RETURN => explorer::Key::Enter,
+                VK_ESCAPE if self.doc().is_some() => {
+                    self.focus = Focus::Viewer;
+                    self.invalidate();
+                    return None;
+                }
+                _ => return None,
+            };
+            self.list_key(lk);
+            return None;
         }
         let tree = self.focus == Focus::Tree && self.shell.sidebar.is_some() && self.settings.panel == Panel::Explorer;
         if tree || self.doc().is_none() {

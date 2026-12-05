@@ -2,10 +2,7 @@
 //! `.bo` file per build order under `builds/`. The official database and the
 //! user's local ones share the format. See docs/STUDIES-AND-DATABASE.md.
 
-// Not wired into the window yet.
-#![allow(dead_code)]
-
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use crate::bo::{BoFile, escape, unescape};
@@ -112,10 +109,6 @@ impl Entry {
         hard.chain(self.bo.values("counters-soft").map(|v| (v, Strength::Soft))).collect()
     }
 
-    pub fn sources(&self) -> Vec<String> {
-        self.bo.values("source").collect()
-    }
-
     /// Whether a search text matches the title, an alias, the id or a tag.
     pub fn matches(&self, text: &str) -> bool {
         let text = text.to_lowercase();
@@ -198,15 +191,6 @@ impl Database {
     /// Build orders that beat `id`: the reverse of the `counters` links.
     pub fn countered_by(&self, id: &str) -> Vec<(&Entry, Strength)> {
         self.entries.iter().flat_map(|e| e.counters().into_iter().filter(|(to, _)| to == id).map(move |(_, s)| (e, s))).collect()
-    }
-
-    /// Number of build orders per matchup (`PvZ` → 12), for the summary.
-    pub fn by_matchup(&self) -> HashMap<String, usize> {
-        let mut out = HashMap::new();
-        for e in &self.entries {
-            *out.entry(e.bo.matchup.clone()).or_insert(0) += 1;
-        }
-        out
     }
 
     /// Writes a build order into the database, under
@@ -302,7 +286,6 @@ mod tests {
         let by = db.countered_by("pvz-14-nexus");
         assert_eq!((by[0].0.id.as_str(), by[0].1), ("zvp-9-pool", Strength::Hard));
         assert_eq!(db.problems, [Problem::UnknownCounter("zvp-9-pool".into(), "pvz-ghost".into())]);
-        assert_eq!(db.by_matchup()["ZvP"], 1);
         assert!(root.join("builds/zerg/zvp/zvp-9-pool.bo").exists());
         let _ = std::fs::remove_dir_all(&root);
     }

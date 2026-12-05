@@ -20,6 +20,7 @@ use windows::core::{HSTRING, PCWSTR, Result, w};
 
 use crate::app::{Deferred, NOTICE_TIMER, with_app};
 use crate::menu::{self, Command, Menu};
+use crate::settings;
 use crate::shell::Hit;
 use crate::strings as s;
 use crate::theme;
@@ -161,6 +162,67 @@ fn file_dialog(hwnd: HWND, folder: bool, start: &Path) -> Option<PathBuf> {
     }
 }
 
+/// Shows the Windows Open dialog with its own title, button and file types
+/// (name and pattern). Like [`file_dialog`], without `App` borrowed.
+fn open_dialog_for(hwnd: HWND, title: &str, button: &str, types: &[(&str, &str)], start: &Path) -> Option<PathBuf> {
+    unsafe {
+        let dlg: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+        let options = dlg.GetOptions().ok()? | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_FILEMUSTEXIST;
+        let names: Vec<HSTRING> = types.iter().map(|(n, _)| HSTRING::from(*n)).collect();
+        let patterns: Vec<HSTRING> = types.iter().map(|(_, p)| HSTRING::from(*p)).collect();
+        let specs: Vec<COMDLG_FILTERSPEC> = names
+            .iter()
+            .zip(&patterns)
+            .map(|(n, p)| COMDLG_FILTERSPEC { pszName: PCWSTR(n.as_ptr()), pszSpec: PCWSTR(p.as_ptr()) })
+            .collect();
+        let _ = dlg.SetFileTypes(&specs);
+        dlg.SetOptions(options).ok()?;
+        let _ = dlg.SetTitle(&HSTRING::from(title));
+        let _ = dlg.SetOkButtonLabel(&HSTRING::from(button));
+        let _ = std::fs::create_dir_all(start);
+        if let Ok(item) = SHCreateItemFromParsingName::<_, _, IShellItem>(&HSTRING::from(start.as_os_str()), None) {
+            let _ = dlg.SetDefaultFolder(&item);
+        }
+        dlg.Show(Some(hwnd)).ok()?;
+        let name = dlg.GetResult().ok()?.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+        let path = name.to_string().ok().map(PathBuf::from);
+        CoTaskMemFree(Some(name.0 as *const _));
+        path
+    }
+}
+
+/// Shows the Windows Save dialog with its own title and file types; the
+/// first type's extension is the default.
+fn save_dialog_for(hwnd: HWND, title: &str, types: &[(&str, &str)], ext: &str, folder: &Path, name: &str) -> Option<PathBuf> {
+    let t = s::tr();
+    unsafe {
+        let dlg: IFileSaveDialog = CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+        let options = dlg.GetOptions().ok()? | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_OVERWRITEPROMPT;
+        dlg.SetOptions(options).ok()?;
+        let names: Vec<HSTRING> = types.iter().map(|(n, _)| HSTRING::from(*n)).collect();
+        let patterns: Vec<HSTRING> = types.iter().map(|(_, p)| HSTRING::from(*p)).collect();
+        let specs: Vec<COMDLG_FILTERSPEC> = names
+            .iter()
+            .zip(&patterns)
+            .map(|(n, p)| COMDLG_FILTERSPEC { pszName: PCWSTR(n.as_ptr()), pszSpec: PCWSTR(p.as_ptr()) })
+            .collect();
+        let _ = dlg.SetFileTypes(&specs);
+        let _ = dlg.SetDefaultExtension(&HSTRING::from(ext));
+        let _ = dlg.SetTitle(&HSTRING::from(title));
+        let _ = dlg.SetOkButtonLabel(&HSTRING::from(t.save_button));
+        let _ = dlg.SetFileName(&HSTRING::from(name));
+        let _ = std::fs::create_dir_all(folder);
+        if let Ok(item) = SHCreateItemFromParsingName::<_, _, IShellItem>(&HSTRING::from(folder.as_os_str()), None) {
+            let _ = dlg.SetFolder(&item);
+        }
+        dlg.Show(Some(hwnd)).ok()?;
+        let name = dlg.GetResult().ok()?.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+        let path = name.to_string().ok().map(PathBuf::from);
+        CoTaskMemFree(Some(name.0 as *const _));
+        path
+    }
+}
+
 /// Shows the Windows Save dialog for a build order, starting in `folder`
 /// with the file name `name`. Returns the chosen path. Like [`file_dialog`],
 /// it must be called without `App` borrowed.
@@ -187,6 +249,11 @@ fn save_dialog(hwnd: HWND, folder: &Path, name: &str) -> Option<PathBuf> {
         CoTaskMemFree(Some(name.0 as *const _));
         path
     }
+}
+
+/// The library folder, where exported studies are offered by default.
+fn known_documents() -> PathBuf {
+    settings::library_dir()
 }
 
 /// Physical pixels per logical pixel for a window.
@@ -255,6 +322,57 @@ fn run_deferred(hwnd: HWND, mut next: Option<Deferred>) {
                 None
             }
             Deferred::Menu(m) => popup(hwnd, m),
+            Deferred::StudyNewDialog(race) => {
+                let t = s::tr();
+                let name = race.map_or(t.study_untitled.to_owned(), |r| crate::shell::race_name(r).to_owned());
+                if let Some(path) =
+                    save_dialog_for(hwnd, t.study_new_title, &[(t.filter_study, "*.bos")], "bos", &settings::studies_dir(), &name)
+                {
+                    with_app(|app| app.new_study(&path, race));
+                }
+                None
+            }
+            Deferred::StudyOpenDialog => {
+                let t = s::tr();
+                let types = [(t.filter_studies_all, "*.bos;*.bosz"), (t.filter_study, "*.bos"), (t.filter_study_package, "*.bosz")];
+                if let Some(path) = open_dialog_for(hwnd, t.study_open_title, t.study_open_button, &types, &settings::studies_dir()) {
+                    with_app(|app| app.open_study(&path));
+                }
+                None
+            }
+            Deferred::StudySaveAsDialog => {
+                let t = s::tr();
+                let (folder, name) = with_app(|app| app.study_suggestion()).unwrap_or_default();
+                let types = [(t.filter_study, "*.bos"), (t.filter_study_package, "*.bosz")];
+                if let Some(path) = save_dialog_for(hwnd, t.study_save_as_title, &types, "bos", &folder, &name) {
+                    with_app(|app| app.study_save_as(&path));
+                }
+                None
+            }
+            Deferred::StudyExportDialog => {
+                let t = s::tr();
+                let (_, name) = with_app(|app| app.study_suggestion()).unwrap_or_default();
+                let folder = known_documents();
+                if let Some(path) =
+                    save_dialog_for(hwnd, t.study_export_title, &[(t.filter_study_package, "*.bosz")], "bosz", &folder, &name)
+                {
+                    with_app(|app| app.study_export(&path));
+                }
+                None
+            }
+            Deferred::StudyAddDialog => {
+                let t = s::tr();
+                if let Some(path) = open_dialog_for(
+                    hwnd,
+                    t.study_add_title,
+                    t.study_add_button,
+                    &[(t.open_filter_bo, "*.bo")],
+                    &settings::build_orders_dir(),
+                ) {
+                    with_app(|app| app.add_file_to_study(&path));
+                }
+                None
+            }
         };
     }
 }
@@ -472,6 +590,11 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
                     }
                 }
                 DefWindowProcW(hwnd, msg, wparam, lparam)
+            }
+            crate::panels::WM_DOWNLOADED => {
+                let next = with_app(|app| app.download_done()).flatten();
+                run_deferred(hwnd, next);
+                LRESULT(0)
             }
             WM_CHAR => {
                 if let Some(c) = char::from_u32(wparam.0 as u32) {

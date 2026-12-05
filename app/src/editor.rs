@@ -587,7 +587,7 @@ fn get_clipboard() -> Option<String> {
 }
 
 /// Puts text on the clipboard.
-fn set_clipboard(text: &str) {
+pub fn set_clipboard(text: &str) {
     let wide: Vec<u16> = text.encode_utf16().chain([0]).collect();
     unsafe {
         if OpenClipboard(None).is_err() {

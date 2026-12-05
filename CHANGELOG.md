@@ -7,6 +7,25 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Studies in the Study panel: **Study → New study** for a race (a folder per matchup) or any race, open
+  (`.bos`, or a shared `.bosz` that is copied into `Documents\BuildBase\Studies`), add build orders
+  (the open one, or one chosen; copied next to the study and filed under their matchup), open them with
+  a double click or `Enter`, take them out with `Del`, save as, and export as one `.bosz` file. The
+  study open last is opened again at start; files a study cannot find show greyed out.
+- The Database panel: the official database and the user's own (**My build orders**), grouped by race
+  and matchup, with a search box (name, alias, id, matchup), and the selected build order's type,
+  difficulty, era, other names, what it beats and what beats it.
+- **Database → Download or update the official database** asks GitHub for the latest release of
+  buildorders-db, downloads it on a background thread, checks its SHA-256 and installs it in
+  `%APPDATA%\BuildBase\Databases`. Nothing is sent unless the user asks.
+- **Add this build order to my database**, **Add the selected build order to the study** and **Suggest
+  this build order for the official database** (opens the GitHub form filled in, or with the build
+  order on the clipboard when it is too long).
+- A build order opened from the official database is never written to: saving it asks where to keep a
+  copy.
+
 ## [0.1.0] - 2026-12-04
 
 First version.

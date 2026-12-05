@@ -149,6 +149,6 @@ replay = ../Replays/Krasnov - Apolo - 1.rep
 1. ✅ Save a player's build order from a replay as `.bo` (**File → Save as…**), and open `.bo` files in
    a tab.
 2. ✅ Edit a build order (steps, notes) and create one from scratch.
-3. Studies: create, open, add build orders, virtual folders; the Study panel shows the tree.
-4. Export and import `.bosz`; locate missing references.
+3. ✅ Studies: create, open, add build orders, virtual folders; the Study panel shows the tree.
+4. ✅ Export and import `.bosz`; missing references show greyed out (*Locate…* is still to come).
 5. Variations.

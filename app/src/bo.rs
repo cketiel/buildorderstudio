@@ -227,6 +227,12 @@ impl BoFile {
         self.extra_keys.iter().filter(move |(k, _)| k == key).map(|(_, v)| unescape(v))
     }
 
+    /// Replaces the values of a kept header key (see [`Self::values`]).
+    pub fn set_values(&mut self, key: &str, values: &[&str]) {
+        self.extra_keys.retain(|(k, _)| k != key);
+        self.extra_keys.extend(values.iter().map(|v| (key.to_owned(), escape(v))));
+    }
+
     /// Reads a file from its text.
     pub fn parse(text: &str) -> Result<BoFile, Error> {
         let mut lines = text.trim_start_matches('\u{feff}').lines().enumerate();

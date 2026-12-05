@@ -320,3 +320,57 @@ pub fn card_failed(clock: &str, reason: &str) -> String {
 pub fn repeats(n: usize) -> String {
     fill(tr().repeats, &[&n])
 }
+
+// --- Studies and databases ------------------------------------------------------
+
+pub fn study_opened(name: &str) -> String {
+    fill(tr().study_opened_msg, &[&name])
+}
+
+/// A build order added to the study, in a folder (empty = the study's root).
+pub fn added_to_study(name: &str, folder: &str) -> String {
+    if folder.is_empty() { fill(tr().added_to_study_root, &[&name]) } else { fill(tr().added_to_study_msg, &[&name, &folder]) }
+}
+
+pub fn removed_from_study(name: &str) -> String {
+    fill(tr().removed_from_study_msg, &[&name])
+}
+
+pub fn study_exported(file: &str, files: usize) -> String {
+    fill(tr().study_exported_msg, &[&file, &files])
+}
+
+pub fn study_summary(race: &str, build_orders: usize, folders: usize) -> String {
+    let race = if race.is_empty() { tr().cmd_study_any_race.replace('&', "") } else { race.to_owned() };
+    fill(tr().study_summary_msg, &[&race, &build_orders, &folders])
+}
+
+pub fn study_error(e: &crate::study::Error) -> String {
+    use crate::study::Error;
+    let t = tr();
+    match e {
+        Error::NotStudy => t.study_not_study.to_owned(),
+        Error::NewerVersion(v) => fill(t.study_newer, &[v]),
+        Error::BadLine(l) => fill(t.study_bad_line, &[l]),
+    }
+}
+
+pub fn db_official_summary(version: &str, n: usize) -> String {
+    fill(tr().db_official_summary_msg, &[&version, &n])
+}
+
+pub fn db_added(id: &str) -> String {
+    fill(tr().db_added_msg, &[&id])
+}
+
+pub fn db_up_to_date(version: &str) -> String {
+    fill(tr().db_up_to_date_msg, &[&version])
+}
+
+pub fn db_installed(version: &str, n: usize) -> String {
+    fill(tr().db_installed_msg, &[&version, &n])
+}
+
+pub fn db_download_error(e: &str) -> String {
+    fill(tr().db_download_error_msg, &[&e])
+}

@@ -25,6 +25,18 @@ pub enum Panel {
     Explorer,
     /// The open study.
     Study,
+    /// The build order databases: the official one and the user's own.
+    Database,
+}
+
+impl Panel {
+    fn key(self) -> &'static str {
+        match self {
+            Panel::Explorer => "explorer",
+            Panel::Study => "study",
+            Panel::Database => "database",
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -40,6 +52,8 @@ pub struct Settings {
     pub lang: Option<Lang>,
     /// Recently opened files, most recent first.
     pub recent: Vec<PathBuf>,
+    /// The study open in the Study panel, opened again at start.
+    pub study: Option<PathBuf>,
 }
 
 impl Default for Settings {
@@ -52,6 +66,7 @@ impl Default for Settings {
             panel: Panel::Explorer,
             lang: None,
             recent: Vec::new(),
+            study: None,
         }
     }
 }
@@ -77,6 +92,21 @@ pub fn default_replays_dir() -> PathBuf {
 /// studies BuildBase saves.
 pub fn library_dir() -> PathBuf {
     known_folder(&FOLDERID_Documents).unwrap_or_default().join(s::APP_NAME)
+}
+
+/// Where studies are saved by default.
+pub fn studies_dir() -> PathBuf {
+    library_dir().join("Studies")
+}
+
+/// The user's own build order database.
+pub fn my_database_dir() -> PathBuf {
+    library_dir().join("Databases").join("My build orders")
+}
+
+/// BuildBase's own data, not meant to be edited: `%APPDATA%\BuildBase`.
+pub fn data_dir() -> PathBuf {
+    known_folder(&FOLDERID_RoamingAppData).unwrap_or_else(std::env::temp_dir).join(s::APP_NAME)
 }
 
 /// Where build orders are saved by default.
@@ -116,7 +146,14 @@ impl Settings {
                 "sidebar_visible" => st.sidebar_visible = value != "0",
                 "editor_visible" => st.editor_visible = value != "0",
                 "sidebar_width" => st.sidebar_w = value.parse().unwrap_or(SIDEBAR_W),
-                "panel" => st.panel = if value == "study" { Panel::Study } else { Panel::Explorer },
+                "panel" => {
+                    st.panel = match value {
+                        "study" => Panel::Study,
+                        "database" => Panel::Database,
+                        _ => Panel::Explorer,
+                    }
+                }
+                "study" if !value.is_empty() => st.study = Some(PathBuf::from(value)),
                 "language" => st.lang = Lang::from_code(value),
                 "recent" if st.recent.len() < MAX_RECENT && !value.is_empty() => st.recent.push(PathBuf::from(value)),
                 _ => {}
@@ -134,7 +171,10 @@ impl Settings {
         out += &format!("sidebar_visible={}\n", self.sidebar_visible as u8);
         out += &format!("sidebar_width={:.0}\n", self.sidebar_w);
         out += &format!("editor_visible={}\n", self.editor_visible as u8);
-        out += &format!("panel={}\n", if self.panel == Panel::Study { "study" } else { "explorer" });
+        out += &format!("panel={}\n", self.panel.key());
+        if let Some(st) = &self.study {
+            out += &format!("study={}\n", st.display());
+        }
         if let Some(l) = self.lang {
             out += &format!("language={}\n", l.code());
         }

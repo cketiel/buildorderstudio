@@ -38,3 +38,7 @@ $RECYCLE.BIN/
 *.log
 *.tmp
 *.tsv
+
+# Research notes and reports (kept locally, not published)
+/research_notes/
+/reports/

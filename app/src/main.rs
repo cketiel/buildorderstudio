@@ -37,14 +37,20 @@ mod i18n;
 mod icon_map;
 mod icons;
 mod layout;
+mod library;
 mod menu;
+mod net;
+mod official;
+mod panels;
 mod settings;
+mod sha256;
 mod shell;
 mod strings;
 mod study;
 mod theme;
 mod view;
 mod window;
+mod zip;
 
 use std::time::Instant;
 

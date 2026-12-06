@@ -82,10 +82,13 @@ está en la [hoja de ruta](#hoja-de-ruta).
   abren en su propia pestaña como los replays. Por defecto se guardan en tu biblioteca,
   `Documentos\Build Order Studio\Build orders`, que el explorador muestra debajo de la carpeta de replays. El
   formato está descrito en [docs/FILE-FORMATS.md](docs/FILE-FORMATS.md) (en inglés).
-- **Un editor de build orders**, como la ventana Propiedades de Visual Studio: junto a un `.bo` abierto
-  muestra el título, el enfrentamiento, las etiquetas y las notas del build order, el paso seleccionado
-  (su momento y su nota) y una paleta con las unidades, edificios e investigaciones de la raza; al hacer
-  clic en un elemento se añade tras el paso seleccionado. El suministro se calcula a partir de los
+- **Un editor de build orders**, como la ventana Propiedades de Visual Studio: junto a un `.bo` abierto,
+  un panel con tres pestañas. **Pasos**, abierta por defecto, tiene los jugadores, el paso seleccionado
+  como una ficha (su icono grande, del color del jugador, junto a su momento, suministro y nota) y una
+  paleta con las unidades, edificios e investigaciones de la raza; al hacer clic en un elemento se añade
+  tras el paso seleccionado. **Propiedades** tiene el título, el enfrentamiento, las etiquetas y las
+  notas, las claves de la base (tipo, dificultad y época se eligen de una lista) y los créditos: autor y
+  colaboradores. **Ayuda** muestra la página de ayuda. El suministro se calcula a partir de los
   pasos y también se puede escribir a mano; si no cuadra se avisa, pero nunca se impide. Arrastra una
   tarjeta para mover su paso a otro momento. Los cambios que rompen el árbol tecnológico (una Gateway
   antes de que haya un Pylon terminado) no se hacen. Deshacer y Rehacer, y un punto en la pestaña hasta
@@ -95,7 +98,7 @@ está en la [hoja de ruta](#hoja-de-ruta).
   editor edita un jugador cada vez, con su color. Su paleta muestra qué se puede pedir en ese momento: en
   color si se puede, con un reloj si lo que necesita está en marcha pero no ha terminado, y con un
   candado si falta un requisito, con la causa y la forma de habilitarlo.
-- **Fiel, editado o hecho a mano**: un replay nunca se edita (su pestaña explica por qué y ofrece
+- **Fiel, editado o escrito paso a paso**: un replay nunca se edita (su pestaña explica por qué y ofrece
   guardarlo como `.bo`). Un `.bo` guardado de un replay es fiel a él, conserva todas las órdenes con lo
   que pasó con cada una, e indica que se editó desde el primer cambio; uno escrito a mano también lo
   dice.

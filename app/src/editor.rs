@@ -29,18 +29,26 @@ use crate::strings as s;
 use crate::theme::*;
 
 /// Width of the panel, in logical pixels.
-pub const PANEL_W: f32 = 300.0;
+pub const PANEL_W: f32 = 320.0;
 /// Height of a field row.
 const ROW_H: f32 = 30.0;
 const PAD: f32 = 14.0;
 /// Width of the field labels.
 const LABEL_W: f32 = 74.0;
-/// Size of a palette cell.
-const CELL: f32 = 40.0;
-/// Height of the warning under the supply (two lines).
+/// Size of a palette cell: units and buildings, and research (more, and
+/// wider pictures).
+const CELL: f32 = 48.0;
+const CELL_RESEARCH: f32 = 40.0;
+/// Height of the warnings under the step card (two lines).
 const WARN_H: f32 = 36.0;
-/// Height of the selected step's rows (icon, time, supply, warning, note, buttons).
-const STEP_H: f32 = 40.0 + 3.0 * (ROW_H + 4.0) + WARN_H + 40.0;
+/// The selected step's card: its height, the big icon and the labels of its fields.
+const CARD_H: f32 = 34.0 + 3.0 * (ROW_H + 4.0) + 14.0;
+const CARD_ICON: f32 = 92.0;
+const CARD_LABEL_W: f32 = 66.0;
+/// Height of the selected step's part (card, warnings, buttons).
+const STEP_H: f32 = CARD_H + 8.0 + WARN_H + 40.0;
+/// Width of the panel's scroll bar.
+const SCROLL_W: f32 = 8.0;
 /// Height of the box that explains the palette item pointed at.
 const STATUS_H: f32 = 74.0;
 /// Height of a suggested id under a field.
@@ -65,8 +73,9 @@ pub enum Field {
     Key(&'static str),
 }
 
-/// Keys of the database format shown in the panel, in order.
-pub const DB_KEYS: [&str; 13] = [
+/// Keys of the database format shown as fields, in order. The credits
+/// (`contributor`) are shown read-only at the end of the Properties tab.
+pub const DB_KEYS: [&str; 12] = [
     "id",
     "type",
     "difficulty",
@@ -79,7 +88,6 @@ pub const DB_KEYS: [&str; 13] = [
     "checkpoint",
     "scout",
     "reference",
-    "contributor",
 ];
 
 /// What separates several values of a key in its field: a semicolon for
@@ -96,6 +104,28 @@ pub fn key_choices(key: &str) -> Option<&'static [&'static str]> {
         "era" => Some(&["classic", "modern", "both"]),
         _ => None,
     }
+}
+
+/// How a fixed value is shown: in capitals, in the interface's language.
+pub fn choice_label(value: &str) -> String {
+    let t = s::tr();
+    let text = match value {
+        "cheese" => t.type_cheese,
+        "aggressive" => t.type_aggressive,
+        "all-in" => t.type_all_in,
+        "balanced" => t.type_balanced,
+        "economic" => t.type_economic,
+        "defensive" => t.type_defensive,
+        "beginner" => t.difficulty_beginner,
+        "intermediate" => t.difficulty_intermediate,
+        "advanced" => t.difficulty_advanced,
+        "classic" => t.era_classic,
+        "modern" => t.era_modern,
+        "both" => t.era_both,
+        "" => "—",
+        other => other,
+    };
+    text.to_uppercase()
 }
 
 /// Keys that take one value; the others take a list.
@@ -181,12 +211,36 @@ pub enum Hit {
     AddOpponent,
     /// A suggested id under the field being edited.
     Suggest(usize),
-    /// The panel's tabs: properties (`false`) or help (`true`).
-    Tab(bool),
+    /// The panel's tabs.
+    Tab(Tab),
+    /// The panel's scroll bar.
+    Scrollbar,
     /// Opens the help page in an editor.
     EditHelp,
     /// Anywhere else in the panel.
     Panel,
+}
+
+/// Tabs of the panel. Steps comes first and is open by default: it is where
+/// a build order is written.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Tab {
+    Steps,
+    Properties,
+    Help,
+}
+
+impl Tab {
+    const ALL: [Tab; 3] = [Tab::Steps, Tab::Properties, Tab::Help];
+
+    fn label(self) -> &'static str {
+        let t = s::tr();
+        match self {
+            Tab::Steps => t.editor_tab_steps,
+            Tab::Properties => t.editor_tab_properties,
+            Tab::Help => t.editor_tab_help,
+        }
+    }
 }
 
 /// What a key did to the field being edited.
@@ -230,8 +284,8 @@ pub struct Editor {
     /// The copy of the database the open file is in, when it is not one of
     /// the loaded databases.
     pub db_copy: Option<crate::database::Database>,
-    /// The Help tab is shown instead of the properties.
-    pub help_tab: bool,
+    /// The tab shown.
+    pub tab: Tab,
     /// The help, wrapped to the panel's width: text and kind (see [`HelpLine`]).
     pub help_lines: Vec<(String, HelpLine)>,
     /// Where the help comes from, shown above it.
@@ -293,7 +347,7 @@ impl Default for Editor {
             pick: 0,
             weak_vs: String::new(),
             db_copy: None,
-            help_tab: false,
+            tab: Tab::Steps,
             help_lines: Vec::new(),
             help_source: String::new(),
         }
@@ -309,8 +363,12 @@ pub struct Rects {
     headings: Vec<(String, f32)>,
     /// Read-only rows: label, value, top.
     rows: Vec<(&'static str, String, f32)>,
-    /// The selected step's icon and name row.
-    step_row: Option<(Item, String, f32)>,
+    /// The selected step's card: its icon, name, kind and rectangle.
+    step_card: Option<(Item, String, String, D2D_RECT_F)>,
+    /// Credits: label, names (one a line) and top.
+    credits: Vec<(&'static str, Vec<String>, f32)>,
+    /// Scroll bar thumb, when the content is taller than the panel.
+    pub thumb: Option<D2D_RECT_F>,
     /// A hint under a section: text and its rectangle.
     hints: Vec<(&'static str, D2D_RECT_F)>,
     /// Where the build order comes from: text, colour and rectangle.
@@ -410,36 +468,60 @@ pub fn layout(
     warnings: &[(String, u32)],
     ctx: &PaletteContext,
 ) -> Rects {
-    let t = s::tr();
     let mut r = Rects { panel, ctx: ctx.clone(), ..Default::default() };
+    let top = panel.top + 12.0 - ed.scroll;
     let (x0, x1) = (panel.left + PAD, panel.right - PAD);
-    let mut y = panel.top + 12.0 - ed.scroll;
-    let field_row = |r: &mut Rects, y: &mut f32, field: Field| {
-        r.hits.push((Hit::Field(field), rect(x0 + LABEL_W, *y, x1, *y + ROW_H - 4.0)));
-        *y += ROW_H + 4.0;
-    };
-
-    // The tabs: properties or help.
-    let half = (x1 - x0) / 2.0;
-    r.hits.push((Hit::Tab(false), rect(x0, y, x0 + half, y + 26.0)));
-    r.hits.push((Hit::Tab(true), rect(x0 + half, y, x1, y + 26.0)));
-    y += 36.0;
-    if ed.help_tab {
-        r.hints.push((t.help_preview_hint, rect(x0, y, x1, y + 34.0)));
-        y += 38.0;
-        r.hits.push((Hit::EditHelp, rect(x0, y, x1, y + 30.0)));
-        y += 40.0;
-        r.help_source = Some((ed.help_source.clone(), y));
-        y += 22.0;
-        for (text, kind) in &ed.help_lines {
-            let h = help_line_h(*kind);
-            r.help.push((text.clone(), *kind, rect(x0, y, x1, y + h)));
-            y += h;
-        }
-        r.content_h = y + 20.0 + ed.scroll - panel.top;
-        return r;
+    let third = (x1 - x0) / 3.0;
+    for (k, tab) in Tab::ALL.into_iter().enumerate() {
+        let left = x0 + k as f32 * third;
+        r.hits.push((Hit::Tab(tab), rect(left, top, left + third, top + 26.0)));
     }
+    let y = top + 36.0;
+    let end = match ed.tab {
+        Tab::Help => layout_help(&mut r, ed, y),
+        Tab::Properties => layout_properties(&mut r, f, ed, y),
+        Tab::Steps => layout_steps(&mut r, sf, step, warnings, ctx, ed.group, y),
+    };
+    r.content_h = end + ed.scroll - panel.top;
+    let view = panel.bottom - panel.top;
+    if r.content_h > view + 0.5 {
+        let size = (view * view / r.content_h).max(28.0);
+        let at = panel.top + (view - size) * ed.scroll / (r.content_h - view);
+        let thumb = rect(panel.right - SCROLL_W - 2.0, at, panel.right - 2.0, at + size);
+        r.thumb = Some(thumb);
+        r.hits.insert(0, (Hit::Scrollbar, rect(panel.right - SCROLL_W - 4.0, panel.top, panel.right, panel.bottom)));
+    }
+    r
+}
 
+fn field_row(r: &mut Rects, y: &mut f32, field: Field) {
+    let (x0, x1) = (r.panel.left + PAD, r.panel.right - PAD);
+    r.hits.push((Hit::Field(field), rect(x0 + LABEL_W, *y, x1, *y + ROW_H - 4.0)));
+    *y += ROW_H + 4.0;
+}
+
+fn layout_help(r: &mut Rects, ed: &Editor, mut y: f32) -> f32 {
+    let t = s::tr();
+    let (x0, x1) = (r.panel.left + PAD, r.panel.right - PAD);
+    r.hints.push((t.help_preview_hint, rect(x0, y, x1, y + 34.0)));
+    y += 38.0;
+    r.hits.push((Hit::EditHelp, rect(x0, y, x1, y + 30.0)));
+    y += 40.0;
+    r.help_source = Some((ed.help_source.clone(), y));
+    y += 22.0;
+    for (text, kind) in &ed.help_lines {
+        let h = help_line_h(*kind);
+        r.help.push((text.clone(), *kind, rect(x0, y, x1, y + h)));
+        y += h;
+    }
+    y + 20.0
+}
+
+/// The Properties tab: where the build order comes from, its fields, the
+/// database's keys, what beats it and who wrote it.
+fn layout_properties(r: &mut Rects, f: &BoFile, ed: &Editor, mut y: f32) -> f32 {
+    let t = s::tr();
+    let (x0, x1) = (r.panel.left + PAD, r.panel.right - PAD);
     r.headings.push((t.editor_build_order.to_owned(), y));
     y += 26.0;
     let (text, color) = match f.origin {
@@ -451,7 +533,7 @@ pub fn layout(
     r.banner = Some((text, color, rect(x0, y, x1, y + h)));
     y += h + 10.0;
     for field in [Field::Title, Field::Matchup, Field::Tags, Field::Notes] {
-        field_row(&mut r, &mut y, field);
+        field_row(r, &mut y, field);
     }
 
     // The keys of the official database, for build orders meant for it.
@@ -459,7 +541,7 @@ pub fn layout(
     r.headings.push((t.editor_database.to_owned(), y));
     y += 26.0;
     for k in DB_KEYS {
-        field_row(&mut r, &mut y, Field::Key(k));
+        field_row(r, &mut y, Field::Key(k));
         if ed.focus == Some(Field::Key(k)) {
             for i in 0..ed.suggestions.len() {
                 r.hits.push((Hit::Suggest(i), rect(x0 + LABEL_W, y - 4.0, x1, y + SUGGEST_H - 5.0)));
@@ -471,8 +553,27 @@ pub fn layout(
     r.rows.push((t.key_weak_vs, weak, y));
     y += ROW_H + 4.0;
 
-    // The players: whose steps are edited, or the button that adds the opponent.
+    // Who wrote it and who improved it.
     y += 10.0;
+    r.headings.push((t.editor_credits.to_owned(), y));
+    y += 26.0;
+    let people = f.contributors();
+    let line = |c: &bo::Contributor| if c.what.is_empty() { c.name.clone() } else { format!("{} · {}", c.name, c.what) };
+    let author = people.first().map_or_else(|| vec!["—".to_owned()], |c| vec![line(c)]);
+    let others: Vec<String> = people.iter().skip(1).map(line).collect();
+    let others = if others.is_empty() { vec!["—".to_owned()] } else { others };
+    for (label, names) in [(t.credits_author, author), (t.credits_contributors, others)] {
+        let n = names.len() as f32;
+        r.credits.push((label, names, y));
+        y += n * 20.0 + 12.0;
+    }
+    y + 10.0
+}
+
+/// The Steps tab: whose steps are edited, the selected step and the palette.
+fn layout_steps(r: &mut Rects, sf: &BoFile, step: Option<usize>, warnings: &[(String, u32)], ctx: &PaletteContext, group: Group, mut y: f32) -> f32 {
+    let t = s::tr();
+    let (x0, x1) = (r.panel.left + PAD, r.panel.right - PAD);
     r.headings.push((t.editor_players.to_owned(), y));
     y += 26.0;
     for i in 0..ctx.players.len() {
@@ -492,17 +593,22 @@ pub fn layout(
         Some((i, st)) => {
             r.headings.push((s::editor_step(i + 1, sf.steps.len()), y));
             y += 26.0;
-            r.step_row = Some((st.item, bo::item_name(st.item, st.level), y));
-            y += 40.0;
-            field_row(&mut r, &mut y, Field::Time);
-            field_row(&mut r, &mut y, Field::Supply);
-            let mut wy = y - 2.0;
+            // The card: the big icon on the left, the name and the fields on the right.
+            let card = rect(x0, y, x1, y + CARD_H);
+            r.step_card = Some((st.item, bo::item_name(st.item, st.level), item_kind(st.item).to_owned(), card));
+            let fx0 = x0 + 10.0 + CARD_ICON + 12.0 + CARD_LABEL_W;
+            let mut fy = y + 40.0;
+            for field in [Field::Time, Field::Supply, Field::Note] {
+                r.hits.push((Hit::Field(field), rect(fx0, fy, x1 - 10.0, fy + ROW_H - 4.0)));
+                fy += ROW_H + 4.0;
+            }
+            y += CARD_H + 8.0;
+            let mut wy = y;
             for (text, color) in warnings.iter().take(2) {
-                r.warnings.push((text.clone(), *color, rect(x0 + LABEL_W, wy, x1, wy + WARN_H / 2.0)));
+                r.warnings.push((text.clone(), *color, rect(x0, wy, x1, wy + WARN_H / 2.0)));
                 wy += WARN_H / 2.0;
             }
             y += WARN_H;
-            field_row(&mut r, &mut y, Field::Note);
             let half = (x1 - x0 - 8.0) / 2.0;
             r.hits.push((Hit::Delete, rect(x0, y + 2.0, x0 + half, y + 30.0)));
             r.hits.push((Hit::Duplicate, rect(x0 + half + 8.0, y + 2.0, x1, y + 30.0)));
@@ -526,20 +632,32 @@ pub fn layout(
         r.hits.push((Hit::Group(g), rect(left, y, left + tab_w, y + 26.0)));
     }
     y += 34.0;
-    let per_row = ((x1 - x0) / CELL).floor().max(1.0) as usize;
+    // The cells, centred in the panel's width.
+    let cell = if group == Group::Research { CELL_RESEARCH } else { CELL };
+    let per_row = ((x1 - x0 + 4.0) / cell).floor().max(1.0) as usize;
+    let left = x0 + ((x1 - x0) - (per_row as f32 * cell - 4.0)) / 2.0;
     let items: Vec<Item> = ctx.avail.iter().map(|(i, _)| *i).collect();
     for (k, item) in items.iter().enumerate() {
-        let (cx, cy) = (x0 + (k % per_row) as f32 * CELL, y + (k / per_row) as f32 * CELL);
-        r.hits.push((Hit::Item(*item), rect(cx, cy, cx + CELL - 4.0, cy + CELL - 4.0)));
+        let (cx, cy) = (left + (k % per_row) as f32 * cell, y + (k / per_row) as f32 * cell);
+        r.hits.push((Hit::Item(*item), rect(cx, cy, cx + cell - 4.0, cy + cell - 4.0)));
     }
-    y += items.len().div_ceil(per_row) as f32 * CELL + 6.0;
+    y += items.len().div_ceil(per_row) as f32 * cell + 6.0;
     // What the item pointed at needs, always in the same place.
     r.status = Some(rect(x0, y, x1, y + STATUS_H));
     y += STATUS_H + 8.0;
     r.hints.push((t.avail_legend, rect(x0, y, x1, y + 34.0)));
-    y += 40.0;
-    r.content_h = y + ed.scroll - panel.top;
-    r
+    y + 40.0
+}
+
+/// What kind of thing an item is, for the step card.
+fn item_kind(item: Item) -> &'static str {
+    let t = s::tr();
+    match item {
+        Item::Unit(_) => t.kind_unit,
+        Item::Building(_) => t.kind_building,
+        Item::Tech(_) => t.kind_tech,
+        _ => t.kind_upgrade,
+    }
 }
 
 /// What is under the pointer.
@@ -585,6 +703,22 @@ fn label(field: Field) -> &'static str {
     }
 }
 
+/// What an empty field is for, shown faint inside it.
+fn placeholder(field: Field) -> Option<&'static str> {
+    let t = s::tr();
+    Some(match field {
+        Field::Tags => t.hint_tags,
+        Field::Notes => t.hint_notes,
+        Field::Key("alias") => t.hint_alias,
+        Field::Key("counters") | Field::Key("counters-soft") => t.hint_counters,
+        Field::Key("map-strong") | Field::Key("map-weak") => t.hint_maps,
+        Field::Key("checkpoint") => t.hint_checkpoint,
+        Field::Key("scout") => t.hint_scout,
+        Field::Key("reference") => t.hint_reference,
+        _ => return None,
+    })
+}
+
 /// Draws the panel.
 #[allow(clippy::too_many_arguments)]
 pub fn paint(
@@ -608,10 +742,15 @@ pub fn paint(
     for (text, y) in &r.headings {
         p.text(text, &fonts.section, rect(x0, *y, x1, *y + 20.0), rgba(MUTED, 1.0));
     }
-    if let Some((item, name, y)) = &r.step_row {
-        p.fill_round(rect(x0, *y, x0 + 34.0, *y + 34.0), 4.0, rgba(CARD, 1.0));
-        p.icon(*item, rect(x0 + 1.0, *y + 1.0, x0 + 33.0, *y + 33.0), 1.0);
-        p.text(name, &fonts.bold, rect(x0 + 44.0, *y + 6.0, x1, *y + 28.0), rgba(TEXT, 1.0));
+    if let Some((item, name, kind, c)) = &r.step_card {
+        paint_card(p, g, *item, name, kind, *c, r.ctx.tint);
+    }
+    for (label, names, y) in &r.credits {
+        p.text(label, &fonts.small, rect(x0, *y + 2.0, x0 + LABEL_W, *y + 20.0), rgba(MUTED, 1.0));
+        for (k, name) in names.iter().enumerate() {
+            let ny = *y + k as f32 * 20.0;
+            p.text(name, &fonts.body, rect(x0 + LABEL_W + 8.0, ny, x1, ny + 20.0), rgba(TEXT, 1.0));
+        }
     }
     for (lab, val, y) in &r.rows {
         p.text(lab, &fonts.small, rect(x0, *y + 4.0, x0 + LABEL_W, *y + ROW_H - 4.0), rgba(MUTED, 1.0));
@@ -725,24 +864,27 @@ pub fn paint(
                     p.fill(rect(b.left, b.top, b.left + 2.0, b.bottom), rgba(ACCENT, 1.0));
                 }
                 let w = b.right - b.left;
+                if matches!(ed.focus, Some(Field::Key(k)) if key_choices(k).is_some()) {
+                    p.text(&choice_label(id), &fonts.small, rect(b.left + 8.0, b.top, b.right - 6.0, b.bottom), rgba(TEXT, 1.0));
+                    continue;
+                }
                 p.text(id, &fonts.small, rect(b.left + 8.0, b.top, b.left + w * 0.62, b.bottom), rgba(TEXT, 1.0));
                 p.text(title, &fonts.small, rect(b.left + w * 0.62, b.top, b.right - 6.0, b.bottom), rgba(MUTED, 1.0));
             }
-            Hit::Tab(help) => {
-                let active = ed.help_tab == help;
+            Hit::Tab(tab) => {
+                let active = ed.tab == tab;
                 p.fill_round(b, 4.0, rgba(if active { CARD_HOVER } else if on { CARD } else { PANEL }, 1.0));
                 if active {
                     p.fill(rect(b.left + 8.0, b.bottom - 2.0, b.right - 8.0, b.bottom), rgba(ACCENT, 1.0));
                 }
-                let text = if help { t.editor_tab_help } else { t.editor_tab_properties };
-                crate::view::centered(p, g, text, &fonts.small, b, rgba(if active { TEXT } else { MUTED }, 1.0));
+                crate::view::centered(p, g, tab.label(), &fonts.small, b, rgba(if active { TEXT } else { MUTED }, 1.0));
             }
             Hit::EditHelp => {
                 p.fill_round(b, 5.0, rgba(if on { CARD_HOVER } else { CARD }, 1.0));
                 p.stroke_round(rect(b.left + 0.5, b.top + 0.5, b.right - 0.5, b.bottom - 0.5), 5.0, rgba(BORDER, 1.0), 1.0);
                 crate::view::centered(p, g, t.editor_edit_help, &fonts.body, b, rgba(TEXT, 1.0));
             }
-            Hit::Panel => {}
+            Hit::Panel | Hit::Scrollbar => {}
         }
     }
     if let Some((text, y)) = &r.help_source {
@@ -758,7 +900,32 @@ pub fn paint(
     if let Some(b) = r.status {
         paint_status(p, g, r, b, hover);
     }
+    if let Some(th) = r.thumb {
+        let strong = hover == Some(Hit::Scrollbar);
+        p.fill_round(th, 3.0, rgba(if strong { MUTED } else { BORDER }, 1.0));
+    }
     p.unclip();
+}
+
+/// The selected step's card: the big icon in the player's colour on the
+/// left, the name, its kind and the step's fields on the right.
+fn paint_card(p: &Painter, g: &Gfx, item: Item, name: &str, kind: &str, c: D2D_RECT_F, tint: u32) {
+    let fonts = &g.fonts;
+    p.fill_round(c, 8.0, rgba(CARD, 1.0));
+    p.stroke_round(rect(c.left + 0.5, c.top + 0.5, c.right - 0.5, c.bottom - 0.5), 8.0, rgba(tint, 0.55), 1.0);
+    p.fill_round(rect(c.left, c.top + 10.0, c.left + 3.0, c.bottom - 10.0), 1.5, rgba(tint, 1.0));
+    let mid = (c.top + c.bottom) / 2.0;
+    let box_ = rect(c.left + 10.0, mid - CARD_ICON / 2.0, c.left + 10.0 + CARD_ICON, mid + CARD_ICON / 2.0);
+    p.fill_round(box_, 8.0, rgba(BG, 0.85));
+    p.fill_round(box_, 8.0, rgba(tint, 0.10));
+    p.stroke_round(rect(box_.left + 0.5, box_.top + 0.5, box_.right - 0.5, box_.bottom - 0.5), 8.0, rgba(tint, 0.8), 1.0);
+    let icon = rect(box_.left + 6.0, box_.top + 6.0, box_.right - 6.0, box_.bottom - 6.0);
+    if !p.icon_tinted(item, icon, tint, 1.0) {
+        p.icon(item, icon, 1.0);
+    }
+    let rx = box_.right + 12.0;
+    p.text(name, &fonts.bold, rect(rx, c.top + 8.0, c.right - 10.0, c.top + 28.0), rgba(TEXT, 1.0));
+    p.text(kind, &fonts.small, rect(rx, c.top + 24.0, c.right - 10.0, c.top + 40.0), rgba(tint, 1.0));
 }
 
 /// A small icon in the bottom-right corner of a palette cell.
@@ -806,8 +973,10 @@ fn paint_field(
     hovered: bool,
 ) {
     let fonts = &g.fonts;
-    p.text(label(field), &fonts.small, rect(b.left - LABEL_W, b.top + 4.0, b.left - 6.0, b.bottom), rgba(MUTED, 1.0));
+    let lw = if matches!(field, Field::Time | Field::Supply | Field::Note) { CARD_LABEL_W } else { LABEL_W };
+    p.text(label(field), &fonts.small, rect(b.left - lw, b.top + 4.0, b.left - 6.0, b.bottom), rgba(MUTED, 1.0));
     let editing = ed.focus == Some(field);
+    let choice = matches!(field, Field::Key(k) if key_choices(k).is_some());
     p.fill_round(b, 4.0, rgba(if editing { BG } else { CARD }, 1.0));
     let border = if editing && ed.invalid {
         DANGER
@@ -820,6 +989,14 @@ fn paint_field(
     };
     p.stroke_round(rect(b.left + 0.5, b.top + 0.5, b.right - 0.5, b.bottom - 0.5), 4.0, rgba(border, 1.0), 1.0);
     let inner = rect(b.left + 7.0, b.top, b.right - 7.0, b.bottom);
+    if choice {
+        // A list of fixed values: the value in capitals and the arrow.
+        let v = value(f, side, step, field);
+        p.text(&choice_label(&v), &fonts.body, rect(inner.left, b.top + 1.0, inner.right - 16.0, b.bottom), rgba(if v.is_empty() { FAINT } else { TEXT }, 1.0));
+        let arrow = if editing { "\u{E70E}" } else { "\u{E70D}" };
+        crate::view::centered(p, g, arrow, &fonts.icons, rect(b.right - 22.0, b.top, b.right - 4.0, b.bottom), rgba(MUTED, 1.0));
+        return;
+    }
     p.clip(inner);
     if editing {
         let caret_x = g.measure(&ed.text[..ed.caret], &fonts.body);
@@ -834,7 +1011,11 @@ fn paint_field(
         p.text(&ed.text, &fonts.body, rect(x, b.top + 1.0, x + 4000.0, b.bottom), rgba(TEXT, 1.0));
         p.fill(rect(x + caret_x, b.top + 6.0, x + caret_x + 1.0, b.bottom - 6.0), rgba(TEXT, 1.0));
     } else {
-        p.text(&value(f, side, step, field), &fonts.body, rect(inner.left, b.top + 1.0, inner.right + 4000.0, b.bottom), rgba(TEXT, 1.0));
+        let v = value(f, side, step, field);
+        match placeholder(field) {
+            Some(hint) if v.is_empty() => p.text(hint, &fonts.small, rect(inner.left, b.top + 1.0, inner.right + 4000.0, b.bottom), rgba(FAINT, 1.0)),
+            _ => p.text(&v, &fonts.body, rect(inner.left, b.top + 1.0, inner.right + 4000.0, b.bottom), rgba(TEXT, 1.0)),
+        }
     }
     p.unclip();
 }
@@ -862,6 +1043,12 @@ impl Editor {
         self.suggestions.clear();
         self.pick = 0;
         let Some(Field::Key(k)) = self.focus else { return };
+        if let Some(choices) = key_choices(k) {
+            // Every value, with the empty one first to clear the field.
+            self.suggestions = [""].iter().chain(choices).map(|v| (v.to_string(), String::new())).collect();
+            self.pick = self.suggestions.iter().position(|(v, _)| *v == self.text.trim()).unwrap_or(0);
+            return;
+        }
         if !matches!(k, "id" | "counters" | "counters-soft") {
             return;
         }
@@ -881,6 +1068,13 @@ impl Editor {
     /// Takes a suggestion into the field, in place of the part being typed.
     pub fn accept_suggestion(&mut self, i: usize) -> bool {
         let Some((id, _)) = self.suggestions.get(i).cloned() else { return false };
+        if matches!(self.focus, Some(Field::Key(k)) if key_choices(k).is_some()) {
+            self.text = id;
+            self.caret = self.text.len();
+            self.anchor = self.caret;
+            self.suggestions.clear();
+            return true;
+        }
         self.text = crate::suggest::accept(&self.text, &id);
         self.caret = self.text.len();
         self.anchor = self.caret;
@@ -910,7 +1104,7 @@ impl Editor {
 
     /// Types a character, replacing the selection.
     pub fn on_char(&mut self, c: char) {
-        if c.is_control() {
+        if c.is_control() || matches!(self.focus, Some(Field::Key(k)) if key_choices(k).is_some()) {
             return;
         }
         self.delete_selection();
@@ -992,11 +1186,16 @@ impl Editor {
 
 /// The field after another one, in the panel's order (Tab).
 pub fn next_field(field: Field, has_step: bool) -> Option<Field> {
-    let mut order = vec![Field::Title, Field::Matchup, Field::Tags, Field::Notes];
-    order.extend(DB_KEYS.map(Field::Key));
-    if has_step {
-        order.extend([Field::Time, Field::Supply, Field::Note]);
-    }
+    let order = if matches!(field, Field::Time | Field::Supply | Field::Note) {
+        if !has_step {
+            return None;
+        }
+        vec![Field::Time, Field::Supply, Field::Note]
+    } else {
+        let mut order = vec![Field::Title, Field::Matchup, Field::Tags, Field::Notes];
+        order.extend(DB_KEYS.map(Field::Key));
+        order
+    };
     let i = order.iter().position(|&f| f == field)?;
     order.get(i + 1).copied()
 }
@@ -1079,8 +1278,10 @@ mod tests {
         assert!(palette(Race::Zerg, Group::Buildings).contains(&Item::Building(142)));
         assert!(palette(Race::Terran, Group::Research).contains(&Item::Tech(0)));
         assert_eq!(next_field(Field::Notes, false), Some(Field::Key("id")));
-        assert_eq!(next_field(Field::Key("contributor"), false), None);
-        assert_eq!(next_field(Field::Key("contributor"), true), Some(Field::Time));
+        // Tab stays in its tab: the properties end at the last key, the step's fields at the note.
+        assert_eq!(next_field(Field::Key("reference"), true), None);
+        assert_eq!(next_field(Field::Time, true), Some(Field::Supply));
+        assert_eq!(next_field(Field::Note, true), None);
     }
 
     #[test]

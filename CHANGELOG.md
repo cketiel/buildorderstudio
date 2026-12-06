@@ -9,6 +9,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The editor panel has three tabs: **Steps** (open by default: players, the selected step and the
+  palette), **Properties** (fields, database keys and the build order's credits) and **Help**. It scrolls
+  with a scroll bar, and is a little wider.
+- The selected step is a card: its icon large and in the player's colour, with its name, kind, time,
+  supply and note beside it.
+- Type, difficulty and era are chosen from a list, in capitals, instead of typed.
+- Empty fields say what they are for (tags, notes, checkpoints…).
+- **Help → About** shows who created Build Order Studio and how to reach them.
+
 - Variations in `.bo` files: numbered lines that branch off the main one (`1`, `2`, `1.1`…), each with
   what is seen of the opponent (`trigger`) and the opponent's steps. In the viewer, numbered badges mark
   where they branch off; hovering shows the first steps, clicking opens the line beside the main one,
@@ -96,6 +105,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   brings back any of them.
 
 ### Changed
+
+- The palette's icons are centred, and units and buildings are larger.
+- A build order's header names its author and its main contributor instead of "hand-made"; the
+  checkpoint key is labelled "Hitos" in Spanish.
+- The credits (`contributor`) are shown read-only under Properties instead of as a field.
 
 - The project is now **Build Order Studio** (it was BuildBase) and the official database **Build Order
   Base**. The executable is `buildorderstudio.exe`, files start `BuildOrderStudio build-order 1`, and

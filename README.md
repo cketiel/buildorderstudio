@@ -79,10 +79,12 @@ link each line to the professional games that played it. See the [roadmap](#road
   study or your database. `.bo` files open in their own tab like replays.
   They are saved by default in your library, `Documents\Build Order Studio\Build orders`, which the explorer
   shows below the replays folder. The format is described in [docs/FILE-FORMATS.md](docs/FILE-FORMATS.md).
-- **A build order editor**, in the manner of Visual Studio's Properties window: next to an open `.bo`
-  it shows the build order's title, matchup, tags and notes, the selected step (its time and note) and
-  a palette with the race's units, buildings and research; clicking an item adds it after the selected
-  step. The supply is worked out from the steps and can be typed by hand; a supply that looks wrong is
+- **A build order editor**, in the manner of Visual Studio's Properties window: next to an open `.bo`, a
+  panel with three tabs. **Steps**, open by default, holds the players, the selected step as a card (its
+  icon large, in the player's colour, beside its time, supply and note) and a palette with the race's
+  units, buildings and research; clicking an item adds it after the selected step. **Properties** holds
+  the title, matchup, tags and notes, the database's keys (type, difficulty and era are chosen from a
+  list) and the credits: author and contributors. **Help** previews the help page. The supply is worked out from the steps and can be typed by hand; a supply that looks wrong is
   pointed out, never blocked. Drag a card to move its step to another moment. Edits that break the tech
   tree (a Gateway before any Pylon is finished) are not made. Undo and Redo, and a dot on the tab until
   it is saved. **Save** sits in the header, next to the title. **File → New** (`Ctrl+N`) starts a build
@@ -91,7 +93,7 @@ link each line to the professional games that played it. See the [roadmap](#road
   one player at a time, in their colour. Its palette shows what can be ordered at that moment: in colour
   when it can, with an hourglass when what it needs is under way but not finished, and with a padlock
   when a requirement is missing, with the reason and how to make it possible.
-- **Faithful, edited or hand-made**: a replay is never edited (its tab explains why and offers to save
+- **Faithful, edited or written step by step**: a replay is never edited (its tab explains why and offers to save
   it as `.bo`). A `.bo` saved from a replay is faithful to it, keeps every order with what happened to
   it, and says it was edited from its first change; one written by hand says so too.
 - **Studies**: a repertoire of build orders for your race, with a folder per matchup (real folders on

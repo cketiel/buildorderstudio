@@ -289,7 +289,7 @@ impl App {
         if self.bo_doc().is_some() {
             self.load_db_copy();
             self.editor.weak_vs = self.weak_vs();
-            if self.editor.help_tab {
+            if self.editor.tab == editor::Tab::Help {
                 self.load_help();
             }
         }
@@ -747,6 +747,10 @@ impl App {
         let f = d.file.as_ref().expect("bo doc");
         let text = editor::value(f, &edited_side(d).expect("bo doc"), d.selected, field);
         self.editor.begin(field, text);
+        if matches!(field, Field::Key(k) if editor::key_choices(k).is_some()) {
+            self.editor.update_suggestions("");
+            self.layout_editor();
+        }
         if matches!(field, Field::Key("id" | "counters" | "counters-soft")) {
             self.load_db_copy();
             self.editor.candidates = self
@@ -764,6 +768,11 @@ impl App {
     /// A click in the editor panel.
     pub fn editor_click(&mut self, h: Hit, x: f32, shift: bool) -> Option<Deferred> {
         match h {
+            // A second click on an open list closes it.
+            Hit::Field(Field::Key(k)) if self.editor.focus == Some(Field::Key(k)) && editor::key_choices(k).is_some() => {
+                self.editor.end();
+                self.layout_editor();
+            }
             Hit::Field(field) if self.editor.focus == Some(field) => {
                 if let Some(b) = editor::field_rect(&self.editor_rects, field) {
                     self.editor.click(&self.gfx, b, x, shift);
@@ -797,16 +806,32 @@ impl App {
             Hit::AddOpponent => self.open_players_dialog(true, None),
             Hit::Delete => self.delete_step(),
             Hit::Duplicate => self.duplicate_step(),
-            Hit::Tab(help) => {
+            Hit::Tab(tab) => {
                 self.commit_field();
-                self.editor.help_tab = help;
+                self.editor.tab = tab;
                 self.editor.scroll = 0.0;
                 self.layout_editor();
             }
             Hit::EditHelp => self.edit_help(),
             Hit::Suggest(i) => {
+                let choice = matches!(self.editor.focus, Some(Field::Key(k)) if editor::key_choices(k).is_some());
                 self.editor.accept_suggestion(i);
+                if choice {
+                    self.commit_field();
+                }
                 self.layout_editor();
+            }
+            Hit::Scrollbar => {
+                if let Some(th) = self.editor_rects.thumb {
+                    let y = self.mouse.1;
+                    if y >= th.top && y <= th.bottom {
+                        self.start_drag(crate::app::Drag::EditorThumb(y, self.editor.scroll));
+                    } else if let Some(r) = self.shell.editor {
+                        let page = (r.bottom - r.top) * 0.9;
+                        self.editor.scroll = (self.editor.scroll + if y < th.top { -page } else { page }).max(0.0);
+                        self.layout_editor();
+                    }
+                }
             }
             Hit::Panel => {
                 self.commit_field();
@@ -826,10 +851,17 @@ impl App {
                 VK_DOWN => self.editor.pick = (self.editor.pick + 1) % n,
                 VK_UP => self.editor.pick = (self.editor.pick + n - 1) % n,
                 VK_RETURN | VK_TAB => {
+                    let choice = matches!(field, Field::Key(k) if editor::key_choices(k).is_some());
                     self.editor.accept_suggestion(self.editor.pick);
+                    if choice {
+                        self.commit_field();
+                    }
                     self.layout_editor();
                 }
                 VK_ESCAPE => {
+                    if matches!(field, Field::Key(k) if editor::key_choices(k).is_some()) {
+                        self.editor.end();
+                    }
                     self.editor.suggestions.clear();
                     self.layout_editor();
                 }

@@ -187,6 +187,8 @@ pub enum Drag {
     Thumb(f32, f32),
     /// The tree's scroll bar thumb: initial pointer y and scroll offset.
     TreeThumb(f32, f32),
+    /// The editor panel's scroll bar thumb: initial pointer y and scroll offset.
+    EditorThumb(f32, f32),
     /// The splitter: initial pointer x and side bar width.
     Splitter(f32, f32),
     /// A step of a build order (its event), from a pointer position along the
@@ -1415,6 +1417,17 @@ impl App {
                 }
                 return;
             }
+            Some(Drag::EditorThumb(y0, s0)) => {
+                if let (Some(r), Some(th)) = (self.shell.editor, self.editor_rects.thumb) {
+                    let view_h = r.bottom - r.top;
+                    let track = view_h - (th.bottom - th.top);
+                    let content = self.editor_rects.content_h;
+                    self.editor.scroll = (s0 + (y - y0) * (content - view_h) / track.max(1.0)).max(0.0);
+                    self.layout_editor();
+                    self.invalidate();
+                }
+                return;
+            }
             Some(Drag::TreeThumb(y0, s0)) => {
                 let tr = self.shell.tree;
                 let view_h = tr.bottom - tr.top;
@@ -1470,7 +1483,7 @@ impl App {
     }
 
     /// Starts a drag that follows the pointer outside the window.
-    fn start_drag(&mut self, d: Drag) {
+    pub(crate) fn start_drag(&mut self, d: Drag) {
         self.drag = Some(d);
         unsafe { SetCapture(self.hwnd) };
         self.invalidate();
@@ -1941,13 +1954,39 @@ pub fn bo_heading(f: &BoFile, bo: &BuildOrder, file_name: &str) -> String {
     } else {
         stem
     };
+    let head = format!("{title}   ·   {}   ·   {}", view::clock(bo.header.frames), matchup_of(f, bo.players[0].player.race));
+    match credit_line(f) {
+        Some(c) => format!("{head}   ·   {c}"),
+        None => head,
+    }
+}
+
+/// Who a build order is by, for its header: the author and the contributor
+/// who improved it most (most credits; the latest on a tie). Without credits,
+/// where it comes from when that is a replay.
+pub fn credit_line(f: &BoFile) -> Option<String> {
     let t = s::tr();
-    let origin = match f.origin {
-        crate::bo::Origin::Replay => t.badge_replay,
-        crate::bo::Origin::Edited => t.badge_edited,
-        crate::bo::Origin::Scratch => t.badge_scratch,
+    let people = f.contributors();
+    let Some(author) = people.first() else {
+        return match f.origin {
+            crate::bo::Origin::Replay => Some(t.badge_replay.to_owned()),
+            crate::bo::Origin::Edited => Some(t.badge_edited.to_owned()),
+            crate::bo::Origin::Scratch => None,
+        };
     };
-    format!("{title}   ·   {}   ·   {}   ·   {origin}", view::clock(bo.header.frames), matchup_of(f, bo.players[0].player.race))
+    let mut line = crate::i18n::fill(t.bo_by, &[&author.name]);
+    let mut best: Option<(&str, usize)> = None;
+    for c in people.iter().skip(1).filter(|c| c.name != author.name) {
+        let n = people.iter().filter(|o| o.name == c.name).count();
+        if best.is_none_or(|(_, m)| n >= m) {
+            best = Some((&c.name, n));
+        }
+    }
+    if let Some((name, _)) = best {
+        line.push_str(" · ");
+        line.push_str(&crate::i18n::fill(t.bo_improved, &[&name]));
+    }
+    Some(line)
 }
 
 /// Roots of the explorer: the replays folder, and the library once it exists.

@@ -228,7 +228,7 @@ esos comandos y descarta los que el juego habría rechazado, con heurísticas li
 - colocaciones repetidas;
 - órdenes canceladas después (se conservan, marcadas);
 - edificios colocados otra vez en el mismo sitio (el primero se perdió);
-- órdenes que rompen el árbol tecnológico (los requisitos de BWAPI, en `rep-core/src/tech.rs`).
+- órdenes que rompen el árbol tecnológico (los requisitos de BWAPI, en `crates/replay/src/tech.rs`).
 
 No se simula la partida, así que el suministro y el fin de cada orden son **estimaciones**, exactas en
 el tramo temprano. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (en inglés) describe el lector, el
@@ -299,15 +299,16 @@ requisitos de compilación, pero facilitan mucho leer, depurar y medir el códig
 
 ```
 buildorderstudio/
-├─ crates/rep-core/   Lector de replays y extracción del build order (sin dependencias de Windows)
-│  ├─ src/            container → header → commands → build_order, más data y text
-│  ├─ tests/          Comparación con la salida de screp sobre el corpus de prueba
-│  └─ examples/       Herramientas de línea de comandos: build, header y bench
+├─ crates/
+│  ├─ replay/         Lector de replays y extracción del build order (sin dependencias de Windows)
+│  ├─ buildorder/     Archivos de build order, estudios, bases de datos, recálculo de tiempos y análisis de replays
+│  └─ support/        Utilidades: zip, SHA-256, JSON, fusión de texto, plantillas de mensajes
 ├─ app/               Aplicación de Windows: Win32 + Direct2D + DirectWrite
 │  ├─ build.rs        Icono, información de versión y manifiesto incrustados en el ejecutable
-│  └─ src/            app, window, shell, explorer, settings, menu, layout, view, gfx, icons, i18n, strings y theme
+│  └─ src/            platform (ventana, gráficos, red), ui, document, services, i18n
 ├─ assets/            Icono de la aplicación y atlas de iconos de las unidades
 ├─ docs/              Arquitectura, corpus de prueba, mediciones y capturas
+├─ worker/            Servicio de claves para colaboradores sin cuenta de GitHub
 ├─ scripts/           Generación de recursos, mediciones y capturas (PowerShell)
 └─ tests/             Corpus de prueba, descargado en local (sin versionar)
 ```
@@ -315,8 +316,8 @@ buildorderstudio/
 El lector incluye herramientas de línea de comandos útiles para depurar:
 
 ```powershell
-cargo run --release -p rep-core --example build -- tests\corpus\scr121_1v1_pvz_polypoid.rep --all
-cargo run --release -p rep-core --example header -- tests\corpus\scr121_1v1_pvz_polypoid.rep
+cargo run --release -p replay --example build -- tests\corpus\scr121_1v1_pvz_polypoid.rep --all
+cargo run --release -p replay --example header -- tests\corpus\scr121_1v1_pvz_polypoid.rep
 ```
 
 ### Scripts
@@ -327,7 +328,7 @@ cargo run --release -p rep-core --example header -- tests\corpus\scr121_1v1_pvz_
 | `scripts\measure.ps1` | Mide el tamaño, el arranque, la memoria y la lectura de replays |
 | `scripts\bench-render.ps1` | Mide los fotogramas por segundo recorriendo todo el corpus |
 | `scripts\capture-window.ps1` | Abre un replay (o la página de inicio) y guarda una captura de la ventana |
-| `scripts\make-icons.ps1` | Regenera el atlas de iconos y `app/src/icon_map.rs` |
+| `scripts\make-icons.ps1` | Regenera el atlas de iconos y `app/src/ui/icon_map.rs` |
 | `scripts/match-icon.py` | Adapta una imagen al estilo de los iconos del juego (necesita Pillow; ver docs/ICONS.md) |
 | `scripts\make-app-icon.ps1` | Dibuja el icono de la aplicación |
 | `scripts\make-reference.ps1` | Regenera la salida de referencia de screp para los tests |

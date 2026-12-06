@@ -3,10 +3,10 @@
 # Takes the 128x128 command icons (cmdicons.<n>-*.png), scales them to $Size px
 # and lays them out on a grid. Units and buildings use their ID as the icon
 # number; techs and upgrades use the tables below. The item list is read from
-# crates/rep-core/src/data.rs so it is not duplicated.
+# crates/replay/src/data.rs so it is not duplicated.
 #
 # Outputs: assets/icons/atlas.bin, assets/icons/atlas-preview.png and the
-# generated app/src/icon_map.rs.
+# generated app/src/ui/icon_map.rs.
 #
 # Usage: scripts\make-icons.ps1 -Source <folder with cmdicons.*.png>
 
@@ -19,7 +19,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 $root = Split-Path $PSScriptRoot -Parent
-$data = Get-Content (Join-Path $root 'crates\rep-core\src\data.rs') -Raw
+$data = Get-Content (Join-Path $root 'crates\replay\src\data.rs') -Raw
 
 $techIcons = @{ 0=237; 1=240; 2=241; 3=243; 4=95; 5=30; 6=97; 7=242; 8=251; 9=252; 10=252; 11=259; 12=109; 13=40; 14=111; 15=265; 16=302; 17=267; 18=115; 19=275; 20=277; 21=280; 22=278; 23=104; 24=366; 25=368; 27=274; 28=118; 29=119; 30=373; 31=381; 32=377; 34=122 }
 $upgradeIcons = @{ 0=292; 1=293; 2=291; 3=297; 4=298; 5=303; 6=304; 7=288; 8=289; 9=290; 10=299; 11=300; 12=301; 13=305; 14=306; 15=310; 16=238; 17=287; 19=248; 20=249; 21=256; 22=284; 23=285; 24=261; 25=262; 26=296; 27=263; 28=264; 29=266; 30=341; 31=294; 32=295; 33=281; 34=307; 35=314; 36=315; 37=316; 38=317; 39=276; 40=318; 41=319; 42=320; 43=321; 44=322; 47=383; 49=385; 51=384; 52=379; 53=378; 54=380 }
@@ -124,7 +124,7 @@ pub const TECHS: &[(u8, u16)] = &[$($map.TECH -join ', ')];
 pub const UPGRADES: &[(u8, u16)] = &[$($map.UPGRADE -join ', ')];
 
 "@
-[IO.File]::WriteAllText((Join-Path $root 'app\src\icon_map.rs'), $rs, [Text.UTF8Encoding]::new($false))
+[IO.File]::WriteAllText((Join-Path $root 'app\src\ui\icon_map.rs'), $rs, [Text.UTF8Encoding]::new($false))
 
 Write-Host "Icons: $slot  Atlas: $((Get-Item $atlasPath).Length) bytes"
 foreach ($m in $missing) { Write-Host "Missing icon: $($m[0]) $($m[1])" }

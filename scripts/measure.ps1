@@ -54,6 +54,6 @@ $empty = Measure-Launch @()
 "No replay    - startup median {0:N0} ms (min {1:N0}, max {2:N0}); memory: working set {3:N1} MB, private {4:N1} MB" -f $empty.startup_median, $empty.startup_min, $empty.startup_max, $empty.ws_median, $empty.priv_median
 $full = Measure-Launch @("`"$replay`"")
 "With replay  - startup median {0:N0} ms (min {1:N0}, max {2:N0}); memory: working set {3:N1} MB, private {4:N1} MB" -f $full.startup_median, $full.startup_min, $full.startup_max, $full.ws_median, $full.priv_median
-"Replay parsing (rep-core, mean of 200 passes per replay):"
+"Replay parsing (replay crate, mean of 200 passes per replay):"
 Push-Location $root
-try { cargo run --release -q -p rep-core --example bench 2>$null | Select-Object -Last 1 } finally { Pop-Location }
+try { cargo run --release -q -p replay --example bench 2>$null | Select-Object -Last 1 } finally { Pop-Location }

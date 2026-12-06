@@ -1,0 +1,13 @@
+[package]
+name = "support"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Small self-contained utilities: zip, SHA-256, JSON, three-way text merge and message templates"
+publish = false
+
+[dependencies]
+# Deflate for zip entries.
+miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }

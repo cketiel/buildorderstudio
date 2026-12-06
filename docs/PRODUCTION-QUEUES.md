@@ -1,6 +1,6 @@
 # Production queues and start times
 
-A replay records clicks, not the game. A player clicks "Train Probe" many times and the game turns most clicks down for lack of minerals; the replay does not say which. This document describes the game's rules and how the viewer places each step (`crates/rep-core/src/build_order.rs`, `crates/rep-core/src/scout.rs`).
+A replay records clicks, not the game. A player clicks "Train Probe" many times and the game turns most clicks down for lack of minerals; the replay does not say which. This document describes the game's rules and how the viewer places each step (`crates/replay/src/build_order.rs`, `crates/replay/src/scout.rs`).
 
 ## The game's rules
 

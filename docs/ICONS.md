@@ -3,7 +3,7 @@
 The unit, building and research icons come from StarCraft: Remastered's command icons
 (`cmdicons.<n>-*.png`, 128 × 128, grey renders on a transparent background).
 `scripts\make-icons.ps1` scales them to 64 px, lays them out in `assets/icons/atlas.bin` (grey and alpha
-planes, deflate-compressed) and writes `app/src/icon_map.rs`.
+planes, deflate-compressed) and writes `app/src/ui/icon_map.rs`.
 
 ## Icons the set lacks
 

@@ -9,8 +9,10 @@ description = "StarCraft: Brood War replay build order viewer for Windows"
 publish = false
 
 [dependencies]
-rep-core = { path = "../crates/rep-core" }
-# Decompresses the icon atlas (already a rep-core dependency).
+replay = { path = "../crates/replay" }
+buildorder = { path = "../crates/buildorder" }
+support = { path = "../crates/support" }
+# Decompresses the icon atlas (already a replay dependency).
 miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
 # Direct2D Vector2 types (already pulled in by the windows crate, no extra cost).
 windows-numerics = "0.3"

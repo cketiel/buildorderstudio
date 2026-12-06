@@ -5,8 +5,10 @@
 //! below, which fill the catalog's placeholders. The catalogs themselves live
 //! in [`crate::i18n`].
 
-use rep_core::build_order::Source;
-use rep_core::{Codec, Error};
+use replay::build_order::Source;
+use replay::{Codec, Error};
+
+use buildorder::{bo, corrections};
 
 use crate::i18n::{self, Catalog, fill};
 
@@ -45,8 +47,8 @@ pub fn mark_queued(n: u16, name: &str, time: &str) -> String {
 
 /// Name of an item on screen: the game's English name, except the scouting
 /// step, which is named in the interface language.
-pub fn item_label(item: rep_core::build_order::Item, level: u8) -> String {
-    if item == rep_core::build_order::Item::Scout { tr().scout_step.to_owned() } else { crate::bo::item_name(item, level) }
+pub fn item_label(item: replay::build_order::Item, level: u8) -> String {
+    if item == replay::build_order::Item::Scout { tr().scout_step.to_owned() } else { buildorder::bo::item_name(item, level) }
 }
 
 /// Mark beside a building: when it was clicked, and the frame.
@@ -274,8 +276,8 @@ pub fn save_error(file_name: &str, e: &std::io::Error) -> String {
 }
 
 /// Why a `.bo` file could not be read.
-pub fn bo_error(e: &crate::bo::Error) -> String {
-    use crate::bo::Error;
+pub fn bo_error(e: &buildorder::bo::Error) -> String {
+    use buildorder::bo::Error;
     let t = tr();
     match e {
         Error::NotBuildOrder => t.bo_not_bo.to_owned(),
@@ -309,13 +311,13 @@ pub fn supply_differs(supply: &str) -> String {
 
 /// Why an order breaks the tech tree. `item` and `need` are game names,
 /// `clock` the order's time.
-pub fn tech_problem(item: &str, missing: rep_core::tech::Missing, clock: &str) -> String {
-    use rep_core::tech::Missing;
-    let unit = |id: u16| rep_core::data::unit(id).map_or("?", |d| d.name);
+pub fn tech_problem(item: &str, missing: replay::tech::Missing, clock: &str) -> String {
+    use replay::tech::Missing;
+    let unit = |id: u16| replay::data::unit(id).map_or("?", |d| d.name);
     let t = tr();
     match missing {
         Missing::Unit(id) => fill(t.needs_unit, &[&item, &unit(id), &clock]),
-        Missing::Tech(id) => fill(t.needs_tech, &[&item, &rep_core::data::tech(id).map_or("?", |d| d.name), &clock]),
+        Missing::Tech(id) => fill(t.needs_tech, &[&item, &replay::data::tech(id).map_or("?", |d| d.name), &clock]),
         Missing::Source(id, 1) => fill(t.needs_source, &[&item, &unit(id)]),
         Missing::Source(id, n) => fill(t.needs_sources, &[&item, &unit(id), &n]),
         Missing::Parent(id) => fill(t.needs_parent, &[&item, &unit(id)]),
@@ -329,13 +331,13 @@ pub fn edit_blocked(why: &str) -> String {
 }
 
 /// What an item still needs, as a noun phrase ("Cybernetics Core").
-pub fn need(missing: rep_core::tech::Missing) -> String {
-    use rep_core::tech::Missing;
-    let unit = |id: u16| rep_core::data::unit(id).map_or("?", |d| d.name);
+pub fn need(missing: replay::tech::Missing) -> String {
+    use replay::tech::Missing;
+    let unit = |id: u16| replay::data::unit(id).map_or("?", |d| d.name);
     let t = tr();
     match missing {
         Missing::Unit(id) => unit(id).to_owned(),
-        Missing::Tech(id) => fill(t.need_tech, &[&rep_core::data::tech(id).map_or("?", |d| d.name)]),
+        Missing::Tech(id) => fill(t.need_tech, &[&replay::data::tech(id).map_or("?", |d| d.name)]),
         Missing::Source(id, 1) => fill(t.need_source, &[&unit(id)]),
         Missing::Source(id, n) => fill(t.need_sources, &[&unit(id), &n]),
         Missing::Parent(id) => fill(t.need_parent, &[&unit(id)]),
@@ -345,13 +347,13 @@ pub fn need(missing: rep_core::tech::Missing) -> String {
 
 /// The two lines that say whether an item of the palette can be ordered,
 /// why not, and how to make it possible.
-pub fn availability(item: &str, a: rep_core::tech::Availability, at: &str) -> (String, String) {
-    use rep_core::tech::Availability;
+pub fn availability(item: &str, a: replay::tech::Availability, at: &str) -> (String, String) {
+    use replay::tech::Availability;
     let t = tr();
     match a {
         Availability::Ready => (fill(t.avail_ready, &[&item, &at]), t.avail_ready_how.to_owned()),
         Availability::Wait { missing, at: ready } => {
-            let when = crate::bo::clock(ready);
+            let when = buildorder::bo::clock(ready);
             (fill(t.avail_wait, &[&item, &need(missing), &when]), fill(t.avail_wait_how, &[&when]))
         }
         Availability::Locked(missing) => {
@@ -415,8 +417,8 @@ pub fn study_summary(race: &str, build_orders: usize, folders: usize) -> String 
     fill(tr().study_summary_msg, &[&race, &build_orders, &folders])
 }
 
-pub fn study_error(e: &crate::study::Error) -> String {
-    use crate::study::Error;
+pub fn study_error(e: &buildorder::study::Error) -> String {
+    use buildorder::study::Error;
     let t = tr();
     match e {
         Error::NotStudy => t.study_not_study.to_owned(),
@@ -443,4 +445,21 @@ pub fn db_installed(version: &str, n: usize) -> String {
 
 pub fn db_download_error(e: &str) -> String {
     fill(tr().db_download_error_msg, &[&e])
+}
+
+/// A correction suggestion in one line of text, in the interface language.
+pub fn describe_suggestion(s: &corrections::Suggestion, steps: &[bo::Step]) -> String {
+    let t = tr();
+    let fill = support::text::fill;
+    let item = |step: usize| steps.get(step - 1).map_or(String::new(), |st| bo::item_name(st.item, st.level));
+    let what = match &s.kind {
+        corrections::Kind::Time { step, frame, median, supply_x2 } => {
+            fill(t.sug_time, &[step, &item(*step), &bo::clock(*frame), &bo::clock(*median), &(supply_x2 / 2)])
+        }
+        corrections::Kind::Add { item, nth, median } => fill(t.sug_add, &[item, nth, &bo::clock(*median)]),
+        corrections::Kind::Rare { step } => fill(t.sug_rare, &[step, &item(*step)]),
+        corrections::Kind::Swap { first, second } => fill(t.sug_swap, &[first, &item(*first), second, &item(*second)]),
+        corrections::Kind::Branch { step, item: other, .. } => fill(t.sug_branch, &[step, &item(*step), other]),
+    };
+    format!("{what} [{}]", fill(t.sug_evidence, &[&s.replays.len(), &s.total]))
 }

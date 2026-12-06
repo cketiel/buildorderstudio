@@ -13,7 +13,7 @@ use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use rep_core::build_order::BuildOrder;
+use replay::build_order::BuildOrder;
 use windows::Win32::Foundation::{D2DERR_RECREATE_TARGET, HWND, RECT};
 use windows::Win32::Graphics::Direct2D::Common::D2D_RECT_F;
 use windows::Win32::Graphics::Dxgi::{DXGI_ERROR_DEVICE_REMOVED, DXGI_ERROR_DEVICE_RESET};
@@ -23,20 +23,20 @@ use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, KillTimer, PostMessageW, SetTimer, SetWindowTextW, WM_CLOSE};
 use windows::core::HSTRING;
 
-use crate::bo::{self, BoFile};
-use crate::editing::Snapshot;
-use crate::editor::{self, Editor};
-use crate::explorer::{self, Explorer, Kind};
-use crate::gfx::{self, Gfx, rect};
+use crate::document::editing::Snapshot;
 use crate::i18n::{self, Lang};
-use crate::layout::{self, Layout, Options, Orientation, ViewMode};
-use crate::library::Library;
-use crate::menu::{self, Command, Menu};
+use crate::platform::gfx::{self, Gfx, rect};
+use crate::services::library::Library;
 use crate::settings::{self, Panel, Settings};
-use crate::shell::{self, DetailButton, Details, Hit, SideButton, StartItem};
 use crate::strings as s;
-use crate::theme;
-use crate::view::{self, Action, Button, Filter, Hover};
+use crate::ui::editor::{self, Editor};
+use crate::ui::explorer::{self, Explorer, Kind};
+use crate::ui::layout::{self, Layout, Options, Orientation, ViewMode};
+use crate::ui::menu::{self, Command, Menu};
+use crate::ui::shell::{self, DetailButton, Details, Hit, SideButton, StartItem};
+use crate::ui::theme;
+use crate::ui::view::{self, Action, Button, Filter, Hover};
+use buildorder::bo::{self, BoFile};
 
 pub const ZOOM_MIN: f32 = 0.25;
 pub const ZOOM_MAX: f32 = 8.0;
@@ -69,7 +69,7 @@ pub enum Deferred {
     /// Ask whether to save a changed build order before closing its tab.
     ConfirmClose(usize),
     /// Ask where to create a new study for a race (or any).
-    StudyNewDialog(Option<rep_core::header::Race>),
+    StudyNewDialog(Option<replay::header::Race>),
     /// Ask for a study (`.bos` or `.bosz`) to open.
     StudyOpenDialog,
     /// Ask where to save a copy of the study (`.bos` or `.bosz`).
@@ -262,8 +262,8 @@ pub struct App {
     pub downloading: bool,
     /// A dialog drawn over the window (saving, players), and what is under
     /// the pointer in it.
-    pub dialog: Option<crate::dialog::Dialog>,
-    pub dialog_hover: Option<crate::dialog::Hit>,
+    pub dialog: Option<crate::ui::dialog::Dialog>,
+    pub dialog_hover: Option<crate::ui::dialog::Hit>,
     /// A build order waiting for the system's Save dialog to give its path.
     pub pending_save: Option<BoFile>,
     /// Folder of the open study that "Add from a replay" files into.
@@ -429,7 +429,7 @@ impl App {
             let r = if kind == Kind::BuildOrder {
                 read_bo(&bytes).map(|f| (f.to_build_order(), Some(f)))
             } else {
-                rep_core::parse(&bytes).map(|bo| (bo, None)).map_err(|e| s::parse_error(&e))
+                replay::parse(&bytes).map(|bo| (bo, None)).map_err(|e| s::parse_error(&e))
             };
             elapsed = t.elapsed().as_secs_f64() * 1000.0;
             r
@@ -616,7 +616,7 @@ impl App {
                 } else {
                     match std::fs::read_to_string(path)
                         .map_err(|e| s::read_error(&e))
-                        .and_then(|t| crate::study::Study::parse(&t).map_err(|e| s::study_error(&e)))
+                        .and_then(|t| buildorder::study::Study::parse(&t).map_err(|e| s::study_error(&e)))
                     {
                         Ok(st) => {
                             let n = st.entries().count();
@@ -652,7 +652,7 @@ impl App {
                 Err(message) => Details::Error { name, message },
             },
             Kind::Replay => {
-                match std::fs::read(path).map_err(|e| s::read_error(&e)).and_then(|b| rep_core::parse(&b).map_err(|e| s::parse_error(&e))) {
+                match std::fs::read(path).map_err(|e| s::read_error(&e)).and_then(|b| replay::parse(&b).map_err(|e| s::parse_error(&e))) {
                     Ok(bo) => {
                         let matchup = bo.players.iter().map(|p| p.player.race.letter().to_string()).collect::<Vec<_>>().join("v");
                         Details::File {
@@ -680,7 +680,7 @@ impl App {
         if d.kind == Kind::BuildOrder && d.path.as_os_str().is_empty() {
             return Some(Self::untitled_suggestion(d));
         }
-        if d.kind == Kind::BuildOrder && crate::library::in_official(&d.path) {
+        if d.kind == Kind::BuildOrder && crate::services::library::in_official(&d.path) {
             // The official database is never written to: a copy goes to the library.
             return Some((settings::build_orders_dir(), d.file_name.clone()));
         }
@@ -865,9 +865,9 @@ impl App {
                         .map(|s| {
                             format!(
                                 "{}   {}   {}",
-                                crate::bo::clock(s.frame),
-                                crate::bo::supply_text(s.supply_x2, s.cap_x2),
-                                crate::bo::item_name(s.item, s.level)
+                                buildorder::bo::clock(s.frame),
+                                buildorder::bo::supply_text(s.supply_x2, s.cap_x2),
+                                buildorder::bo::item_name(s.item, s.level)
                             )
                         })
                         .collect(),
@@ -1083,7 +1083,7 @@ impl App {
             Command::VarPromote => self.variation_promote(),
             Command::VarDelete => self.variation_delete(),
             Command::ProposalExport => {
-                let inside = self.bo_doc().is_some_and(|d| crate::proposal::database_root(&d.path).is_some());
+                let inside = self.bo_doc().is_some_and(|d| buildorder::proposal::database_root(&d.path).is_some());
                 if !inside {
                     self.set_notice(s::tr().proposal_save_first.to_owned());
                     return None;
@@ -1099,11 +1099,11 @@ impl App {
             Command::MyProposals => return Some(Deferred::MyProposals),
             Command::ProposeWithKey => return Some(Deferred::ProposeWithKey),
             Command::KeyForget => {
-                crate::github::forget_secret(crate::keys::TARGET);
+                crate::services::github::forget_secret(crate::services::keys::TARGET);
                 self.set_notice(s::tr().key_forgotten.to_owned());
             }
             Command::GitHubSignOut => {
-                crate::github::forget_token();
+                crate::services::github::forget_token();
                 self.set_notice(s::tr().github_signed_out.to_owned());
             }
             Command::EditHelp => self.edit_help(),
@@ -1344,7 +1344,7 @@ impl App {
             if self.shell.editor.is_some()
                 && let Some(d) = doc
             {
-                let view = crate::editing::edited_side(d);
+                let view = crate::document::editing::edited_side(d);
                 editor::paint(
                     &painter,
                     &self.gfx,
@@ -1967,7 +1967,7 @@ fn read_bo(bytes: &[u8]) -> Result<BoFile, String> {
 }
 
 /// Matchup of a build order: the one written, or the player's race alone.
-fn matchup_of(f: &BoFile, race: rep_core::header::Race) -> String {
+fn matchup_of(f: &BoFile, race: replay::header::Race) -> String {
     if f.matchup.is_empty() { race.letter().to_string() } else { f.matchup.clone() }
 }
 
@@ -1996,9 +1996,9 @@ pub fn credit_line(f: &BoFile) -> Option<String> {
     let people = f.contributors();
     let Some(author) = people.first() else {
         return match f.origin {
-            crate::bo::Origin::Replay => Some(t.badge_replay.to_owned()),
-            crate::bo::Origin::Edited => Some(t.badge_edited.to_owned()),
-            crate::bo::Origin::Scratch => None,
+            buildorder::bo::Origin::Replay => Some(t.badge_replay.to_owned()),
+            buildorder::bo::Origin::Edited => Some(t.badge_edited.to_owned()),
+            buildorder::bo::Origin::Scratch => None,
         };
     };
     let mut line = crate::i18n::fill(t.bo_by, &[&author.name]);
@@ -2032,10 +2032,10 @@ impl App {
     /// `o` is the viewer's options with the players and the range chosen
     /// in the print dialog.
     pub fn print_doc(&mut self, o: &Options) {
-        use crate::print::{Row, Section};
+        use crate::ui::print::{Row, Section};
         let Some(d) = self.docs.get(self.active) else { return };
-        let rows_of = |events: &[rep_core::build_order::Event], race: rep_core::header::Race, from: usize| -> Vec<Row> {
-            let worker = rep_core::data::worker(race);
+        let rows_of = |events: &[replay::build_order::Event], race: replay::header::Race, from: usize| -> Vec<Row> {
+            let worker = replay::data::worker(race);
             let cards = o.cards_of(events, worker);
             events
                 .iter()
@@ -2048,7 +2048,7 @@ impl App {
                     item: e.item,
                     level: e.level,
                     frame: e.frame,
-                    scout: e.item == rep_core::build_order::Item::Scout,
+                    scout: e.item == replay::build_order::Item::Scout,
                 })
                 .collect()
         };
@@ -2081,7 +2081,7 @@ impl App {
         if let Some(c) = d.file.as_ref().and_then(credit_line) {
             sub = if sub.is_empty() { c } else { format!("{sub} · {c}") };
         }
-        let html = crate::print::page(&title, &sub, &sections);
+        let html = crate::ui::print::page(&title, &sub, &sections);
         let dir = std::env::temp_dir().join("Build Order Studio");
         let stem: String = d.file_name.chars().map(|c| if c.is_alphanumeric() || c == '-' { c } else { '_' }).collect();
         let path = dir.join(format!("{stem}-print.html"));
@@ -2089,6 +2089,6 @@ impl App {
             self.set_notice(s::tr().print_failed.to_owned());
             return;
         }
-        crate::panels::open_url(&path.to_string_lossy());
+        crate::ui::panels::open_url(&path.to_string_lossy());
     }
 }

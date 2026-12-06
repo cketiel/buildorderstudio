@@ -64,7 +64,7 @@ this machine, and this interface does not need the GPU. `BO_GPU=1` forces the GP
 
 ## Replay parsing
 
-`cargo run --release -p rep-core --example bench`: each replay is parsed 200 times, already in memory.
+`cargo run --release -p replay --example bench`: each replay is parsed 200 times, already in memory.
 
 | Measure | Result |
 | --- | --- |

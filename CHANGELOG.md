@@ -7,6 +7,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The code is organised in crates with one responsibility each: `replay` (the replay reader, formerly
+  `rep-core`), `buildorder` (build order files, studies, databases and replay analysis) and `support`
+  (zip, SHA-256, JSON, text merge, message templates). The application is split into `platform`, `ui`,
+  `document` and `services`, and its command-line tools live in `cli.rs`. Nothing changes for users.
+  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes every crate and module.
+
 ## [0.2.0] - 2026-12-06
 
 ### Added

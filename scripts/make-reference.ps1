@@ -1,5 +1,5 @@
 ﻿# Writes the screp reference output for each corpus replay, used by the
-# rep-core tests. screp (https://github.com/icza/screp) is only a development
+# replay crate tests. screp (https://github.com/icza/screp) is only a development
 # reference; it is not part of the product.
 #
 # Usage: scripts\make-reference.ps1 [-Screp <path to screp.exe>]

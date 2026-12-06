@@ -7,52 +7,86 @@ This document explains how Build Order Studio is put together and why. It is mea
 
 | Goal | Consequence |
 | --- | --- |
-| A single small executable | No installer, no runtime, no DLLs of its own. Target under 1 MB (currently ~1.03 MB, slightly over since the editor). |
+| A single executable | No installer, no runtime, no DLLs of its own. The release build is about 2 MB. |
 | Instant startup | A replay on screen in under 100 ms. |
 | Smooth scrolling | 60 fps or more on every replay of the corpus. |
 | Our own code | Everything specific to StarCraft is written in this repository. Third-party crates are limited to decompression and the Windows API bindings. |
 | Every replay version | Classic 1.00–1.16 (PKWARE DCL), Remastered 1.18–1.20 (`reRS` + zlib) and 1.21+ (`seRS` + extensions). |
+| Clear boundaries | Each crate has one responsibility and depends only on the crates below it, so it can be read, tested and changed on its own. |
 
-## Workspace
+## Repository layout
 
 ```
 buildorderstudio/
-├─ crates/rep-core/   Replay reader and build order extraction. Platform-independent.
-└─ app/               Windows application: window, rendering and input.
+├── crates/
+│   ├── replay/       Replay (.rep) reader and build order extraction
+│   ├── buildorder/   Build order domain: .bo files, studies, databases, analysis
+│   └── support/      Self-contained utilities: zip, SHA-256, JSON, text merge, templates
+├── app/              The Windows application
+│   ├── build.rs      Windows resources (icon, version information, manifest)
+│   └── src/
+│       ├── platform/ Win32 window, Direct2D/DirectWrite, WinHTTP
+│       ├── ui/       Panels, views, editor, menus, dialogs, printing, theme, icons
+│       ├── document/ Editing and saving open documents
+│       ├── services/ Library, official database, GitHub, collaborator keys
+│       └── i18n/     Interface languages
+├── assets/icons/     The embedded icon atlas and the extra icons it is built from
+├── scripts/          Development scripts (corpus, references, icons, captures, benchmarks)
+├── worker/           Key service for contributors without a GitHub account (Cloudflare Worker)
+├── docs/             Documentation
+└── tests/            Replay corpus and reference output (downloaded, not committed)
 ```
 
-`rep-core` has no Windows dependency, so it can be tested on its own and reused by other front ends
-(a command-line tool, a web build) in the future.
+### Dependency direction
+
+Dependencies point one way only; there are no cycles:
+
+```
+                 app
+               /  |  \
+              v   v   v
+     buildorder   |   support
+          |   \   |
+          v    v  v
+       replay   support
+```
+
+- `replay` knows nothing about build order files, databases or windows.
+- `buildorder` knows nothing about windows: everything it does can run from the command line and is covered
+  by unit tests.
+- `support` knows nothing about StarCraft or Windows.
+- `app` is the only crate that depends on the `windows` crate.
 
 ## Dependencies
 
-| Crate | Used for | Why not our own code |
-| --- | --- | --- |
-| [`miniz_oxide`](https://crates.io/crates/miniz_oxide) | zlib decompression (Remastered replays, icon atlas) | A standard, well-tested format with nothing StarCraft-specific. |
-| [`explode`](https://crates.io/crates/explode) | PKWARE DCL decompression (classic replays) | Same reason. |
-| [`windows`](https://crates.io/crates/windows), `windows-numerics` | Microsoft's official Rust bindings to the Win32, Direct2D and DirectWrite APIs | They are declarations of the operating system's API, not functionality. |
+| Crate | Used by | Used for | Why not our own code |
+| --- | --- | --- | --- |
+| [`miniz_oxide`](https://crates.io/crates/miniz_oxide) | `replay`, `support`, `app` | zlib and deflate (Remastered replays, zip entries, icon atlas) | A standard, well-tested format with nothing StarCraft-specific. |
+| [`explode`](https://crates.io/crates/explode) | `replay` | PKWARE DCL decompression (classic replays) | Same reason. |
+| [`windows`](https://crates.io/crates/windows), `windows-numerics` | `app` | Microsoft's official Rust bindings to Win32, Direct2D, DirectWrite and WinHTTP | They are declarations of the operating system's API, not functionality. |
 
 Both decompressors sit behind our own functions (`decompress_zlib`, `decompress_dcl` in
-`decompress.rs`), so either can be replaced without touching the rest of the reader.
+`replay/src/decompress.rs`), so either can be replaced without touching the rest of the reader.
 
 ### External references
 
 Two projects were used as **documentation**, never as code dependencies:
 
-- **[BWAPI](https://github.com/bwapi/bwapi)**: unit, building, tech and upgrade data (costs, build
-  times, supply, requirements) was looked up in BWAPI's sources and transcribed into `data.rs` as our
-  own tables. The application does not load, link or ship any BWAPI library.
+- **[BWAPI](https://github.com/bwapi/bwapi)**: unit, building, tech and upgrade data (costs, build times,
+  supply, requirements) was looked up in BWAPI's sources and transcribed into `data.rs` and `tech.rs` as
+  our own tables. The application does not load, link or ship any BWAPI library.
 - **[screp](https://github.com/icza/screp)**: its documentation of the replay format and command table
-  guided our own reader. The screp executable is only used, optionally, by
-  `scripts/make-reference.ps1` to produce the reference output that the tests compare against. It is not
-  part of the application.
+  guided our own reader. The screp executable is only used, optionally, by `scripts/make-reference.ps1`
+  to produce the reference output that the tests compare against. It is not part of the application.
 
-## Reader pipeline (`rep-core`)
+## `crates/replay`: the replay reader
+
+Reads a `.rep` file and returns each player's build order. It has no Windows dependency.
 
 ```
 bytes ─► container ─► header ─► commands ─► build_order ─► BuildOrder
           │             │          │            │
-          │             │          │            └─ heuristics, supply estimate, times
+          │             │          │            └─ queues, estimated economy, heuristics, times
           │             │          └─ opcode length table, selective decoding
           │             └─ game info, players, names (UTF-8 / CP949 / CP1252)
           └─ format detection, compressed chunks, sections
@@ -60,63 +94,128 @@ bytes ─► container ─► header ─► commands ─► build_order ─► B
 
 | Module | Responsibility |
 | --- | --- |
+| `lib.rs` | `parse()`, the single entry point, and the typed `Error`. The reader never panics on bad input. |
 | `container.rs` | Detects the format (`reRS` DCL, `reRS` zlib, `seRS`), reads the compressed chunks and returns the sections. The map (CHK) is skipped without decompressing it. |
 | `decompress.rs` | `decompress_zlib` and `decompress_dcl`, the only contact with the decompression crates. |
 | `header.rs` | The 633-byte header: engine, frames, date, title, map, speed, game type and the 12 player slots. Long Remastered names come from the extended name table. |
 | `text.rs` | Text decoding: UTF-8, CP949 (Korean) and CP1252, with StarCraft colour codes removed. |
-| `commands.rs` | The length of **every** known opcode, including Remastered variants, so unneeded commands can be skipped. Only build-related commands are decoded. No allocation per command. |
+| `commands.rs` | The length of **every** known opcode, including Remastered variants, so unneeded commands are skipped. Only build-related commands are decoded. No allocation per command. |
 | `data.rs` | Static tables of units, buildings, techs and upgrades for the three races. |
-| `build_order.rs` | Turns commands into a build order, filtering what the game would have rejected (see below). |
-| `tech.rs` | The tech tree (from BWAPI's requirements) and a check of a build order against it: used to correct the replay heuristics and to refuse edits that break it. |
-| `lib.rs` | `parse()`, the single entry point, and the typed `Error`. The reader never panics on bad input. |
+| `build_order.rs` | Turns commands into a build order: production queues, an estimated economy and the filtering of what the game would have rejected. |
+| `scout.rs` | Finds the first worker each player sent to scout, from selections, hotkey groups and orders. |
+| `tech.rs` | The tech tree and a check of a build order against it: used to correct the replay heuristics and to refuse edits that break it. |
 
-### Build order heuristics
+`examples/` holds small command-line tools for development (`build`, `header`, `bench`, `techcheck`), and
+`tests/` the differential and invariant tests over the corpus.
 
-A replay stores the players' commands, not what happened in the game. Without simulating the game, the
-build order is derived from those commands and filtered with lightweight heuristics:
+### How a build order is derived
 
-- full production queues;
-- missing larvae;
-- missing supply;
-- repeated placements (command spam);
-- orders cancelled later, which are kept but marked.
+A replay stores the players' commands, not what happened in the game. The build order is derived from
+those commands with the game's production rules, described in [PRODUCTION-QUEUES.md](PRODUCTION-QUEUES.md):
 
-Supply and completion times are estimates: commands do not record deaths. They are exact in the early
-game, which is what a build order is about. Time is `frame × 42 ms` (Fastest speed), and the frame is
-always kept.
+- a building's queue holds five orders, paid on entering; supply is checked only for the first;
+- a step is placed when production really starts, and the click is kept beside it;
+- minerals and gas are estimated from the workers, so orders the player could not pay for are turned down;
+- missing larvae, missing supply, repeated placements and requirements not met are detected;
+- orders cancelled or lost later are kept and marked.
 
-## Application (`app`)
+Times are estimates: commands do not record mining or deaths. They are close in the early game, which is
+what a build order is about. Time is `frame × 42 ms` (Fastest speed), and the frame is always kept.
+
+## `crates/buildorder`: the build order domain
+
+Everything Build Order Studio knows about build orders, independent of the window. The application and
+the command-line tools are thin layers over it.
 
 | Module | Responsibility |
 | --- | --- |
-| `main.rs` | Entry point: language, window, graphics, command line, message loop. |
-| `app.rs` | Application state (`App`) and input handling: mouse, keyboard, scrolling and zoom. |
-| `window.rs` | Window creation, the window procedure, popup menus and the file and folder dialogs (`IFileOpenDialog`). |
-| `shell.rs` | The window around the viewer: menu bar, activity bar, side bar with the details of the selected file, splitter, tabs, start page and status bar. |
-| `explorer.rs` | The folder tree of the side bar, with one or more roots (replays folder, library): folders read when expanded, refresh, keyboard movement. |
-| `bo.rs` | `.bo` build order files: reading, writing, conversion from a replay player and to a one-player build order for the viewer, and the supply worked out from the steps; variations and their anchors. |
-| `study.rs` | `.bos` studies: folders (real folders inside the study's own), build orders copied into the study's folder or linked, reading and writing. |
-| `database.rs` | Build order databases (a folder with `database.txt` and `builds/`): loading, checks (ids, counter links), search, the reverse counter links, saving to a local database. |
-| `library.rs` | The Study and Database panels' data: the open study, the loaded databases, the rows they show, importing and exporting `.bosz`. |
-| `panels.rs` | What those panels do in the window: commands, clicks, keys, the search box, downloading the official database on a background thread, the suggestion form. |
-| `official.rs` | The official database on GitHub: latest release, download, SHA-256 check, installation. |
-| `net.rs` | HTTPS downloads through WinHTTP (part of Windows). |
-| `zip.rs`, `sha256.rs` | Zip reading and writing (over `miniz_oxide`) and SHA-256, our own code. |
-| `editor.rs` | The build order editor panel: layout, painting, the text field drawn by the application (caret, selection, clipboard) and the item palette. |
-| `dialog.rs` | Dialogs drawn in the middle of the window: saving a build order (what, where, name) and the players of a new build order or of the opponent added to one. |
-| `saving.rs` | What those dialogs do: saving to a folder of the PC, a study folder or My database, and creating build orders with one or two players. |
+| `bo.rs` | `.bo` files: reading and writing, conversion from a replay player, the supply worked out from the steps, variations, anchors, help sections and credits. Format in [FILE-FORMATS.md](FILE-FORMATS.md). |
 | `retime.rs` | Recalculate times: the frame of each step of a hand-written build order, from the game's costs, supply, larvae and the steps' anchors. |
-| `editing.rs` | The changes the editor and the Edit menu make to a `.bo` document: undo and redo, new build orders, saving and closing with unsaved changes. |
+| `variations.rs` | Edits the variation tree: add, delete, move the branch point and promote to main line, renumbering ids. |
+| `study.rs` | `.bos` studies: folders (real folders inside the study's own), build orders copied into the study's folder or linked. |
+| `database.rs` | Build order databases (a folder with `database.txt` and `builds/`): loading, checks (ids, counter links), search, reverse counter links, saving to a local database. See [STUDIES-AND-DATABASE.md](STUDIES-AND-DATABASE.md). |
+| `proposal.rs` | Proposal files (`.bop`): changes to the official database packed in a zip, with their checks. |
+| `identify.rs` | Which build order (and which line of it) each player of each replay followed, with a score, and an index so a folder is read once. |
+| `corrections.rs` | Correction suggestions for a line from the replays that follow it: times, missing and rare steps, changes of order, new variations. |
+| `maintainer.rs` | Tools for a clone of the official database: change an id everywhere, list missing help pages. |
+| `suggest.rs` | Id suggestions while an id is typed. |
+
+## `crates/support`: utilities
+
+Small, general tools written for this project so that it needs no extra library. None of them knows
+about StarCraft or Windows.
+
+| Module | Responsibility |
+| --- | --- |
+| `zip.rs` | Zip reading and writing (stored or deflated entries), with path checks. |
+| `sha256.rs` | SHA-256, to check downloads against their published checksum. |
+| `json.rs` | A minimal JSON reader and writer, enough for GitHub's API. |
+| `merge.rs` | Three-way merge of text files by lines, asking only where both sides changed the same lines. |
+| `text.rs` | `fill()`, which replaces numbered placeholders (`{0}`, `{1}`) so translations can reorder values. |
+
+## `app`: the Windows application
+
+### Root modules
+
+| Module | Responsibility |
+| --- | --- |
+| `main.rs` | Entry point: command-line tools, language, window, graphics, message loop. |
+| `app.rs` | Application state (`App`) and input handling: mouse, keyboard, scrolling and zoom. |
+| `cli.rs` | Command-line tools that run without a window (`--retime`, `--identify`, `--suggest`, `--rename-id`, `--missing-help`, `--export-proposal`, `--import-proposal`). |
 | `settings.rs` | Settings kept between sessions (`%APPDATA%\Build Order Studio\settings.ini`) and the folders used, found through `SHGetKnownFolderPath`. |
-| `menu.rs` | Commands, the menus that hold them and their native popup menus (dark through `uxtheme`). |
-| `layout.rs` | Card positions in both orientations, computed once per change (replay, filters, zoom, size), never per frame. |
-| `view.rs` | Painting of the viewer, in its own coordinates: header, toolbar, timeline, cards and tooltip. |
-| `gfx.rs` | Direct2D and DirectWrite resources, the text layout cache and painting helpers. |
-| `icons.rs`, `icon_map.rs` | The embedded icon atlas and the id → slot table (generated). |
-| `i18n/`, `strings.rs` | Interface languages and user-facing text (see below). |
-| `theme.rs` | Colour palette. |
+| `strings.rs` | The text API the interface uses (see [Languages](#languages)). |
 | `bench.rs` | The rendering benchmark mode (`--bench`). |
-| `build.rs` | Writes the Windows resources (icon, version information, manifest) as a `.res` file, without `rc.exe`. |
+
+### `platform/`: the Windows layer
+
+Everything that calls Win32, Direct2D, DirectWrite or WinHTTP directly.
+
+| Module | Responsibility |
+| --- | --- |
+| `window.rs` | Window creation, the window procedure, popup menus, the file and folder dialogs (`IFileOpenDialog`) and the work run once the application state is released. |
+| `gfx.rs` | Direct2D and DirectWrite resources, the text layout cache and painting helpers. |
+| `net.rs` | HTTPS requests through WinHTTP (part of Windows). |
+
+### `ui/`: what the window shows
+
+The window keeps every task in a fixed place, so the work stays organised and the build order being read
+has as much room as it needs: an activity bar on the far left, a resizable side bar (explorer, study,
+databases) with the details of the selected file, document tabs, the viewer with the editor panel at its
+right, and a status bar.
+
+| Module | Responsibility |
+| --- | --- |
+| `shell.rs` | The frame around the documents: activity bar, side bar with the details of the selected file, splitter, tabs, start page and status bar. |
+| `menu.rs` | Commands, the menus that hold them, their shortcuts and their native popup menus (dark through `uxtheme`). |
+| `explorer.rs` | The folder tree of the side bar, with one or more roots (replays folder, library): folders read when expanded, refresh, keyboard movement. |
+| `panels.rs` | The Study and Database panels: commands, clicks, keys, the search box, downloading the official database on a background thread, the suggestion form. |
+| `layout.rs` | Card positions in both orientations, computed once per change (replay, filters, zoom, size), never per frame. No drawing. |
+| `view.rs` | Painting of the viewer, in its own coordinates: header, toolbar, timeline, cards, queue marks, scouting and tooltips. |
+| `editor.rs` | The build order editor panel (Steps, Properties, Help): layout, painting, the text field drawn by the application (caret, selection, clipboard) and the item palette. |
+| `dialog.rs` | Dialogs drawn in the middle of the window: saving a build order, the players of a new build order, how far to show. |
+| `print.rs` | The printable page of a build order or replay, opened in the browser. |
+| `theme.rs` | Colour palette. |
+| `icons.rs`, `icon_map.rs` | The embedded icon atlas and the id → slot table (generated by `scripts/make-icons.ps1`). |
+
+### `document/`: open documents
+
+| Module | Responsibility |
+| --- | --- |
+| `editing.rs` | The changes the editor and the Edit menu make to a `.bo` document: undo and redo, new build orders, saving and closing with unsaved changes. |
+| `saving.rs` | Saving to a folder of the PC, a study folder or My database, and creating build orders with one or two players. |
+
+### `services/`: library and online services
+
+| Module | Responsibility |
+| --- | --- |
+| `library.rs` | The open study, the loaded databases and the rows the panels show; importing and exporting `.bosz`. |
+| `official.rs` | The official database on GitHub: latest release, download, SHA-256 check, installation. |
+| `github.rs` | GitHub sign-in (device flow), proposals as pull requests and their state. The token is kept in the Windows Credential Manager. |
+| `keys.rs` | Proposals with a collaborator key, sent to the key service in `worker/`. |
+
+### `build.rs`
+
+Writes the Windows resources (icon, version information, manifest) as a `.res` file, without `rc.exe`.
 
 ### Rendering
 
@@ -143,32 +242,34 @@ inverse.
 
 All visible text lives in **message catalogs**, one per language, in `app/src/i18n/`:
 
-- `mod.rs` defines the `Catalog` struct (one field per message), the `Lang` enum, language selection and
-  `fill()`, which replaces numbered placeholders (`{0}`, `{1}`) so translations can reorder values.
+- `mod.rs` defines the `Catalog` struct (one field per message), the `Lang` enum and language selection.
+  Placeholders are filled with `support::text::fill`.
 - `en.rs` is the default and reference catalog; `es.rs` is Spanish.
 - `strings.rs` is the API the interface uses: `s::tr().view_common` for plain messages and helpers such
   as `s::time_limit(secs)` for messages with values.
 
-The language is chosen at startup: `--lang <code>`, then the Windows display language, then English.
-Because each catalog is a `static` of the same struct, a translation that misses a message does not
-compile, and a test checks that every translation keeps the placeholders of the English text. DirectWrite
-falls back to system fonts for scripts that Segoe UI lacks (such as Hangul), so new languages need no
-font changes.
+The language is chosen at startup: `--lang <code>`, then the saved choice, then the Windows display
+language, then English. Because each catalog is a `static` of the same struct, a translation that misses
+a message does not compile, and a test checks that every translation keeps the placeholders of the
+English text. DirectWrite falls back to system fonts for scripts that Segoe UI lacks (such as Hangul), so
+new languages need no font changes.
 
-Unit, building and upgrade names come from `rep-core` and are currently shown in English, as in the
-game's English edition.
+Unit, building and upgrade names come from `replay` and are shown in English, as in the game's English
+edition.
 
 ## Testing
 
-- **Differential tests** compare the header and the full command stream with screp's reference output
-  for every replay of the [corpus](CORPUS.md).
+- **Differential tests** (`replay`) compare the header and the full command stream with screp's reference
+  output for every replay of the [corpus](CORPUS.md).
 - **Invariant tests** run the build order and the layout over the whole corpus.
-- **Unit tests** cover decompression, text decoding, heuristics and the translation catalogs.
+- **Unit tests** in every crate cover decompression, text decoding, heuristics, the `.bo` format,
+  variations, studies, databases, proposals, zip, JSON, merging and the translation catalogs.
+- Tests that need the corpus skip themselves when it has not been downloaded.
 
 ## Known limitations
 
 | Limitation | Notes |
 | --- | --- |
-| Supply drifts in long games | Commands do not record unit deaths; the value is shown as an estimate. |
-| Heuristics can miss a rejected order | Each heuristic has its own test; edge cases are tracked through the corpus. |
-| Windows only | `rep-core` is portable; only the interface is tied to Windows. |
+| Estimated times | Mining and deaths are not in a replay; the times derived from them are shown as estimates. |
+| Supply drifts in long games | Commands do not record unit deaths. |
+| Windows only | `replay`, `buildorder` and `support` are portable; only `app` is tied to Windows. |

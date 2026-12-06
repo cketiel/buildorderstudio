@@ -1,0 +1,14 @@
+[package]
+name = "replay"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "StarCraft: Brood War replay (.rep) reader and build order extractor"
+publish = false
+
+[dependencies]
+# zlib (Remastered replays) and PKWARE DCL implode (classic replays).
+miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
+explode = "0.1"

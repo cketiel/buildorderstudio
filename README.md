@@ -216,7 +216,7 @@ heuristics:
 - repeated placements;
 - orders cancelled later (kept, but marked);
 - buildings placed again on the same spot (the first one was lost);
-- orders that break the tech tree (BWAPI's requirements, in `rep-core/src/tech.rs`).
+- orders that break the tech tree (BWAPI's requirements, in `crates/replay/src/tech.rs`).
 
 The game is not simulated, so supply and completion times are **estimates**, exact in the early game.
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes the reader pipeline, the rendering and the
@@ -286,15 +286,16 @@ above, but it makes reading, debugging and profiling the code much easier.
 
 ```
 buildorderstudio/
-├─ crates/rep-core/   Replay reader and build order extraction (no Windows dependencies)
-│  ├─ src/            container → header → commands → build_order, plus data and text
-│  ├─ tests/          Comparison with screp's output over the test corpus
-│  └─ examples/       Command-line tools: build, header and bench
+├─ crates/
+│  ├─ replay/         Replay reader and build order extraction (no Windows dependencies)
+│  ├─ buildorder/     Build order files, studies, databases, retiming and replay analysis
+│  └─ support/        Utilities: zip, SHA-256, JSON, text merge, message templates
 ├─ app/               Windows application: Win32 + Direct2D + DirectWrite
 │  ├─ build.rs        Icon, version information and manifest embedded in the executable
-│  └─ src/            app, window, shell, explorer, settings, menu, layout, view, gfx, icons, i18n, strings and theme
+│  └─ src/            platform (window, graphics, network), ui, document, services, i18n
 ├─ assets/            Application icon and unit icon atlas
 ├─ docs/              Architecture, file formats, test corpus, metrics and screenshots
+├─ worker/            Key service for contributors without a GitHub account
 ├─ scripts/           Asset generation, benchmarks and screenshots (PowerShell)
 └─ tests/             Test corpus, downloaded locally (not versioned)
 ```
@@ -302,8 +303,8 @@ buildorderstudio/
 The reader also ships with command-line tools that are handy for debugging:
 
 ```powershell
-cargo run --release -p rep-core --example build -- tests\corpus\scr121_1v1_pvz_polypoid.rep --all
-cargo run --release -p rep-core --example header -- tests\corpus\scr121_1v1_pvz_polypoid.rep
+cargo run --release -p replay --example build -- tests\corpus\scr121_1v1_pvz_polypoid.rep --all
+cargo run --release -p replay --example header -- tests\corpus\scr121_1v1_pvz_polypoid.rep
 ```
 
 ### Scripts
@@ -314,7 +315,7 @@ cargo run --release -p rep-core --example header -- tests\corpus\scr121_1v1_pvz_
 | `scripts\measure.ps1` | Measures size, startup time, memory and replay parsing |
 | `scripts\bench-render.ps1` | Measures frames per second while scrolling through the whole corpus |
 | `scripts\capture-window.ps1` | Opens a replay (or the start page) and saves a screenshot of the window |
-| `scripts\make-icons.ps1` | Rebuilds the icon atlas and `app/src/icon_map.rs` |
+| `scripts\make-icons.ps1` | Rebuilds the icon atlas and `app/src/ui/icon_map.rs` |
 | `scripts/match-icon.py` | Adapts an image to the style of the game icons (needs Pillow; see docs/ICONS.md) |
 | `scripts\make-app-icon.ps1` | Draws the application icon |
 | `scripts\make-reference.ps1` | Regenerates screp's reference output for the tests |

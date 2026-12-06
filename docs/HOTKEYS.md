@@ -1,6 +1,6 @@
 # Hotkeys
 
-The default English hotkeys of StarCraft: Brood War, as the print view shows them (`app/src/print.rs`, `hotkey`).
+The default English hotkeys of StarCraft: Brood War, as the print view shows them (`app/src/ui/print.rs`, `hotkey`).
 
 ## Source
 

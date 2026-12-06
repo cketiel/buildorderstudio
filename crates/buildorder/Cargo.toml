@@ -1,0 +1,13 @@
+[package]
+name = "buildorder"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Build order domain model: .bo files, studies, variations, databases, retiming, replay identification and corrections"
+publish = false
+
+[dependencies]
+replay = { path = "../replay" }
+support = { path = "../support" }

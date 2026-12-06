@@ -9,8 +9,8 @@
 use std::time::Instant;
 
 use crate::app::with_app;
-use crate::layout::{Orientation, ViewMode};
-use crate::view;
+use crate::ui::layout::{Orientation, ViewMode};
+use crate::ui::view;
 
 /// Report column names.
 const COLUMNS: &str = "replay\tview\tframes\tavg_ms\tmax_ms\tfps\tfirst_ms\tdraw_calls_ms\tend_draw_ms\tpresent_ms\n";
@@ -58,7 +58,7 @@ pub fn run(out: &str, files: &[String]) {
                 loop {
                     app.scroll_to(s, false);
                     // Pointer over a card of the second player: highlighted card and visible tooltip.
-                    app.mouse = match app.layout.cards.iter().find(|c| c.side != crate::layout::Side::First) {
+                    app.mouse = match app.layout.cards.iter().find(|c| c.side != crate::ui::layout::Side::First) {
                         Some(c) if app.layout.horizontal => (v.left + w * 0.5, v.top + c.y + view::HEADER_H + 20.0),
                         _ => (v.left + w * 0.75, v.top + view::HEADER_H + 120.0),
                     };

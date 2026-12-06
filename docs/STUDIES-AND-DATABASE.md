@@ -82,7 +82,7 @@ Anyone can publish a database the same way the official one is published.
 The official database lives in its own repository, `cketiel/buildorderbase`, separate from the app, so it
 can be updated without a new app release.
 
-1. A merge to `main` runs CI: it parses every `.bo`, checks it with the tech tree (`rep-core::tech`),
+1. A merge to `main` runs CI: it parses every `.bo`, checks it with the tech tree (`replay::tech`),
    checks that ids are unique and that every counter link points to an existing id, and counts the build
    orders.
 2. A tag `v2026.12.04` builds the release asset `buildorderbase-2026.12.04.zip` with its `.sha256`.
@@ -127,7 +127,7 @@ the rules: one build order per file, a source for every build order, steps writt
 
 Unit counters are not build orders and do not belong in `.bo` files. They come in two layers:
 
-1. **Computed** from game data that `rep-core` can hold: damage type (normal, explosive, concussive) ×
+1. **Computed** from game data that `replay` can hold: damage type (normal, explosive, concussive) ×
    unit size (small, medium, large), air/ground targeting, range and detection. This is exact and needs no
    licence.
 2. **Curated** advice in the database, `units.txt`: `hydralisk > zealot`, with a short note and a source.

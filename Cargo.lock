@@ -15,11 +15,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f0ffd3d69bd89910509a5d31d1f1353f38ccffdd116dd0099bbd6627f7bd8ad8"
 
 [[package]]
+name = "buildorder"
+version = "0.2.0"
+dependencies = [
+ "replay",
+ "support",
+]
+
+[[package]]
 name = "buildorderstudio"
 version = "0.2.0"
 dependencies = [
+ "buildorder",
  "miniz_oxide",
- "rep-core",
+ "replay",
+ "support",
  "windows",
  "windows-numerics",
 ]
@@ -61,10 +71,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "rep-core"
+name = "replay"
 version = "0.2.0"
 dependencies = [
  "explode",
+ "miniz_oxide",
+]
+
+[[package]]
+name = "support"
+version = "0.2.0"
+dependencies = [
  "miniz_oxide",
 ]
 

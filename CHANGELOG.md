@@ -7,6 +7,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- The game engine specification in [docs/engine](docs/engine/README.md): its principles, glossary, the
+  catalogue of the game's data files, how requirements are written and traced, validation and sources.
+
 ### Changed
 
 - The code is organised in crates with one responsibility each: `replay` (the replay reader, formerly

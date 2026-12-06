@@ -257,6 +257,11 @@ new languages need no font changes.
 Unit, building and upgrade names come from `replay` and are shown in English, as in the game's English
 edition.
 
+## Game engine simulator
+
+The simulator is specified in [docs/engine](engine/README.md): the game's data files, their formats, the
+model of a game and every mechanic, as numbered requirements with their sources.
+
 ## Testing
 
 - **Differential tests** (`replay`) compare the header and the full command stream with screp's reference

@@ -42,3 +42,7 @@ $RECYCLE.BIN/
 # Research notes and reports (kept locally, not published)
 /research_notes/
 /reports/
+
+# Key service (worker/)
+/worker/node_modules/
+/worker/.wrangler/

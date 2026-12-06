@@ -127,8 +127,8 @@ accepts or turns down each one and chooses where it goes: the main line, a varia
 
 **Status:** the analysis is done (`app/src/corrections.rs`, `--suggest`). Database → Suggest corrections from
 replays… reviews them one by one for the line being edited and applies the accepted ones (one undo
-step). Still to come: a results view with each replay one click away, and making a suggested variation
-in one step.
+step). A suggested variation is made in one step, and Identify replays… opens its result as a study
+(`identify.bos`) with each replay one click away. Stage 4 is complete.
 
 ## Stage 5: proposals from Build Order Studio
 
@@ -156,7 +156,8 @@ Its client id is public and goes in Build Order Studio; there is no secret to pr
 **Status:** the OAuth app *Build Order Studio* is registered under cketiel (client id
 `Ov23liyygOvwYDj3YoDt`, device flow on, tokens that do not expire). Database → Propose to the official
 database… does steps 1 and 4 (`app/src/github.rs`). Database → My proposals… does step 3.
-Still to come: re-applying changes over a newer version.
+Changes are put over a newer version with a three-way merge by lines (`app/src/merge.rs`), asking only
+where both sides changed the same lines. Stage 5 is complete.
 
 If the files changed since the contributor started (someone else's proposal was merged), Build Order Studio
 finds out from the version they started from, opens the new version and re-applies their changes, asking
@@ -184,6 +185,10 @@ already needs an account or a token. So it takes a small function on the interne
 The function checks the key, checks the files with the rules of `check.py`, and opens the pull request
 with a bot account, naming the contributor. Keys live in its storage, with a small admin page to create,
 suspend and revoke them. It is worth building only if stage 5 leaves someone out.
+
+**Status:** built in [`worker/`](../worker/README.md) (Cloudflare Workers, keys in Workers KV, admin page
+at `/admin`), with **Database → Propose with a key…** in the app. It is not deployed yet: that needs a
+Cloudflare account and a bot account on GitHub (steps in the worker's README).
 
 ## Collaborators: who can do what
 

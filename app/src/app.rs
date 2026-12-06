@@ -99,6 +99,8 @@ pub enum Deferred {
     GitHubSignIn,
     /// List the user's proposals and where they stand.
     MyProposals,
+    /// Send the open build order with a key.
+    ProposeWithKey,
     /// Ask before changing an id everywhere in a database copy: root, old id, new id.
     RenameIdConfirm(PathBuf, String, String),
 }
@@ -1079,6 +1081,11 @@ impl App {
             Command::ProposeOfficial => return Some(Deferred::ProposeOfficial),
             Command::GitHubSignIn => return Some(Deferred::GitHubSignIn),
             Command::MyProposals => return Some(Deferred::MyProposals),
+            Command::ProposeWithKey => return Some(Deferred::ProposeWithKey),
+            Command::KeyForget => {
+                crate::github::forget_secret(crate::keys::TARGET);
+                self.set_notice(s::tr().key_forgotten.to_owned());
+            }
             Command::GitHubSignOut => {
                 crate::github::forget_token();
                 self.set_notice(s::tr().github_signed_out.to_owned());

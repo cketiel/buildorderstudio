@@ -296,6 +296,29 @@ pub fn identify(folder: &Path, db: &Database, build: Option<&str>, min: f64) -> 
     rows
 }
 
+/// The result as a study kept in the replay folder: a folder per build order
+/// (and one inside it per variation), with each replay that follows it one
+/// click away, and the replays nothing matched apart.
+pub fn to_study(rows: &[Row], title: &str, unmatched: &str) -> crate::study::Study {
+    let mut st = crate::study::Study::new(title, None);
+    for r in rows {
+        let path = r.replay.replace('\\', "/");
+        let mut add = |folder: String| {
+            let f = st.folder_mut(&folder);
+            if !f.entries.iter().any(|e| e.path == path) {
+                f.entries.push(crate::study::Entry { kind: crate::study::Kind::Replay, path: path.clone() });
+            }
+        };
+        if r.found.is_empty() {
+            add(unmatched.to_owned());
+        }
+        for m in &r.found {
+            add(if m.line.is_empty() { m.build.clone() } else { format!("{}/{}", m.build, m.line) });
+        }
+    }
+    st
+}
+
 /// The result as CSV: one row per line found (one empty row for a player
 /// nothing matched).
 pub fn to_csv(rows: &[Row]) -> String {

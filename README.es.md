@@ -358,6 +358,7 @@ cargo test --workspace
 - [x] Identificador de replays (`--identify`, o Base de datos → Identificar replays…)
 - [x] Sugerencias de corrección a partir de replays (`--suggest`, o Base de datos → Sugerir correcciones a partir de replays…)
 - [x] Propuestas a la base oficial como pull requests de GitHub, iniciando sesión desde la app
+- [x] Propuestas con clave para quien no tiene cuenta de GitHub (servicio de claves en `worker/`)
 - [x] Mapas, controles, exploración, partidas profesionales y créditos en el panel del editor
 - [x] Editar el árbol de variantes desde el menú Edición: añadir, mover el punto de salida, promover, borrar
 - [x] Editar los pasos de una variante en su propia columna

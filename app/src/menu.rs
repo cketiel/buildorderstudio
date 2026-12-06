@@ -125,10 +125,14 @@ pub enum Command {
     GitHubSignOut,
     /// Lists the user's proposals to the official database and where they stand.
     MyProposals,
+    /// Sends the open build order with a key given by a maintainer.
+    ProposeWithKey,
+    /// Forgets the saved key.
+    KeyForget,
 }
 
 /// Commands with a fixed menu ID, in ID order from [`FIRST_ID`].
-const FIXED: [Command; 61] = [
+const FIXED: [Command; 63] = [
     Command::New,
     Command::Open,
     Command::Save,
@@ -190,6 +194,8 @@ const FIXED: [Command; 61] = [
     Command::GitHubSignIn,
     Command::GitHubSignOut,
     Command::MyProposals,
+    Command::ProposeWithKey,
+    Command::KeyForget,
 ];
 const FIRST_ID: u32 = 100;
 const ZOOM_OUT_ID: u32 = 200;
@@ -328,6 +334,8 @@ impl Command {
             Command::GitHubSignIn => t.cmd_github_sign_in.into(),
             Command::GitHubSignOut => t.cmd_github_sign_out.into(),
             Command::MyProposals => t.cmd_my_proposals.into(),
+            Command::ProposeWithKey => t.cmd_propose_key.into(),
+            Command::KeyForget => t.cmd_key_forget.into(),
         }
     }
 
@@ -543,6 +551,7 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
             Entry::Item { command: Command::DbAddToStudy, checked: false, radio: false, enabled: st.study },
             Entry::Item { command: Command::DbSuggest, checked: false, radio: false, enabled: st.is_bo },
             Entry::Item { command: Command::ProposeOfficial, checked: false, radio: false, enabled: st.is_bo },
+            Entry::Item { command: Command::ProposeWithKey, checked: false, radio: false, enabled: st.is_bo },
             Entry::Item { command: Command::ProposalExport, checked: false, radio: false, enabled: st.is_bo },
             Entry::Item { command: Command::EditHelp, checked: false, radio: false, enabled: st.is_bo },
             Entry::Item { command: Command::SuggestCorrections, checked: false, radio: false, enabled: st.is_bo },
@@ -554,6 +563,7 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
             item(Command::MyProposals),
             item(Command::GitHubSignIn),
             item(Command::GitHubSignOut),
+            item(Command::KeyForget),
             Entry::Separator,
             item(Command::DbOpenFolder),
         ],

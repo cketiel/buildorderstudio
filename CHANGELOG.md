@@ -54,6 +54,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   no new library.
 - **Database → My proposals…** lists the signed-in user's pull requests to Build Order Base with their
   state (waiting for review, published, closed without publishing) and the maintainers' last comment.
+- When the database changed since the contributor started, the proposal is put over the newest version:
+  lines changed by only one side are kept, and the contributor chooses where both changed the same lines.
+- A suggested variation is made in one step from the suggestions review: a new branch of the line at
+  that step, with the steps of the replays that take it.
+- **Identify replays…** also saves `identify.bos` in the replay folder and opens it: a study with a
+  folder per build order (and per variation) and its replays one click away.
+- Key service (`worker/`): a Cloudflare Worker for contributors without a GitHub account. The owner
+  creates, suspends and revokes keys on its `/admin` page; **Database → Propose with a key…** sends the
+  open build order with one, and the service checks the files and opens the pull request with a bot
+  account, naming the contributor. **My proposals…** also lists the proposals sent with a key.
 - The editor panel shows the keys of the official database (id, type, difficulty, era, aliases, what it
   beats) and checks each value with the database's rules before keeping it. The id fields suggest ids
   of the loaded databases (and of the database copy the file is in) as you type: every word typed can

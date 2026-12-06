@@ -1,0 +1,15 @@
+name = "buildorderstudio-keys"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+REPO = "cketiel/buildorderbase"
+
+# Create it with `npx wrangler kv namespace create KEYS` and put its id here.
+[[kv_namespaces]]
+binding = "KEYS"
+id = "REPLACE_WITH_THE_KV_NAMESPACE_ID"
+
+# Secrets, set once with `npx wrangler secret put <NAME>`:
+#   GITHUB_TOKEN  token of the bot account (classic, scope public_repo)
+#   ADMIN_TOKEN   password of the /admin page

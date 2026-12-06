@@ -14,6 +14,9 @@ use crate::proposal::Proposal;
 pub const CLIENT_ID: &str = "Ov23liyygOvwYDj3YoDt";
 /// Name of the token in the Credential Manager.
 const TARGET: &str = "BuildOrderStudio/github";
+/// Asked when both sides changed the same lines of a file: (path, ours,
+/// theirs) -> keep ours.
+pub type Chooser<'a> = &'a mut dyn FnMut(&str, &[&str], &[&str]) -> bool;
 const API: &str = "https://api.github.com";
 
 /// What GitHub gives to start a sign-in: the code the user types.
@@ -75,9 +78,14 @@ pub fn wait(code: &DeviceCode, tries: u32) -> Poll {
 
 /// The saved token, if the user signed in before.
 pub fn saved_token() -> Option<String> {
+    saved_secret(TARGET)
+}
+
+/// A secret kept in the Credential Manager under `target`.
+pub fn saved_secret(target: &str) -> Option<String> {
     unsafe {
         let mut cred: *mut CREDENTIALW = std::ptr::null_mut();
-        CredReadW(&HSTRING::from(TARGET), CRED_TYPE_GENERIC, None, &mut cred).ok()?;
+        CredReadW(&HSTRING::from(target), CRED_TYPE_GENERIC, None, &mut cred).ok()?;
         let c = &*cred;
         let blob = std::slice::from_raw_parts(c.CredentialBlob, c.CredentialBlobSize as usize);
         let token = String::from_utf8(blob.to_vec()).ok();
@@ -88,7 +96,12 @@ pub fn saved_token() -> Option<String> {
 
 /// Keeps the token for the next time.
 pub fn save_token(token: &str) -> Result<(), String> {
-    let mut target: Vec<u16> = TARGET.encode_utf16().chain([0]).collect();
+    save_secret(TARGET, token)
+}
+
+/// Keeps a secret in the Credential Manager under `target`.
+pub fn save_secret(name: &str, token: &str) -> Result<(), String> {
+    let mut target: Vec<u16> = name.encode_utf16().chain([0]).collect();
     let mut blob = token.as_bytes().to_vec();
     let cred = CREDENTIALW {
         Type: CRED_TYPE_GENERIC,
@@ -103,8 +116,13 @@ pub fn save_token(token: &str) -> Result<(), String> {
 
 /// Forgets the token (sign out).
 pub fn forget_token() {
+    forget_secret(TARGET);
+}
+
+/// Forgets a secret of the Credential Manager.
+pub fn forget_secret(target: &str) {
     unsafe {
-        let _ = CredDeleteW(&HSTRING::from(TARGET), CRED_TYPE_GENERIC, None);
+        let _ = CredDeleteW(&HSTRING::from(target), CRED_TYPE_GENERIC, None);
     }
 }
 
@@ -124,6 +142,32 @@ fn ok(r: Result<(u32, Value), String>, what: &str) -> Result<Value, String> {
     }
 }
 
+/// A file of `repo` at `reference` (a branch or tag), if it is there.
+fn raw(token: &str, repo: &str, path: &str, reference: &str) -> Option<String> {
+    let headers = format!("Authorization: Bearer {token}\r\nAccept: application/vnd.github.raw+json\r\nX-GitHub-Api-Version: 2022-11-28\r\n");
+    match crate::net::request("GET", &format!("{API}/repos/{repo}/contents/{path}?ref={reference}"), &headers, &[]) {
+        Ok((200, data)) => String::from_utf8(data).ok(),
+        _ => None,
+    }
+}
+
+/// A changed file put over the newest version when someone else changed the
+/// same file since the version the contributor started from (`v<base>`).
+fn rebase(token: &str, upstream: &str, base: &str, path: &str, ours: &[u8], choose: Chooser) -> Vec<u8> {
+    let Ok(mine) = std::str::from_utf8(ours) else { return ours.to_vec() };
+    if base.is_empty() {
+        return ours.to_vec();
+    }
+    let (Some(old), Some(now)) = (raw(token, upstream, path, &format!("v{base}")), raw(token, upstream, path, "main")) else { return ours.to_vec() };
+    if mine == old {
+        return now.into_bytes();
+    }
+    if now == old {
+        return ours.to_vec();
+    }
+    crate::merge::merge3(&old, mine, &now, |o, t| choose(path, o, t)).0.into_bytes()
+}
+
 /// The signed-in user's login.
 pub fn login(token: &str) -> Result<String, String> {
     let v = ok(api(token, "GET", "/user", None), "user")?;
@@ -133,7 +177,7 @@ pub fn login(token: &str) -> Result<String, String> {
 /// Sends a proposal to `upstream` ("owner/repo") as a pull request from the
 /// user's fork (made once; the owner works on the repository itself).
 /// Returns the pull request's address.
-pub fn propose(token: &str, upstream: &str, p: &Proposal, title: &str, body: &str) -> Result<String, String> {
+pub fn propose(token: &str, upstream: &str, p: &Proposal, title: &str, body: &str, choose: Chooser) -> Result<String, String> {
     let user = login(token)?;
     let (owner, name) = upstream.split_once('/').ok_or("bad repository")?;
     let repo = if user.eq_ignore_ascii_case(owner) {
@@ -165,8 +209,9 @@ pub fn propose(token: &str, upstream: &str, p: &Proposal, title: &str, body: &st
         }
     };
     for f in &p.files {
+        let data = rebase(token, upstream, &p.base_version, &f.path, &f.data, choose);
         let sha = existing(&f.path).map_or(String::new(), |s| format!(r#","sha":"{s}""#));
-        let put = format!(r#"{{"message":{message},"content":"{}","branch":"{branch}"{sha}}}"#, json::base64(&f.data));
+        let put = format!(r#"{{"message":{message},"content":"{}","branch":"{branch}"{sha}}}"#, json::base64(&data));
         ok(api(token, "PUT", &format!("/repos/{repo}/contents/{}", f.path), Some(put)), &f.path)?;
     }
     for path in &p.deleted {

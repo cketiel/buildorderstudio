@@ -786,6 +786,26 @@ pub struct Catalog {
     pub proposal_merged: &'static str,
     /// State of a proposal.
     pub proposal_closed: &'static str,
+    /// {0} = file, {1} = your lines, {2} = the newer lines.
+    pub propose_conflict: &'static str,
+    /// Name of a variation made from replays. {0} = what they do.
+    pub sug_variation_name: &'static str,
+    /// Study folder of the replays nothing matched.
+    pub identify_unmatched: &'static str,
+    /// Database menu: propose with a key given by a maintainer.
+    pub cmd_propose_key: &'static str,
+    /// Database menu: forget the saved key.
+    pub cmd_key_forget: &'static str,
+    /// Title of the proposals with a key.
+    pub key_title: &'static str,
+    /// Asking for the key.
+    pub key_paste: &'static str,
+    /// When the clipboard holds no key.
+    pub key_bad: &'static str,
+    /// After forgetting the key.
+    pub key_forgotten: &'static str,
+    /// {0} = title, {1} = the files.
+    pub propose_key_confirm: &'static str,
     /// Name of the main line next to an open variation.
     pub var_main: &'static str,
     /// Label of a variation's trigger: what is seen of the opponent.
@@ -1232,6 +1252,16 @@ mod tests {
             ("proposal_open", c.proposal_open),
             ("proposal_merged", c.proposal_merged),
             ("proposal_closed", c.proposal_closed),
+            ("propose_conflict", c.propose_conflict),
+            ("sug_variation_name", c.sug_variation_name),
+            ("identify_unmatched", c.identify_unmatched),
+            ("cmd_propose_key", c.cmd_propose_key),
+            ("cmd_key_forget", c.cmd_key_forget),
+            ("key_title", c.key_title),
+            ("key_paste", c.key_paste),
+            ("key_bad", c.key_bad),
+            ("key_forgotten", c.key_forgotten),
+            ("propose_key_confirm", c.propose_key_confirm),
             ("var_main", c.var_main),
             ("var_seen", c.var_seen),
             ("var_more", c.var_more),

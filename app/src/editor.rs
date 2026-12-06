@@ -1002,7 +1002,7 @@ pub fn next_field(field: Field, has_step: bool) -> Option<Field> {
 }
 
 /// Text on the clipboard, if any.
-fn get_clipboard() -> Option<String> {
+pub fn get_clipboard() -> Option<String> {
     unsafe {
         OpenClipboard(None).ok()?;
         let text = (|| {

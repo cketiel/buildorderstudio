@@ -228,12 +228,28 @@ impl App {
     }
 
     /// Applies the accepted corrections to the line being edited (one undo step).
-    pub fn apply_corrections(&mut self, accepted: &[crate::corrections::Suggestion]) {
-        let changed = self.edit_side(true, |f, sel| {
-            crate::corrections::apply(&mut f.steps, accepted);
+    /// A suggested variation becomes a new branch of `line` ("" = main line)
+    /// at its step, with the steps of the replays that take it.
+    pub fn apply_corrections(&mut self, accepted: &[crate::corrections::Suggestion], line: &str) {
+        use crate::corrections::Kind;
+        let (branches, steps): (Vec<_>, Vec<_>) = accepted.iter().cloned().partition(|s| matches!(s.kind, Kind::Branch { .. }));
+        let mut changed = steps.is_empty() || self.edit_side(true, |f, sel| {
+            crate::corrections::apply(&mut f.steps, &steps);
             f.recompute_supply();
             *sel = None;
         });
+        for b in &branches {
+            let Kind::Branch { step, item, steps } = &b.kind else { continue };
+            let name = crate::i18n::fill(s::tr().sug_variation_name, &[item]);
+            changed |= self.edit(true, |f, _| {
+                let parent = (!line.is_empty()).then_some(line);
+                if let Ok(id) = f.add_variation(parent, *step, &name)
+                    && let Some(v) = f.variations.iter_mut().find(|v| v.id == id)
+                {
+                    v.steps = steps.clone();
+                }
+            });
+        }
         if changed {
             self.set_notice(crate::i18n::fill(s::tr().sug_applied, &[&accepted.len()]));
         }

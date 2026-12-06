@@ -29,7 +29,8 @@ pub enum Kind {
     /// Two steps the replays mostly do the other way round.
     Swap { first: usize, second: usize },
     /// Replays that leave the line at a step with the same order: a variation.
-    Branch { step: usize, item: String },
+    /// `steps` are the first of those replays' orders from there on.
+    Branch { step: usize, item: String, steps: Vec<Step> },
 }
 
 /// One suggestion and its evidence: the replays that back it, of `total`.
@@ -142,17 +143,21 @@ pub fn suggest(steps: &[Step], played: &[Played]) -> Vec<Suggestion> {
 
     // Where each replay leaves the line: the first line step it lacks, and
     // what it does instead.
-    let mut leaves: HashMap<(usize, String), Vec<String>> = HashMap::new();
+    let mut leaves: HashMap<(usize, String), (Vec<String>, Vec<Step>)> = HashMap::new();
     for (p, mine, a) in &aligned {
         let Some(k) = a.iter().position(Option::is_none) else { continue };
         let after = a[..k].iter().flatten().last().map_or(0, |j| j + 1);
         let Some(o) = mine.get(after) else { continue };
-        leaves.entry((kept[k] + 1, name(o))).or_default().push(p.label.clone());
+        let entry = leaves.entry((kept[k] + 1, name(o))).or_default();
+        if entry.1.is_empty() {
+            entry.1 = mine[after..].iter().map(|o| Step::new(o.frame, o.item, o.level)).collect();
+        }
+        entry.0.push(p.label.clone());
     }
-    let mut branches: Vec<_> = leaves.into_iter().filter(|(_, v)| v.len() >= 3 && share(v.len()) >= BRANCH).collect();
-    branches.sort_by(|a, b| b.1.len().cmp(&a.1.len()).then(a.0.cmp(&b.0)));
-    for ((step, item), replays) in branches {
-        out.push(Suggestion { kind: Kind::Branch { step, item }, replays, total });
+    let mut branches: Vec<_> = leaves.into_iter().filter(|(_, v)| v.0.len() >= 3 && share(v.0.len()) >= BRANCH).collect();
+    branches.sort_by(|a, b| b.1.0.len().cmp(&a.1.0.len()).then(a.0.cmp(&b.0)));
+    for ((step, item), (replays, steps)) in branches {
+        out.push(Suggestion { kind: Kind::Branch { step, item, steps }, replays, total });
     }
     out
 }
@@ -169,7 +174,7 @@ pub fn describe(s: &Suggestion, steps: &[Step]) -> String {
         Kind::Add { item, nth, median } => fill(t.sug_add, &[item, nth, &bo::clock(*median)]),
         Kind::Rare { step } => fill(t.sug_rare, &[step, &item(*step)]),
         Kind::Swap { first, second } => fill(t.sug_swap, &[first, &item(*first), second, &item(*second)]),
-        Kind::Branch { step, item: other } => fill(t.sug_branch, &[step, &item(*step), other]),
+        Kind::Branch { step, item: other, .. } => fill(t.sug_branch, &[step, &item(*step), other]),
     };
     format!("{what} [{}]", fill(t.sug_evidence, &[&s.replays.len(), &s.total]))
 }

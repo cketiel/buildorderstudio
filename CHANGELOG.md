@@ -60,6 +60,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   that step, with the steps of the replays that take it.
 - **Identify replays…** also saves `identify.bos` in the replay folder and opens it: a study with a
   folder per build order (and per variation) and its replays one click away.
+- Build Order Base has its first release, **2026.12.05** (142 build orders): **Database → Download or
+  update the official database** installs it and the Database panel shows it; proposals made from it
+  carry that version, which is what changes are merged against.
 - Key service (`worker/`): a Cloudflare Worker for contributors without a GitHub account. The owner
   creates, suspends and revokes keys on its `/admin` page; **Database → Propose with a key…** sends the
   open build order with one, and the service checks the files and opens the pull request with a bot

@@ -27,6 +27,7 @@
 mod app;
 mod bench;
 mod bo;
+mod corrections;
 mod database;
 mod dialog;
 mod editing;
@@ -91,6 +92,9 @@ fn run() -> Result<()> {
     let raw: Vec<String> = std::env::args().skip(1).collect();
     if raw.first().map(String::as_str) == Some("--retime") {
         std::process::exit(retime_files(&raw[1..]));
+    }
+    if raw.first().map(String::as_str) == Some("--suggest") {
+        std::process::exit(corrections::cli(&raw[1..]));
     }
     if raw.first().map(String::as_str) == Some("--identify") {
         std::process::exit(identify::cli(&raw[1..]));

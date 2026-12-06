@@ -31,11 +31,13 @@ pub struct Order {
     pub item: Item,
     pub level: u8,
     pub frame: u32,
+    /// Supply used before the order, in half units.
+    pub supply_x2: u16,
 }
 
 /// How much a step weighs: workers are left out (build orders do not always
 /// write them), supply is cheap, tech and expansions are dear.
-fn weight(o: &Order) -> f64 {
+pub fn weight(o: &Order) -> f64 {
     match o.item {
         Item::Tech(_) | Item::Upgrade(_) => 3.0,
         Item::Building(id) | Item::Unit(id) => match data::unit(id) {
@@ -56,7 +58,7 @@ pub fn orders(steps: &[Step], until: u32) -> Vec<Order> {
     steps
         .iter()
         .filter(|s| s.frame <= until && s.status == Status::Ok && !is_worker(s.item))
-        .map(|s| Order { item: s.item, level: s.level, frame: s.frame })
+        .map(|s| Order { item: s.item, level: s.level, frame: s.frame, supply_x2: s.supply_x2 })
         .collect()
 }
 
@@ -84,6 +86,45 @@ pub fn score(line: &[Order], played: &[Order]) -> f64 {
         prev = cur;
     }
     1.0 - prev[m] / total
+}
+
+/// Which played order each step of the line was matched with, by the same
+/// alignment as [`score`].
+pub fn align(line: &[Order], played: &[Order]) -> Vec<Option<usize>> {
+    let (n, m) = (line.len(), played.len());
+    let mut d = vec![vec![0.0f64; m + 1]; n + 1];
+    for j in 1..=m {
+        d[0][j] = d[0][j - 1] + weight(&played[j - 1]);
+    }
+    let pair = |a: &Order, b: &Order| {
+        (a.item == b.item && a.level == b.level).then(|| weight(a) * ((f64::from(a.frame) - f64::from(b.frame)).abs() / FULL_SHIFT).min(1.0))
+    };
+    for i in 1..=n {
+        d[i][0] = d[i - 1][0] + weight(&line[i - 1]);
+        for j in 1..=m {
+            let mut best = (d[i - 1][j] + weight(&line[i - 1])).min(d[i][j - 1] + weight(&played[j - 1]));
+            if let Some(c) = pair(&line[i - 1], &played[j - 1]) {
+                best = best.min(d[i - 1][j - 1] + c);
+            }
+            d[i][j] = best;
+        }
+    }
+    let mut out = vec![None; n];
+    let (mut i, mut j) = (n, m);
+    while i > 0 && j > 0 {
+        if let Some(c) = pair(&line[i - 1], &played[j - 1])
+            && (d[i][j] - (d[i - 1][j - 1] + c)).abs() < 1e-9
+        {
+            out[i - 1] = Some(j - 1);
+            i -= 1;
+            j -= 1;
+        } else if (d[i][j] - (d[i - 1][j] + weight(&line[i - 1]))).abs() < 1e-9 {
+            i -= 1;
+        } else {
+            j -= 1;
+        }
+    }
+    out
 }
 
 /// One identified line.
@@ -189,6 +230,10 @@ impl Index {
 #[derive(Clone, Debug)]
 pub struct Row {
     pub replay: String,
+    /// Where the replay is.
+    pub path: PathBuf,
+    /// Index of the player in the replay.
+    pub index: usize,
     pub player: String,
     pub matchup: String,
     pub found: Vec<Match>,
@@ -244,7 +289,7 @@ pub fn identify(folder: &Path, db: &Database, build: Option<&str>, min: f64) -> 
                 }
                 all.extend(ix.scores[&key].iter().map(|(line, score)| Match { build: e.id.clone(), line: line.clone(), score: *score }));
             }
-            rows.push(Row { replay: name.clone(), player: p.name.clone(), matchup: p.matchup.clone(), found: best(all, min) });
+            rows.push(Row { replay: name.clone(), path: path.clone(), index: i, player: p.name.clone(), matchup: p.matchup.clone(), found: best(all, min) });
         }
     }
     ix.save(&index_path, &hashes);
@@ -324,7 +369,7 @@ mod tests {
     use super::*;
 
     fn o(item: Item, frame: u32) -> Order {
-        Order { item, level: 0, frame }
+        Order { item, level: 0, frame, supply_x2: 0 }
     }
 
     #[test]

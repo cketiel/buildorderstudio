@@ -356,6 +356,7 @@ cargo test --workspace
 - [x] Páginas de ayuda abiertas desde el menú Base de datos
 - [x] Pestaña de ayuda con vista previa en el panel del editor
 - [x] Identificador de replays (`--identify`, o Base de datos → Identificar replays…)
+- [x] Sugerencias de corrección a partir de replays (`--suggest`); la revisión dentro de la app, más adelante
 - [x] Mapas, controles, exploración, partidas profesionales y créditos en el panel del editor
 - [x] Editar el árbol de variantes desde el menú Edición: añadir, mover el punto de salida, promover, borrar
 - [x] Editar los pasos de una variante en su propia columna
@@ -378,7 +379,8 @@ siguen su propia guía. Sin cuenta de GitHub, empaqueta los archivos cambiados e
 (**Base de datos → Exportar propuesta…** o `buildorderstudio --export-proposal`, ver [FILE-FORMATS.md](docs/FILE-FORMATS.md)) y envíalo a los
 mantenedores. Los mantenedores lo importan con `--import-proposal`, cambian un id en todas partes con
 `--rename-id` y ven la ayuda que falta con `--missing-help`. `--identify <carpeta> --db <raíz>` dice qué
-build order y qué línea siguió cada jugador de una carpeta de replays (`--csv` para una hoja de cálculo).
+build order y qué línea siguió cada jugador de una carpeta de replays (`--csv` para una hoja de cálculo), y
+`--suggest <carpeta> --db <raíz> --build <id>` propone correcciones a una línea respaldadas por esos replays.
 
 ## Agradecimientos
 

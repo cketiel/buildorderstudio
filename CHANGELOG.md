@@ -36,6 +36,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   once and a changed build order is the only one scored again.
 - **Database → Identify replays…** does the same from the app: it asks for the replay folder and the
   database copy, saves `identify.csv` in the folder, shows the build orders found most and opens the CSV.
+- Correction suggestions: `buildorderstudio --suggest <folder> --db <root> --build <id> [--line <id>] [--min-score 0.7]`
+  compares a line with the replays that follow it and lists steps whose time is 15 s or more from the
+  replays' median (with the median supply), orders most replays add, steps most replays lack, pairs of
+  steps usually done the other way round, and groups of replays that leave the line the same way
+  (candidates for a new variation). Each suggestion shows how many replays back it, and which.
 - The editor panel shows the keys of the official database (id, type, difficulty, era, aliases, what it
   beats) and checks each value with the database's rules before keeping it. The id fields suggest ids
   of the loaded databases (and of the database copy the file is in) as you type: every word typed can

@@ -13,6 +13,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   catalogue of the game's data files, how requirements are written and traced, validation and sources.
 - Why the simulator is needed, the infrastructure it stands on, and the limits of the current model:
   every value it approximates or infers, what computing it exactly takes and how it will be checked.
+- The binary formats the simulator reads: DAT tables, TBL strings, `iscript.bin`, maps (CHK), tilesets,
+  MPQ archives and CASC storage.
 
 ### Changed
 

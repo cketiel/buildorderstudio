@@ -43,6 +43,9 @@ mechanic is specified here in full and implemented when a feature of Build Order
 
 | Document | Contents |
 | --- | --- |
+| [motivation.md](motivation.md) | Why Build Order Studio needs a simulator: what a replay holds, why exactness matters, how the data is made reliable |
+| [infrastructure.md](infrastructure.md) | The components every mechanic stands on: archives, readers, cache, tables, world, frame loop, trace |
+| [current-model.md](current-model.md) | What today's model approximates and infers, and what the simulator needs to compute it exactly |
 | [glossary.md](glossary.md) | The terms used across the specification |
 | [game-files.md](game-files.md) | Every data file of the game: what it holds, where it lives, what uses it |
 | [requirements.md](requirements.md) | How requirements are written, the areas they belong to and their index |

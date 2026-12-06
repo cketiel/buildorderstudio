@@ -11,6 +11,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The game engine specification in [docs/engine](docs/engine/README.md): its principles, glossary, the
   catalogue of the game's data files, how requirements are written and traced, validation and sources.
+- Why the simulator is needed, the infrastructure it stands on, and the limits of the current model:
+  every value it approximates or infers, what computing it exactly takes and how it will be checked.
 
 ### Changed
 

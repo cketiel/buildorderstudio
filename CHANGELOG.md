@@ -17,6 +17,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   MPQ archives and CASC storage.
 - The replay commands: the stream, unit references, every command's payload and selections.
 - The frame and game speeds, and the requirements on randomness.
+- The world (space, tiles, players, units) and the integer arithmetic of the simulation.
 
 ### Changed
 

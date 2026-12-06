@@ -318,7 +318,8 @@ pub fn open_in_editor(path: &Path) {
     let ext = HSTRING::from(format!(".{}", path.extension().unwrap_or_default().to_string_lossy()));
     let mut buf = [0u16; 512];
     let mut len = buf.len() as u32;
-    let associated = unsafe { AssocQueryStringW(ASSOCF_NONE, ASSOCSTR_EXECUTABLE, &ext, None, Some(PWSTR(buf.as_mut_ptr())), &mut len) }.is_ok();
+    let associated =
+        unsafe { AssocQueryStringW(ASSOCF_NONE, ASSOCSTR_EXECUTABLE, &ext, None, Some(PWSTR(buf.as_mut_ptr())), &mut len) }.is_ok();
     let file = HSTRING::from(path.as_os_str());
     unsafe {
         if associated {
@@ -861,7 +862,14 @@ impl App {
                         .iter()
                         .skip(start)
                         .take(6)
-                        .map(|s| format!("{}   {}   {}", crate::bo::clock(s.frame), crate::bo::supply_text(s.supply_x2, s.cap_x2), crate::bo::item_name(s.item, s.level)))
+                        .map(|s| {
+                            format!(
+                                "{}   {}   {}",
+                                crate::bo::clock(s.frame),
+                                crate::bo::supply_text(s.supply_x2, s.cap_x2),
+                                crate::bo::item_name(s.item, s.level)
+                            )
+                        })
                         .collect(),
                     total: v.steps.len(),
                 });
@@ -988,7 +996,13 @@ impl App {
                 }
             }
             Action::Durations => o.durations = !o.durations,
-            Action::Menu(_) | Action::Save | Action::SaveAs | Action::Print | Action::TimeLimit | Action::AddOpponent | Action::CloseVariation => return,
+            Action::Menu(_)
+            | Action::Save
+            | Action::SaveAs
+            | Action::Print
+            | Action::TimeLimit
+            | Action::AddOpponent
+            | Action::CloseVariation => return,
             Action::Toggle(f) if solo && f != Filter::Cancelled && f != Filter::Failed => {
                 o.workers = f == Filter::Workers;
                 o.units = f == Filter::Units;
@@ -2028,7 +2042,14 @@ impl App {
                 .enumerate()
                 .skip(from)
                 .filter(|(i, e)| cards[*i] > 0 && o.shows(e, worker))
-                .map(|(_, e)| Row { supply_x2: e.supply_x2, cap_x2: e.supply_cap_x2, item: e.item, level: e.level, frame: e.frame, scout: e.item == rep_core::build_order::Item::Scout })
+                .map(|(_, e)| Row {
+                    supply_x2: e.supply_x2,
+                    cap_x2: e.supply_cap_x2,
+                    item: e.item,
+                    level: e.level,
+                    frame: e.frame,
+                    scout: e.item == rep_core::build_order::Item::Scout,
+                })
                 .collect()
         };
         let main = d.file.as_ref().map_or_else(|| d.bo.clone(), |f| f.to_build_order());

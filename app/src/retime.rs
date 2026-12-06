@@ -36,7 +36,9 @@ const TOWN_HALLS: [u16; 5] = [106, 131, 154, 132, 133];
 /// Cost (minerals, gas), supply taken (half units) and production time of an item.
 fn cost(item: Item, level: u8) -> (u32, u32, u16, u32) {
     match item {
-        Item::Unit(id) | Item::Building(id) => data::unit(id).map_or((0, 0, 0, 0), |d| (d.minerals as u32, d.gas as u32, d.supply_x2, d.time as u32)),
+        Item::Unit(id) | Item::Building(id) => {
+            data::unit(id).map_or((0, 0, 0, 0), |d| (d.minerals as u32, d.gas as u32, d.supply_x2, d.time as u32))
+        }
         Item::Tech(id) => data::tech(id).map_or((0, 0, 0, 0), |d| (d.cost as u32, d.cost as u32, 0, d.time as u32)),
         Item::Upgrade(id) => data::upgrade(id).map_or((0, 0, 0, 0), |d| {
             let c = d.cost_at(level) as u32;

@@ -458,7 +458,6 @@ mod tests {
         assert!(html.contains("(BP)"));
         assert!(html.contains("→ 0:50"));
         assert!(html.contains("data:image/png;base64,"));
-
     }
 
     #[test]

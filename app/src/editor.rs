@@ -75,20 +75,8 @@ pub enum Field {
 
 /// Keys of the database format shown as fields, in order. The credits
 /// (`contributor`) are shown read-only at the end of the Properties tab.
-pub const DB_KEYS: [&str; 12] = [
-    "id",
-    "type",
-    "difficulty",
-    "era",
-    "alias",
-    "counters",
-    "counters-soft",
-    "map-strong",
-    "map-weak",
-    "checkpoint",
-    "scout",
-    "reference",
-];
+pub const DB_KEYS: [&str; 12] =
+    ["id", "type", "difficulty", "era", "alias", "counters", "counters-soft", "map-strong", "map-weak", "checkpoint", "scout", "reference"];
 
 /// What separates several values of a key in its field: a semicolon for
 /// keys whose values are sentences (they hold commas), a comma otherwise.
@@ -137,14 +125,23 @@ pub fn key_single(key: &str) -> bool {
 fn is_timed(v: &str) -> bool {
     let Some((time, text)) = v.split_once(" | ") else { return false };
     let Some((m, s)) = time.split_once(':') else { return false };
-    !m.is_empty() && m.bytes().all(|c| c.is_ascii_digit()) && s.len() == 2 && s.bytes().all(|c| c.is_ascii_digit()) && s < "60" && !text.trim().is_empty()
+    !m.is_empty()
+        && m.bytes().all(|c| c.is_ascii_digit())
+        && s.len() == 2
+        && s.bytes().all(|c| c.is_ascii_digit())
+        && s < "60"
+        && !text.trim().is_empty()
 }
 
 /// `name | what | YYYY-MM-DD`, with an optional `| https://…`.
 fn is_credit(v: &str) -> bool {
     let parts: Vec<&str> = v.split(" | ").collect();
     let date = |d: &str| d.len() == 10 && d.bytes().enumerate().all(|(i, c)| if i == 4 || i == 7 { c == b'-' } else { c.is_ascii_digit() });
-    matches!(parts.len(), 3 | 4) && !parts[0].trim().is_empty() && !parts[1].trim().is_empty() && date(parts[2]) && parts.get(3).is_none_or(|l| l.starts_with("https://"))
+    matches!(parts.len(), 3 | 4)
+        && !parts[0].trim().is_empty()
+        && !parts[1].trim().is_empty()
+        && date(parts[2])
+        && parts.get(3).is_none_or(|l| l.starts_with("https://"))
 }
 
 /// Checks a typed value with the rules of the database's `check.py`. `None` = valid.
@@ -158,19 +155,30 @@ pub fn key_problem(key: &str, text: &str) -> Option<String> {
     }
     let is_id = |v: &str| {
         let b = v.as_bytes();
-        b.len() > 4 && b[0].is_ascii_lowercase() && b[1] == b'v' && b[2].is_ascii_lowercase() && b[3] == b'-'
+        b.len() > 4
+            && b[0].is_ascii_lowercase()
+            && b[1] == b'v'
+            && b[2].is_ascii_lowercase()
+            && b[3] == b'-'
             && v[4..].split('-').all(|p| !p.is_empty() && p.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()))
     };
     match key {
         "id" | "counters" | "counters-soft" => text.split(',').map(str::trim).find(|v| !is_id(v)).map(|v| format!("{v}: zvt-2-hatch-muta")),
-        "checkpoint" | "scout" => text.split(';').map(str::trim).filter(|v| !v.is_empty()).find(|v| !is_timed(v)).map(|v| format!("{v}: 3:30 | …")),
+        "checkpoint" | "scout" => {
+            text.split(';').map(str::trim).filter(|v| !v.is_empty()).find(|v| !is_timed(v)).map(|v| format!("{v}: 3:30 | …"))
+        }
         "reference" => text
             .split(';')
             .map(str::trim)
             .filter(|v| !v.is_empty())
             .find(|v| !(v.starts_with("https://") && v.contains(" | ")))
             .map(|v| format!("{v}: https://… | …")),
-        "contributor" => text.split(';').map(str::trim).filter(|v| !v.is_empty()).find(|v| !is_credit(v)).map(|v| format!("{v}: name | what | YYYY-MM-DD")),
+        "contributor" => text
+            .split(';')
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+            .find(|v| !is_credit(v))
+            .map(|v| format!("{v}: name | what | YYYY-MM-DD")),
         _ => None,
     }
 }
@@ -575,7 +583,15 @@ fn layout_properties(r: &mut Rects, f: &BoFile, ed: &Editor, mut y: f32) -> f32 
 }
 
 /// The Steps tab: whose steps are edited, the selected step and the palette.
-fn layout_steps(r: &mut Rects, sf: &BoFile, step: Option<usize>, warnings: &[(String, u32)], ctx: &PaletteContext, group: Group, mut y: f32) -> f32 {
+fn layout_steps(
+    r: &mut Rects,
+    sf: &BoFile,
+    step: Option<usize>,
+    warnings: &[(String, u32)],
+    ctx: &PaletteContext,
+    group: Group,
+    mut y: f32,
+) -> f32 {
     let t = s::tr();
     let (x0, x1) = (r.panel.left + PAD, r.panel.right - PAD);
     r.headings.push((t.editor_players.to_owned(), y));
@@ -882,7 +898,20 @@ pub fn paint(
             }
             Hit::Tab(tab) => {
                 let active = ed.tab == tab;
-                p.fill_round(b, 4.0, rgba(if active { CARD_HOVER } else if on { CARD } else { PANEL }, 1.0));
+                p.fill_round(
+                    b,
+                    4.0,
+                    rgba(
+                        if active {
+                            CARD_HOVER
+                        } else if on {
+                            CARD
+                        } else {
+                            PANEL
+                        },
+                        1.0,
+                    ),
+                );
                 if active {
                     p.fill(rect(b.left + 8.0, b.bottom - 2.0, b.right - 8.0, b.bottom), rgba(ACCENT, 1.0));
                 }
@@ -1003,7 +1032,12 @@ fn paint_field(
     if choice {
         // A list of fixed values: the value in capitals and the arrow.
         let v = value(f, side, step, field);
-        p.text(&choice_label(&v), &fonts.body, rect(inner.left, b.top + 1.0, inner.right - 16.0, b.bottom), rgba(if v.is_empty() { FAINT } else { TEXT }, 1.0));
+        p.text(
+            &choice_label(&v),
+            &fonts.body,
+            rect(inner.left, b.top + 1.0, inner.right - 16.0, b.bottom),
+            rgba(if v.is_empty() { FAINT } else { TEXT }, 1.0),
+        );
         let arrow = if editing { "\u{E70E}" } else { "\u{E70D}" };
         crate::view::centered(p, g, arrow, &fonts.icons, rect(b.right - 22.0, b.top, b.right - 4.0, b.bottom), rgba(MUTED, 1.0));
         return;
@@ -1024,7 +1058,9 @@ fn paint_field(
     } else {
         let v = value(f, side, step, field);
         match placeholder(field) {
-            Some(hint) if v.is_empty() => p.text(hint, &fonts.small, rect(inner.left, b.top + 1.0, inner.right + 4000.0, b.bottom), rgba(FAINT, 1.0)),
+            Some(hint) if v.is_empty() => {
+                p.text(hint, &fonts.small, rect(inner.left, b.top + 1.0, inner.right + 4000.0, b.bottom), rgba(FAINT, 1.0))
+            }
             _ => p.text(&v, &fonts.body, rect(inner.left, b.top + 1.0, inner.right + 4000.0, b.bottom), rgba(TEXT, 1.0)),
         }
     }

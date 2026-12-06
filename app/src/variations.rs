@@ -48,7 +48,13 @@ impl BoFile {
             return Err(TreeError::BadStep);
         }
         let id = self.next_id(line);
-        self.variations.push(Variation { id: id.clone(), name: name.to_owned(), from, steps: steps[from - 1..].to_vec(), ..Default::default() });
+        self.variations.push(Variation {
+            id: id.clone(),
+            name: name.to_owned(),
+            from,
+            steps: steps[from - 1..].to_vec(),
+            ..Default::default()
+        });
         self.sort_variations();
         Ok(id)
     }
@@ -93,7 +99,8 @@ impl BoFile {
 
         // Branches of the old line from the branch point on belonged to its
         // tail, which now lives in the demoted line.
-        let moving: Vec<String> = self.branches_of(parent.as_deref()).filter(|b| b.id != id && b.from >= from).map(|b| b.id.clone()).collect();
+        let moving: Vec<String> =
+            self.branches_of(parent.as_deref()).filter(|b| b.id != id && b.from >= from).map(|b| b.id.clone()).collect();
 
         // Temporary prefixes so renumbering never collides.
         let demoted_tmp = "#d".to_owned();
@@ -126,7 +133,8 @@ impl BoFile {
         self.variations.push(Variation { id: demoted_tmp.clone(), name: old_name, from, steps: tail, ..Default::default() });
         // Children of the promoted variation now hang from the parent line.
         let line = parent.as_deref();
-        let mut kids: Vec<String> = self.variations.iter().filter(|x| parent_of(&x.id) == Some(promoted_tmp.as_str())).map(|x| x.id.clone()).collect();
+        let mut kids: Vec<String> =
+            self.variations.iter().filter(|x| parent_of(&x.id) == Some(promoted_tmp.as_str())).map(|x| x.id.clone()).collect();
         kids.sort();
         for k in kids {
             let n = self.next_id(line);
@@ -139,7 +147,12 @@ impl BoFile {
             c.id = reprefix(&c.id, &demoted_tmp, &demoted);
         }
         // Branches of the old tail hang from the demoted line, numbered in order.
-        let mut moved: Vec<String> = self.variations.iter().filter(|x| parent_of(&x.id) == Some(demoted.as_str()) && x.id.contains('#')).map(|x| x.id.clone()).collect();
+        let mut moved: Vec<String> = self
+            .variations
+            .iter()
+            .filter(|x| parent_of(&x.id) == Some(demoted.as_str()) && x.id.contains('#'))
+            .map(|x| x.id.clone())
+            .collect();
         moved.sort();
         for (i, m) in moved.iter().enumerate() {
             let n = format!("{demoted}.{}", i + 1);

@@ -71,7 +71,8 @@ pub fn score(line: &[Order], played: &[Order]) -> f64 {
     }
     // d[i][j]: cost of the first i steps of the line against the first j played.
     let (n, m) = (line.len(), played.len());
-    let mut prev: Vec<f64> = std::iter::once(0.0).chain(played.iter().scan(0.0, |a, o| Some(*a + weight(o)).inspect(|v| *a = *v))).collect();
+    let mut prev: Vec<f64> =
+        std::iter::once(0.0).chain(played.iter().scan(0.0, |a, o| Some(*a + weight(o)).inspect(|v| *a = *v))).collect();
     for i in 1..=n {
         let a = &line[i - 1];
         let mut cur = vec![prev[0] + weight(a); m + 1];
@@ -98,7 +99,8 @@ pub fn align(line: &[Order], played: &[Order]) -> Vec<Option<usize>> {
         d[0][j] = d[0][j - 1] + weight(&played[j - 1]);
     }
     let pair = |a: &Order, b: &Order| {
-        (a.item == b.item && a.level == b.level).then(|| weight(a) * ((f64::from(a.frame) - f64::from(b.frame)).abs() / FULL_SHIFT).min(1.0))
+        (a.item == b.item && a.level == b.level)
+            .then(|| weight(a) * ((f64::from(a.frame) - f64::from(b.frame)).abs() / FULL_SHIFT).min(1.0))
     };
     for i in 1..=n {
         d[i][0] = d[i - 1][0] + weight(&line[i - 1]);
@@ -195,9 +197,11 @@ impl Index {
         for l in std::fs::read_to_string(path).unwrap_or_default().lines() {
             let p: Vec<&str> = l.split('\t').collect();
             match p.as_slice() {
-                ["P", hash, name, matchup] => {
-                    ix.players.entry((*hash).to_owned()).or_default().push(Player { name: (*name).to_owned(), matchup: (*matchup).to_owned() })
-                }
+                ["P", hash, name, matchup] => ix
+                    .players
+                    .entry((*hash).to_owned())
+                    .or_default()
+                    .push(Player { name: (*name).to_owned(), matchup: (*matchup).to_owned() }),
                 ["S", hash, player, build, bhash, line, score] => {
                     let (Ok(player), Ok(score)) = (player.parse(), score.parse()) else { continue };
                     let key = ((*hash).to_owned(), player, (*build).to_owned(), (*bhash).to_owned());
@@ -259,7 +263,12 @@ pub fn identify(folder: &Path, db: &Database, build: Option<&str>, min: f64) -> 
     replays.sort();
     let index_path = folder.join(INDEX);
     let mut ix = Index::load(&index_path);
-    let builds: Vec<_> = db.entries.iter().filter(|e| build.is_none_or(|b| e.id == b)).map(|e| (e, crate::sha256::hex(e.bo.to_text().as_bytes())[..16].to_owned())).collect();
+    let builds: Vec<_> = db
+        .entries
+        .iter()
+        .filter(|e| build.is_none_or(|b| e.id == b))
+        .map(|e| (e, crate::sha256::hex(e.bo.to_text().as_bytes())[..16].to_owned()))
+        .collect();
     let mut rows = Vec::new();
     let mut hashes = Vec::new();
     for path in &replays {
@@ -290,7 +299,14 @@ pub fn identify(folder: &Path, db: &Database, build: Option<&str>, min: f64) -> 
                 }
                 all.extend(ix.scores[&key].iter().map(|(line, score)| Match { build: e.id.clone(), line: line.clone(), score: *score }));
             }
-            rows.push(Row { replay: name.clone(), path: path.clone(), index: i, player: p.name.clone(), matchup: p.matchup.clone(), found: best(all, min) });
+            rows.push(Row {
+                replay: name.clone(),
+                path: path.clone(),
+                index: i,
+                player: p.name.clone(),
+                matchup: p.matchup.clone(),
+                found: best(all, min),
+            });
         }
     }
     ix.save(&index_path, &hashes);

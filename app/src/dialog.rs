@@ -135,10 +135,7 @@ impl RangeForm {
 
     /// Frame of the last chosen step within the first `n`.
     pub fn time_of(&self, n: u32) -> Option<u32> {
-        (0..self.frames.len())
-            .filter(|&i| self.chosen(i))
-            .filter_map(|i| self.frames[i].iter().take(n as usize).next_back().copied())
-            .max()
+        (0..self.frames.len()).filter(|&i| self.chosen(i)).filter_map(|i| self.frames[i].iter().take(n as usize).next_back().copied()).max()
     }
 }
 
@@ -709,7 +706,9 @@ impl Dialog {
                         }
                         By::Steps => {
                             let typed = (self.typing == Some(Input::Steps)).then(|| self.input.text.trim().parse::<u32>().ok()).flatten();
-                            let sub = form.time_of(typed.unwrap_or(form.steps)).map_or(String::new(), |fr| s::time_limit(fr * rep_core::build_order::MS_PER_FRAME / 1000));
+                            let sub = form
+                                .time_of(typed.unwrap_or(form.steps))
+                                .map_or(String::new(), |fr| s::time_limit(fr * rep_core::build_order::MS_PER_FRAME / 1000));
                             (t.range_steps.to_owned(), sub)
                         }
                     };

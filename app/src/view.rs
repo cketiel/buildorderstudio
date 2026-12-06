@@ -479,7 +479,19 @@ pub fn branch_rects(l: &Layout, scroll: f32, branches: &[Branch]) -> Vec<Option<
             let ci = l.cards.iter().enumerate().filter(|(_, c)| c.player == b.player && c.event >= b.event).min_by_key(|(_, c)| c.event)?.0;
             let k = on_card.iter().filter(|&&(c, _)| c == ci).count();
             on_card.push((ci, k));
-            let total = branches.iter().filter(|o| o.player == b.player && l.cards.iter().enumerate().filter(|(_, c)| c.player == o.player && c.event >= o.event).min_by_key(|(_, c)| c.event).map(|x| x.0) == Some(ci)).count();
+            let total = branches
+                .iter()
+                .filter(|o| {
+                    o.player == b.player
+                        && l.cards
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, c)| c.player == o.player && c.event >= o.event)
+                            .min_by_key(|(_, c)| c.event)
+                            .map(|x| x.0)
+                            == Some(ci)
+                })
+                .count();
             // Up to three badges a row; more rows, centred on the card.
             let (col, row, rows) = (k % PER_ROW, k / PER_ROW, total.div_ceil(PER_ROW));
             let c = &l.cards[ci];
@@ -625,7 +637,13 @@ fn paint_preview(p: &Painter, g: &Gfx, b: &Branch, mouse: (f32, f32), width: f32
     }
     lines.extend(b.steps.iter().cloned());
     let more = crate::i18n::fill(s::tr().var_more, &[&b.total]);
-    let w = lines.iter().chain(std::iter::once(&more)).map(|l| g.measure(l, &f.small)).fold(g.measure(&b.title, &f.bold) + 40.0, f32::max).min(460.0) + 28.0;
+    let w = lines
+        .iter()
+        .chain(std::iter::once(&more))
+        .map(|l| g.measure(l, &f.small))
+        .fold(g.measure(&b.title, &f.bold) + 40.0, f32::max)
+        .min(460.0)
+        + 28.0;
     let h = 40.0 + lines.len() as f32 * 18.0 + 26.0;
     let mut x = mouse.0 + 16.0;
     let mut y = mouse.1 + 18.0;
@@ -1038,7 +1056,16 @@ fn paint_connectors(p: &Painter, doc: &BuildOrder, v: &ViewState, geo: Geo, span
             (true, _) => c.y,
         };
         let scout = doc.players[c.player].events[c.event].item == Item::Scout;
-        let color = rgba(pcolor(doc, c.player), if hovered { 0.9 } else if scout { 0.8 } else { 0.35 });
+        let color = rgba(
+            pcolor(doc, c.player),
+            if hovered {
+                0.9
+            } else if scout {
+                0.8
+            } else {
+                0.35
+            },
+        );
         if scout {
             geo.dashed(p, (t, edge), (t, l.axis), color, 1.5);
         } else {
@@ -1208,7 +1235,12 @@ fn paint_marks(p: &Painter, g: &Gfx, doc: &BuildOrder, v: &ViewState, c: &Card, 
     }
     if e.slot > 0 && e.status == Status::Ok {
         for (k, q) in pb.events.iter().enumerate() {
-            if q.slot == e.slot && q.status == Status::Ok && q.order_frame >= e.frame && q.order_frame < e.done_frame && q.order_frame + 1 < q.frame {
+            if q.slot == e.slot
+                && q.status == Status::Ok
+                && q.order_frame >= e.frame
+                && q.order_frame < e.done_frame
+                && q.order_frame + 1 < q.frame
+            {
                 let n = v.ordinals.get(c.player).and_then(|o| o.get(k)).copied().unwrap_or(0);
                 marks.push(s::mark_queued(n, q.name(), &clock(q.order_frame)));
             }
@@ -1221,7 +1253,11 @@ fn paint_marks(p: &Painter, g: &Gfx, doc: &BuildOrder, v: &ViewState, c: &Card, 
     let text = marks.join("  ·  ");
     let w = g.measure(&text, &f.small) + 12.0;
     let mid = y + c.h / 2.0;
-    let r = if c.mirrored { rect(x - w - 6.0, mid - 9.0, x - 6.0, mid + 9.0) } else { rect(x + c.w + 6.0, mid - 9.0, x + c.w + 6.0 + w, mid + 9.0) };
+    let r = if c.mirrored {
+        rect(x - w - 6.0, mid - 9.0, x - 6.0, mid + 9.0)
+    } else {
+        rect(x + c.w + 6.0, mid - 9.0, x + c.w + 6.0 + w, mid + 9.0)
+    };
     p.fill_round(r, 9.0, rgba(BG, 0.9));
     p.stroke_round(r, 9.0, rgba(BORDER, 1.0), 1.0);
     centered(p, g, &text, &f.small, r, rgba(MUTED, 1.0));
@@ -1323,7 +1359,11 @@ fn paint_scout(p: &Painter, g: &Gfx, e: &Event, c: &Card, (x, y): (f32, f32), (c
     p.icon(Item::Unit(worker), rect(rx - 12.0, mid - 12.0, rx + 12.0, mid + 12.0), 1.0);
     let text = format!("{}  ·  {} ({})", s::tr().scout_step, clock(e.frame), e.frame);
     let w = (g.measure(&text, &f.small) + 18.0).min(c.w - 40.0);
-    let r = if c.mirrored { rect(rx - 22.0 - w, mid - 11.0, rx - 22.0, mid + 11.0) } else { rect(rx + 22.0, mid - 11.0, rx + 22.0 + w, mid + 11.0) };
+    let r = if c.mirrored {
+        rect(rx - 22.0 - w, mid - 11.0, rx - 22.0, mid + 11.0)
+    } else {
+        rect(rx + 22.0, mid - 11.0, rx + 22.0 + w, mid + 11.0)
+    };
     p.fill_round(r, 11.0, rgba(if hovered { CARD_HOVER } else { BG }, 1.0));
     dashed_round(p, r, 11.0, ink);
     centered(p, g, &text, &f.small, r, ink);

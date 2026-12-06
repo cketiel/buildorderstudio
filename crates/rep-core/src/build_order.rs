@@ -205,11 +205,8 @@ pub fn build(format: Format, header: Header, command_data: &[u8]) -> BuildOrder 
     }
 
     let far = crate::scout::far_distance(header.map_width, header.map_height);
-    let mut scouting: Vec<crate::scout::Scouting> = header
-        .players
-        .iter()
-        .map(|p| crate::scout::Scouting::new(p.race == crate::header::Race::Zerg))
-        .collect();
+    let mut scouting: Vec<crate::scout::Scouting> =
+        header.players.iter().map(|p| crate::scout::Scouting::new(p.race == crate::header::Race::Zerg)).collect();
     let mut iter = commands(command_data);
     for cmd in iter.by_ref() {
         let i = index[cmd.player as usize] as usize;

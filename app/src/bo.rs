@@ -526,7 +526,8 @@ impl BoFile {
                         None => (false, &s["variation ".len()..]),
                     };
                     let Some(v) = f.variations.iter_mut().find(|v| v.id == id) else { continue };
-                    if !opp && let Some((k, val)) = line.split_once('=')
+                    if !opp
+                        && let Some((k, val)) = line.split_once('=')
                         && k.trim() == "trigger"
                     {
                         v.trigger = unescape(val.trim());
@@ -822,7 +823,8 @@ impl BoFile {
         let Some(v) = variation.and_then(|id| self.variation(id)) else { return self.to_build_order() };
         let mut main = self.clone();
         main.opponent = None;
-        let mut side = BoFile::new_player(&format!("{} {}", v.id, v.name), self.race(), self.color.map_or(1, |c| if c == 1 { 0 } else { 1 }));
+        let mut side =
+            BoFile::new_player(&format!("{} {}", v.id, v.name), self.race(), self.color.map_or(1, |c| if c == 1 { 0 } else { 1 }));
         side.steps = self.line(Some(&v.id));
         side.recompute_supply();
         main.opponent = Some(Box::new(side));
@@ -886,7 +888,7 @@ impl BoFile {
             name: name.to_owned(),
             color: self.color,
         };
-        PlayerBuild { player, events, left_frame: None, }
+        PlayerBuild { player, events, left_frame: None }
     }
 }
 
@@ -1265,12 +1267,22 @@ mod tests {
 
     #[test]
     fn contributors() {
-        let mut f = BoFile::parse("BuildOrderStudio build-order 1\ncontributor = Build Order Studio | first version | 2026-12-01\n\n[steps]\n").unwrap();
-        f.add_contributor(&Contributor { name: "Flash".into(), what: "timings | variation 2".into(), date: "2026-12-05".into(), link: String::new() });
+        let mut f =
+            BoFile::parse("BuildOrderStudio build-order 1\ncontributor = Build Order Studio | first version | 2026-12-01\n\n[steps]\n")
+                .unwrap();
+        f.add_contributor(&Contributor {
+            name: "Flash".into(),
+            what: "timings | variation 2".into(),
+            date: "2026-12-05".into(),
+            link: String::new(),
+        });
         let c = BoFile::parse(&f.to_text()).unwrap().contributors();
         assert_eq!(c.len(), 2);
         assert_eq!(c[0].name, "Build Order Studio");
-        assert_eq!(c[1], Contributor { name: "Flash".into(), what: "timings / variation 2".into(), date: "2026-12-05".into(), link: String::new() });
+        assert_eq!(
+            c[1],
+            Contributor { name: "Flash".into(), what: "timings / variation 2".into(), date: "2026-12-05".into(), link: String::new() }
+        );
         assert_eq!(Contributor::parse("A | b | 2026-01-01 | https://x.y").unwrap().link, "https://x.y");
         assert_eq!(Contributor::parse(" | x"), None);
     }
@@ -1390,7 +1402,10 @@ opponent-color = red
         assert_eq!(BoFile::parse("hello"), Err(Error::NotBuildOrder));
         assert_eq!(BoFile::parse("BuildOrderStudio build-order 9"), Err(Error::NewerVersion(9)));
         assert_eq!(BoFile::parse("BuildOrderStudio build-order 1\n[steps]\n0:00 x 4/9 Probe"), Err(Error::BadStep(3)));
-        assert_eq!(BoFile::parse("BuildOrderStudio build-order 1\n\n[steps]\n0:00 0 4/9 Banana"), Err(Error::UnknownItem(4, "Banana".into())));
+        assert_eq!(
+            BoFile::parse("BuildOrderStudio build-order 1\n\n[steps]\n0:00 0 4/9 Banana"),
+            Err(Error::UnknownItem(4, "Banana".into()))
+        );
     }
 
     #[test]
@@ -1484,17 +1499,22 @@ opponent-color = red
 
     #[test]
     fn set_values_keeps_the_place() {
-        let mut f = BoFile::parse("BuildOrderStudio build-order 1
+        let mut f = BoFile::parse(
+            "BuildOrderStudio build-order 1
 id = a
 type = aggressive
 era = both
 
 [steps]
-").unwrap();
+",
+        )
+        .unwrap();
         f.set_values("type", &["all-in"]);
-        assert!(f.to_text().contains("id = a
+        assert!(f.to_text().contains(
+            "id = a
 type = all-in
 era = both
-"));
+"
+        ));
     }
 }

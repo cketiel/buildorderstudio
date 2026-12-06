@@ -14,11 +14,11 @@ use windows::Win32::UI::Input::KeyboardAndMouse::VIRTUAL_KEY;
 use crate::app::{App, Deferred, Doc, Focus};
 use crate::bo::{self, BoFile, Step};
 use crate::editor::{self, Field, Hit, KeyResult};
-use windows::Win32::UI::Input::KeyboardAndMouse::{VK_DOWN, VK_ESCAPE, VK_RETURN, VK_TAB, VK_UP};
 use crate::explorer::Kind;
 use crate::layout;
 use crate::settings;
 use crate::strings as s;
+use windows::Win32::UI::Input::KeyboardAndMouse::{VK_DOWN, VK_ESCAPE, VK_RETURN, VK_TAB, VK_UP};
 
 /// Most changes kept for Undo.
 const MAX_UNDO: usize = 200;
@@ -117,7 +117,8 @@ impl App {
         let page = root.join("help").join(lang).join("builds").join(format!("{id}.md"));
         if !page.exists() {
             let title = d.file.as_ref().map(|f| f.title.clone()).unwrap_or_default();
-            let made = page.parent().is_some_and(|p| std::fs::create_dir_all(p).is_ok()) && std::fs::write(&page, format!("# {title}\n\n")).is_ok();
+            let made = page.parent().is_some_and(|p| std::fs::create_dir_all(p).is_ok())
+                && std::fs::write(&page, format!("# {title}\n\n")).is_ok();
             if !made {
                 self.set_notice(t.help_not_created.to_owned());
                 return;
@@ -233,11 +234,12 @@ impl App {
     pub fn apply_corrections(&mut self, accepted: &[crate::corrections::Suggestion], line: &str) {
         use crate::corrections::Kind;
         let (branches, steps): (Vec<_>, Vec<_>) = accepted.iter().cloned().partition(|s| matches!(s.kind, Kind::Branch { .. }));
-        let mut changed = steps.is_empty() || self.edit_side(true, |f, sel| {
-            crate::corrections::apply(&mut f.steps, &steps);
-            f.recompute_supply();
-            *sel = None;
-        });
+        let mut changed = steps.is_empty()
+            || self.edit_side(true, |f, sel| {
+                crate::corrections::apply(&mut f.steps, &steps);
+                f.recompute_supply();
+                *sel = None;
+            });
         for b in &branches {
             let Kind::Branch { step, item, steps } = &b.kind else { continue };
             let name = crate::i18n::fill(s::tr().sug_variation_name, &[item]);
@@ -258,7 +260,10 @@ impl App {
     /// Loads the copy of the database the open file is in (once per copy),
     /// unless it is one of the loaded databases.
     fn load_db_copy(&mut self) {
-        let root = self.bo_doc().and_then(|d| crate::proposal::database_root(&d.path)).filter(|root| !self.library.dbs.iter().any(|db| &db.root == root));
+        let root = self
+            .bo_doc()
+            .and_then(|d| crate::proposal::database_root(&d.path))
+            .filter(|root| !self.library.dbs.iter().any(|db| &db.root == root));
         match root {
             None => self.editor.db_copy = None,
             Some(r) if self.editor.db_copy.as_ref().is_some_and(|db| db.root == r) => {}
@@ -739,7 +744,8 @@ impl App {
             Field::Notes if text == f.notes.replace('\n', " ") => {}
             Field::Notes => f.notes = text,
             Field::Key(k) => {
-                let values: Vec<&str> = if editor::key_single(k) { vec![text.as_str()] } else { text.split(editor::key_separator(k)).map(str::trim).collect() };
+                let values: Vec<&str> =
+                    if editor::key_single(k) { vec![text.as_str()] } else { text.split(editor::key_separator(k)).map(str::trim).collect() };
                 let values: Vec<&str> = values.into_iter().filter(|v| !v.is_empty()).collect();
                 f.set_values(k, &values);
             }

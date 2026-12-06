@@ -278,7 +278,8 @@ mod tests {
             bo("BuildOrderStudio build-order 1\ntitle = 9 Pool\nrace = Zerg\nmatchup = ZvP\nalias = 9풀\ncounters = pvz-14-nexus\ncounters-soft = pvz-ghost\n\n[steps]\n0:00 0 4/9 Drone\n"),
         )
         .unwrap();
-        db.save("pvz-14-nexus", bo("BuildOrderStudio build-order 1\ntitle = 14 Nexus\nrace = Protoss\nmatchup = PvZ\n\n[steps]\n")).unwrap();
+        db.save("pvz-14-nexus", bo("BuildOrderStudio build-order 1\ntitle = 14 Nexus\nrace = Protoss\nmatchup = PvZ\n\n[steps]\n"))
+            .unwrap();
         let db = Database::load(&root).unwrap();
         assert_eq!(db.manifest.build_orders, 2);
         assert_eq!(db.entries.len(), 2);

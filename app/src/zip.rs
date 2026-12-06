@@ -169,7 +169,8 @@ mod interop {
     #[test]
     fn with_other_tools() {
         if let Some(out) = std::env::var_os("BUILDORDERSTUDIO_ZIP_OUT") {
-            let files = vec![super::File { path: "PvZ/Forge FE.bo".into(), data: "BuildOrderStudio build-order 1\n".repeat(40).into_bytes() }];
+            let files =
+                vec![super::File { path: "PvZ/Forge FE.bo".into(), data: "BuildOrderStudio build-order 1\n".repeat(40).into_bytes() }];
             std::fs::write(out, super::write(&files)).unwrap();
         }
         if let Some(inp) = std::env::var_os("BUILDORDERSTUDIO_ZIP_IN") {

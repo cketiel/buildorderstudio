@@ -306,7 +306,14 @@ mod tests {
         let (pylon, gate, forge) = (Item::Building(156), Item::Building(160), Item::Building(166));
         let mut steps = vec![step(pylon, 900), step(gate, 1500), step(forge, 1600)];
         let ok = |kind| Suggestion { kind, replays: Vec::new(), total: 1 };
-        apply(&mut steps, &[ok(Kind::Time { step: 2, frame: 1500, median: 2000, supply_x2: 20 }), ok(Kind::Rare { step: 3 }), ok(Kind::Add { item: "Pylon".into(), nth: 2, median: 1800 })]);
+        apply(
+            &mut steps,
+            &[
+                ok(Kind::Time { step: 2, frame: 1500, median: 2000, supply_x2: 20 }),
+                ok(Kind::Rare { step: 3 }),
+                ok(Kind::Add { item: "Pylon".into(), nth: 2, median: 1800 }),
+            ],
+        );
         let got: Vec<(Item, u32)> = steps.iter().map(|s| (s.item, s.frame)).collect();
         assert_eq!(got, [(pylon, 900), (pylon, 1800), (gate, 2000)]);
     }

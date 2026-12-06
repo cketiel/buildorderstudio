@@ -37,7 +37,9 @@ pub fn allowed_path(path: &str) -> bool {
     }
     let parts: Vec<&str> = path.split('/').collect();
     match parts.as_slice() {
-        ["builds", race, matchup, file] => ["protoss", "terran", "zerg"].contains(race) && matchup.len() == 3 && file.ends_with(".bo") && file.len() > 3,
+        ["builds", race, matchup, file] => {
+            ["protoss", "terran", "zerg"].contains(race) && matchup.len() == 3 && file.ends_with(".bo") && file.len() > 3
+        }
         ["help", lang, "builds", file] => !lang.is_empty() && file.ends_with(".md") && file.len() > 3,
         _ => false,
     }
@@ -99,7 +101,12 @@ impl Proposal {
                 let mut file = bo::BoFile::parse(&text).map_err(|e| format!("{}: {e:?}", f.path))?;
                 if !self.contributor.is_empty() && !file.contributors().iter().any(|c| c.name == self.contributor) {
                     let what = if self.comment.is_empty() { "proposal".to_owned() } else { one_line(&self.comment) };
-                    file.add_contributor(&bo::Contributor { name: one_line(&self.contributor), what, date: self.date.clone(), link: String::new() });
+                    file.add_contributor(&bo::Contributor {
+                        name: one_line(&self.contributor),
+                        what,
+                        date: self.date.clone(),
+                        link: String::new(),
+                    });
                 }
                 data = file.to_text().into_bytes();
             }
@@ -118,7 +125,13 @@ impl Proposal {
                 "proposal.txt" => {
                     let text = String::from_utf8_lossy(&e.data);
                     let mut lines = text.trim_start_matches('\u{feff}').lines();
-                    let version: u32 = lines.next().unwrap_or("").trim().strip_prefix(MAGIC).and_then(|v| v.trim().parse().ok()).ok_or("not a proposal")?;
+                    let version: u32 = lines
+                        .next()
+                        .unwrap_or("")
+                        .trim()
+                        .strip_prefix(MAGIC)
+                        .and_then(|v| v.trim().parse().ok())
+                        .ok_or("not a proposal")?;
                     if version > VERSION {
                         return Err(format!("made by a newer version (format {version})"));
                     }
@@ -228,7 +241,13 @@ pub fn build_order_proposal(bo_path: &Path, name: &str) -> Result<Proposal, Stri
     let root = database_root(bo_path).ok_or("the build order is not inside a copy of the database")?;
     let rel = bo_path.strip_prefix(&root).map_err(|e| e.to_string())?.to_string_lossy().replace('\\', "/");
     let stem = bo_path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-    let mut p = Proposal { contributor: name.to_owned(), base_version: base_version(&root), app_version: env!("CARGO_PKG_VERSION").into(), date: today(), ..Default::default() };
+    let mut p = Proposal {
+        contributor: name.to_owned(),
+        base_version: base_version(&root),
+        app_version: env!("CARGO_PKG_VERSION").into(),
+        date: today(),
+        ..Default::default()
+    };
     p.files.push(zip::File { path: rel, data: std::fs::read(bo_path).map_err(|e| e.to_string())? });
     if let Ok(langs) = std::fs::read_dir(root.join("help")) {
         for lang in langs.flatten() {
@@ -256,7 +275,11 @@ fn flag(args: &[String], name: &str) -> Option<String> {
 }
 
 fn base_version(root: &Path) -> String {
-    std::fs::read_to_string(root.join("database.txt")).ok().and_then(|t| crate::database::Manifest::parse(&t).ok()).map(|m| m.version).unwrap_or_default()
+    std::fs::read_to_string(root.join("database.txt"))
+        .ok()
+        .and_then(|t| crate::database::Manifest::parse(&t).ok())
+        .map(|m| m.version)
+        .unwrap_or_default()
 }
 
 /// `--export-proposal <out.bop> --db <root> --name N [--contact C] [--comment C] <paths…>`.
@@ -341,7 +364,8 @@ pub fn import_cli(args: &[String]) -> i32 {
 mod tests {
     use super::*;
 
-    const BO: &str = "BuildOrderStudio build-order 1\ntitle = Test\nrace = Protoss\nmatchup = PvZ\n\n[steps]\n0:00    0      4/9     Probe\n";
+    const BO: &str =
+        "BuildOrderStudio build-order 1\ntitle = Test\nrace = Protoss\nmatchup = PvZ\n\n[steps]\n0:00    0      4/9     Probe\n";
 
     #[test]
     fn dates() {

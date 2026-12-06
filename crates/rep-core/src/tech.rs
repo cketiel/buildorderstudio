@@ -391,7 +391,11 @@ pub fn availability(race: Race, events: &[Event], item: Item, level: u8, time: u
     let before: Vec<Event> = events.iter().filter(|e| e.frame <= at).cloned().collect();
     let missing_at = |frame: u32| {
         let mut v = before.clone();
-        let source = if matches!(item, Item::Tech(_) | Item::Upgrade(_)) { crate::build_order::Source::Research } else { crate::build_order::Source::Build };
+        let source = if matches!(item, Item::Tech(_) | Item::Upgrade(_)) {
+            crate::build_order::Source::Research
+        } else {
+            crate::build_order::Source::Build
+        };
         v.push(Event {
             frame,
             order_frame: frame,

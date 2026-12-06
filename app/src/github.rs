@@ -4,7 +4,9 @@
 
 use std::time::Duration;
 
-use windows::Win32::Security::Credentials::{CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC, CREDENTIALW, CredDeleteW, CredFree, CredReadW, CredWriteW};
+use windows::Win32::Security::Credentials::{
+    CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC, CREDENTIALW, CredDeleteW, CredFree, CredReadW, CredWriteW,
+};
 use windows::core::{HSTRING, PWSTR};
 
 use crate::json::{self, Value};
@@ -37,7 +39,12 @@ pub enum Poll {
 }
 
 fn form(url: &str, body: &str) -> Result<Value, String> {
-    let (status, data) = crate::net::request("POST", url, "Accept: application/json\r\nContent-Type: application/x-www-form-urlencoded\r\n", body.as_bytes())?;
+    let (status, data) = crate::net::request(
+        "POST",
+        url,
+        "Accept: application/json\r\nContent-Type: application/x-www-form-urlencoded\r\n",
+        body.as_bytes(),
+    )?;
     let v = json::parse(&String::from_utf8_lossy(&data)).ok_or_else(|| format!("HTTP {status}"))?;
     Ok(v)
 }
@@ -46,7 +53,12 @@ fn form(url: &str, body: &str) -> Result<Value, String> {
 pub fn start() -> Result<DeviceCode, String> {
     let v = form("https://github.com/login/device/code", &format!("client_id={CLIENT_ID}&scope=public_repo"))?;
     let s = |k: &str| v.str(k).map(str::to_owned).ok_or_else(|| v.str("error_description").unwrap_or(k).to_owned());
-    Ok(DeviceCode { device_code: s("device_code")?, user_code: s("user_code")?, verification_uri: s("verification_uri")?, interval: v.num("interval").map_or(5, |n| n as u64) })
+    Ok(DeviceCode {
+        device_code: s("device_code")?,
+        user_code: s("user_code")?,
+        verification_uri: s("verification_uri")?,
+        interval: v.num("interval").map_or(5, |n| n as u64),
+    })
 }
 
 /// Asks once whether the user approved.
@@ -128,7 +140,9 @@ pub fn forget_secret(target: &str) {
 
 /// A call to GitHub's API with the user's token.
 fn api(token: &str, method: &str, path: &str, body: Option<String>) -> Result<(u32, Value), String> {
-    let headers = format!("Authorization: Bearer {token}\r\nAccept: application/vnd.github+json\r\nX-GitHub-Api-Version: 2022-11-28\r\nContent-Type: application/json\r\n");
+    let headers = format!(
+        "Authorization: Bearer {token}\r\nAccept: application/vnd.github+json\r\nX-GitHub-Api-Version: 2022-11-28\r\nContent-Type: application/json\r\n"
+    );
     let (status, data) = crate::net::request(method, &format!("{API}{path}"), &headers, body.unwrap_or_default().as_bytes())?;
     let v = if data.is_empty() { Value::Null } else { json::parse(&String::from_utf8_lossy(&data)).unwrap_or(Value::Null) };
     Ok((status, v))
@@ -144,7 +158,8 @@ fn ok(r: Result<(u32, Value), String>, what: &str) -> Result<Value, String> {
 
 /// A file of `repo` at `reference` (a branch or tag), if it is there.
 fn raw(token: &str, repo: &str, path: &str, reference: &str) -> Option<String> {
-    let headers = format!("Authorization: Bearer {token}\r\nAccept: application/vnd.github.raw+json\r\nX-GitHub-Api-Version: 2022-11-28\r\n");
+    let headers =
+        format!("Authorization: Bearer {token}\r\nAccept: application/vnd.github.raw+json\r\nX-GitHub-Api-Version: 2022-11-28\r\n");
     match crate::net::request("GET", &format!("{API}/repos/{repo}/contents/{path}?ref={reference}"), &headers, &[]) {
         Ok((200, data)) => String::from_utf8(data).ok(),
         _ => None,
@@ -158,7 +173,9 @@ fn rebase(token: &str, upstream: &str, base: &str, path: &str, ours: &[u8], choo
     if base.is_empty() {
         return ours.to_vec();
     }
-    let (Some(old), Some(now)) = (raw(token, upstream, path, &format!("v{base}")), raw(token, upstream, path, "main")) else { return ours.to_vec() };
+    let (Some(old), Some(now)) = (raw(token, upstream, path, &format!("v{base}")), raw(token, upstream, path, "main")) else {
+        return ours.to_vec();
+    };
     if mine == old {
         return now.into_bytes();
     }
@@ -220,7 +237,11 @@ pub fn propose(token: &str, upstream: &str, p: &Proposal, title: &str, body: &st
         ok(api(token, "DELETE", &format!("/repos/{repo}/contents/{path}"), Some(del)), path)?;
     }
     let head = if repo == upstream { branch } else { format!("{user}:{branch}") };
-    let pr = format!(r#"{{"title":{},"head":"{head}","base":"main","body":{},"maintainer_can_modify":true}}"#, json::quote(title), json::quote(body));
+    let pr = format!(
+        r#"{{"title":{},"head":"{head}","base":"main","body":{},"maintainer_can_modify":true}}"#,
+        json::quote(title),
+        json::quote(body)
+    );
     let v = ok(api(token, "POST", &format!("/repos/{upstream}/pulls"), Some(pr)), "pull request")?;
     v.str("html_url").map(str::to_owned).ok_or_else(|| "pull request: no address".to_owned())
 }
@@ -257,8 +278,10 @@ pub fn proposals(token: &str, upstream: &str) -> Result<(String, Vec<Sent>), Str
             _ => State::Closed,
         };
         let mut answer = String::new();
-        if let Ok((200, Value::Arr(comments))) = api(token, "GET", &format!("/repos/{upstream}/issues/{number}/comments?per_page=100"), None)
-            && let Some(c) = comments.iter().rev().find(|c| c.get("user").and_then(|u| u.str("login")).is_some_and(|l| !l.eq_ignore_ascii_case(&user)))
+        if let Ok((200, Value::Arr(comments))) =
+            api(token, "GET", &format!("/repos/{upstream}/issues/{number}/comments?per_page=100"), None)
+            && let Some(c) =
+                comments.iter().rev().find(|c| c.get("user").and_then(|u| u.str("login")).is_some_and(|l| !l.eq_ignore_ascii_case(&user)))
         {
             answer = c.str("body").unwrap_or_default().trim().to_owned();
         }
@@ -269,7 +292,12 @@ pub fn proposals(token: &str, upstream: &str) -> Result<(String, Vec<Sent>), Str
 
 /// Title and description of the pull request for a proposal.
 pub fn describe(p: &Proposal) -> (String, String) {
-    let ids: Vec<String> = p.files.iter().filter(|f| f.path.ends_with(".bo")).map(|f| f.path.rsplit('/').next().unwrap_or_default().trim_end_matches(".bo").to_owned()).collect();
+    let ids: Vec<String> = p
+        .files
+        .iter()
+        .filter(|f| f.path.ends_with(".bo"))
+        .map(|f| f.path.rsplit('/').next().unwrap_or_default().trim_end_matches(".bo").to_owned())
+        .collect();
     let title = format!("Propose {}", ids.join(", "));
     let mut body = format!("Proposed from Build Order Studio {}.\n\n", p.app_version);
     body += &format!("- Contributor: {}\n- Base version: {}\n- Files:\n", p.contributor, p.base_version);

@@ -22,9 +22,9 @@ pub mod build_order;
 pub mod commands;
 pub mod container;
 pub mod data;
-pub mod scout;
 pub mod decompress;
 pub mod header;
+pub mod scout;
 pub mod tech;
 pub mod text;
 

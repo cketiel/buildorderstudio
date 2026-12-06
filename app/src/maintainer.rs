@@ -158,7 +158,11 @@ mod tests {
         let root = std::env::temp_dir().join(format!("bos-maint-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         write(&root, "builds/protoss/pvz/pvz-a.bo", "BuildOrderStudio build-order 1\nid = pvz-a\ntitle = A\n\n[steps]\n# id = pvz-a\n");
-        write(&root, "builds/zerg/zvp/zvp-b.bo", "BuildOrderStudio build-order 1\nid = zvp-b\ncounters = pvz-a\ncounters = pvz-x\n\n[steps]\n");
+        write(
+            &root,
+            "builds/zerg/zvp/zvp-b.bo",
+            "BuildOrderStudio build-order 1\nid = zvp-b\ncounters = pvz-a\ncounters = pvz-x\n\n[steps]\n",
+        );
         write(&root, "help/en/builds/pvz-a.md", "# A\n");
         write(&root, "help/es/builds/zvp-b.md", "# B\n");
         let changed = rename_id(&root, "pvz-a", "pvz-new").unwrap();

@@ -382,7 +382,9 @@ fn run_deferred(hwnd: HWND, mut next: Option<Deferred>) {
                 let Some(path) = with_app(|app| app.bo_doc().map(|d| d.path.clone())).flatten() else { return };
                 let name = crate::proposal::default_contributor();
                 let file = format!("{}-{}-{}.bop", name, path.file_stem().unwrap_or_default().to_string_lossy(), crate::proposal::today());
-                if let Some(out) = save_dialog_for(hwnd, t.proposal_export_title, &[(t.proposal_filter, "*.bop")], "bop", &known_documents(), &file) {
+                if let Some(out) =
+                    save_dialog_for(hwnd, t.proposal_export_title, &[(t.proposal_filter, "*.bop")], "bop", &known_documents(), &file)
+                {
                     let text = match crate::proposal::export_build_order(&path, &out, &name) {
                         Ok(n) => crate::i18n::fill(t.proposal_exported, &[&n]),
                         Err(e) => e,
@@ -393,8 +395,17 @@ fn run_deferred(hwnd: HWND, mut next: Option<Deferred>) {
             }
             Deferred::ProposalImportDialog => {
                 let t = s::tr();
-                let Some(file) = open_dialog_for(hwnd, t.proposal_import_title, t.proposal_import_button, &[(t.proposal_filter, "*.bop")], &known_documents()) else { return };
-                let proposal = match std::fs::read(&file).map_err(|e| e.to_string()).and_then(|b| crate::proposal::Proposal::from_bytes(&b)) {
+                let Some(file) = open_dialog_for(
+                    hwnd,
+                    t.proposal_import_title,
+                    t.proposal_import_button,
+                    &[(t.proposal_filter, "*.bop")],
+                    &known_documents(),
+                ) else {
+                    return;
+                };
+                let proposal = match std::fs::read(&file).map_err(|e| e.to_string()).and_then(|b| crate::proposal::Proposal::from_bytes(&b))
+                {
                     Ok(p) => p,
                     Err(e) => {
                         show_error(&e);
@@ -403,7 +414,9 @@ fn run_deferred(hwnd: HWND, mut next: Option<Deferred>) {
                 };
                 let Some(root) = pick_database(hwnd) else { return };
                 let text = format!("{}\n\n{}", crate::proposal::describe(&proposal, &root), t.proposal_confirm);
-                let answer = unsafe { MessageBoxW(Some(hwnd), &HSTRING::from(text), &HSTRING::from(t.proposal_import_title), MB_OKCANCEL | MB_ICONQUESTION) };
+                let answer = unsafe {
+                    MessageBoxW(Some(hwnd), &HSTRING::from(text), &HSTRING::from(t.proposal_import_title), MB_OKCANCEL | MB_ICONQUESTION)
+                };
                 if answer == IDOK {
                     let note = match proposal.apply(&root) {
                         Ok(()) => t.proposal_imported.to_owned(),
@@ -434,7 +447,14 @@ fn run_deferred(hwnd: HWND, mut next: Option<Deferred>) {
             Deferred::IdentifyDialog => {
                 let t = s::tr();
                 let start = with_app(|app| app.explorer.root().to_path_buf()).unwrap_or_default();
-                let go = unsafe { MessageBoxW(Some(hwnd), &HSTRING::from(t.identify_steps), &HSTRING::from(t.identify_title), MB_OKCANCEL | MB_ICONINFORMATION) };
+                let go = unsafe {
+                    MessageBoxW(
+                        Some(hwnd),
+                        &HSTRING::from(t.identify_steps),
+                        &HSTRING::from(t.identify_title),
+                        MB_OKCANCEL | MB_ICONINFORMATION,
+                    )
+                };
                 if go != IDOK {
                     return;
                 }
@@ -454,7 +474,8 @@ fn run_deferred(hwnd: HWND, mut next: Option<Deferred>) {
                     return;
                 }
                 let study = folder.join(format!("identify.{}", crate::study::EXTENSION));
-                let saved = std::fs::write(&study, crate::identify::to_study(&rows, t.identify_title, t.identify_unmatched).to_text()).is_ok();
+                let saved =
+                    std::fs::write(&study, crate::identify::to_study(&rows, t.identify_title, t.identify_unmatched).to_text()).is_ok();
                 let text = crate::identify::summary(&rows, t.identify_summary, &csv.display().to_string());
                 unsafe {
                     MessageBoxW(Some(hwnd), &HSTRING::from(text), &HSTRING::from(t.identify_title), MB_ICONINFORMATION);
@@ -470,7 +491,9 @@ fn run_deferred(hwnd: HWND, mut next: Option<Deferred>) {
                 let t = s::tr();
                 let Some((root, id, line)) = with_app(|app| app.suggest_target()).flatten() else { return };
                 let start = with_app(|app| app.explorer.root().to_path_buf()).unwrap_or_default();
-                let go = unsafe { MessageBoxW(Some(hwnd), &HSTRING::from(t.sug_steps), &HSTRING::from(t.sug_title), MB_OKCANCEL | MB_ICONINFORMATION) };
+                let go = unsafe {
+                    MessageBoxW(Some(hwnd), &HSTRING::from(t.sug_steps), &HSTRING::from(t.sug_title), MB_OKCANCEL | MB_ICONINFORMATION)
+                };
                 if go != IDOK {
                     return;
                 }
@@ -506,7 +529,9 @@ fn run_deferred(hwnd: HWND, mut next: Option<Deferred>) {
                     }
                     let ask = if matches!(sug.kind, crate::corrections::Kind::Branch { .. }) { t.sug_branch_note } else { t.sug_ask };
                     text += &format!("\n\n{ask}");
-                    let answer = unsafe { MessageBoxW(Some(hwnd), &HSTRING::from(text), &HSTRING::from(t.sug_title), MB_YESNOCANCEL | MB_ICONQUESTION) };
+                    let answer = unsafe {
+                        MessageBoxW(Some(hwnd), &HSTRING::from(text), &HSTRING::from(t.sug_title), MB_YESNOCANCEL | MB_ICONQUESTION)
+                    };
                     if answer == IDCANCEL {
                         break;
                     }
@@ -569,7 +594,14 @@ fn run_deferred(hwnd: HWND, mut next: Option<Deferred>) {
                     }
                 }
                 text += &format!("\n\n{}", t.my_proposals_open);
-                let answer = unsafe { MessageBoxW(Some(hwnd), &HSTRING::from(text), &HSTRING::from(t.cmd_my_proposals.replace('&', "").trim_end_matches('…')), MB_YESNO | MB_ICONINFORMATION) };
+                let answer = unsafe {
+                    MessageBoxW(
+                        Some(hwnd),
+                        &HSTRING::from(text),
+                        &HSTRING::from(t.cmd_my_proposals.replace('&', "").trim_end_matches('…')),
+                        MB_YESNO | MB_ICONINFORMATION,
+                    )
+                };
                 if answer == IDYES {
                     crate::app::open_url(&format!("https://github.com/{}/pulls?q=is%3Apr+author%3A{user}", crate::official::REPO));
                 }
@@ -581,7 +613,8 @@ fn run_deferred(hwnd: HWND, mut next: Option<Deferred>) {
                 let Some(code) = key_code(hwnd) else { return };
                 let (title, _) = crate::github::describe(&proposal);
                 let text = crate::i18n::fill(t.propose_key_confirm, &[&title, &crate::proposal::describe(&proposal, &root)]);
-                let answer = unsafe { MessageBoxW(Some(hwnd), &HSTRING::from(text), &HSTRING::from(t.key_title), MB_OKCANCEL | MB_ICONQUESTION) };
+                let answer =
+                    unsafe { MessageBoxW(Some(hwnd), &HSTRING::from(text), &HSTRING::from(t.key_title), MB_OKCANCEL | MB_ICONQUESTION) };
                 if answer != IDOK {
                     return;
                 }
@@ -612,13 +645,17 @@ fn run_deferred(hwnd: HWND, mut next: Option<Deferred>) {
                 }
                 let (title, body) = crate::github::describe(&proposal);
                 let text = crate::i18n::fill(t.propose_confirm, &[&title, &crate::proposal::describe(&proposal, &root)]);
-                let answer = unsafe { MessageBoxW(Some(hwnd), &HSTRING::from(text), &HSTRING::from(t.propose_title), MB_OKCANCEL | MB_ICONQUESTION) };
+                let answer = unsafe {
+                    MessageBoxW(Some(hwnd), &HSTRING::from(text), &HSTRING::from(t.propose_title), MB_OKCANCEL | MB_ICONQUESTION)
+                };
                 if answer != IDOK {
                     return;
                 }
                 let mut choose = |path: &str, mine: &[&str], theirs: &[&str]| {
                     let text = crate::i18n::fill(t.propose_conflict, &[&path, &mine.join("\n"), &theirs.join("\n")]);
-                    unsafe { MessageBoxW(Some(hwnd), &HSTRING::from(text), &HSTRING::from(t.propose_title), MB_YESNO | MB_ICONQUESTION) == IDYES }
+                    unsafe {
+                        MessageBoxW(Some(hwnd), &HSTRING::from(text), &HSTRING::from(t.propose_title), MB_YESNO | MB_ICONQUESTION) == IDYES
+                    }
                 };
                 match crate::github::propose(&token, crate::official::REPO, &proposal, &title, &body, &mut choose) {
                     Ok(url) => {
@@ -637,7 +674,8 @@ fn run_deferred(hwnd: HWND, mut next: Option<Deferred>) {
             Deferred::RenameIdConfirm(root, old, new) => {
                 let t = s::tr();
                 let text = crate::i18n::fill(t.rename_confirm, &[&old, &new]);
-                let answer = unsafe { MessageBoxW(Some(hwnd), &HSTRING::from(text), &HSTRING::from(t.rename_title), MB_OKCANCEL | MB_ICONQUESTION) };
+                let answer =
+                    unsafe { MessageBoxW(Some(hwnd), &HSTRING::from(text), &HSTRING::from(t.rename_title), MB_OKCANCEL | MB_ICONQUESTION) };
                 if answer == IDOK {
                     with_app(|app| app.rename_id(&root, &old, &new));
                 }
@@ -677,7 +715,9 @@ fn github_sign_in(hwnd: HWND) -> Option<String> {
     crate::app::open_url(&code.verification_uri);
     let mut text = crate::i18n::fill(t.github_code, &[&code.user_code, &code.verification_uri]);
     loop {
-        let answer = unsafe { MessageBoxW(Some(hwnd), &HSTRING::from(text.as_str()), &HSTRING::from(t.github_title), MB_OKCANCEL | MB_ICONINFORMATION) };
+        let answer = unsafe {
+            MessageBoxW(Some(hwnd), &HSTRING::from(text.as_str()), &HSTRING::from(t.github_title), MB_OKCANCEL | MB_ICONINFORMATION)
+        };
         if answer != IDOK {
             return None;
         }
@@ -712,7 +752,10 @@ fn official_proposal() -> Option<(crate::proposal::Proposal, PathBuf)> {
         show_error(t.help_needs_copy);
         return None;
     };
-    let official = std::fs::read_to_string(root.join("database.txt")).ok().and_then(|x| crate::database::Manifest::parse(&x).ok()).is_some_and(|m| m.id == "buildorderbase");
+    let official = std::fs::read_to_string(root.join("database.txt"))
+        .ok()
+        .and_then(|x| crate::database::Manifest::parse(&x).ok())
+        .is_some_and(|m| m.id == "buildorderbase");
     if !official {
         show_error(t.propose_not_official);
         return None;
@@ -733,7 +776,8 @@ fn key_code(hwnd: HWND) -> Option<String> {
         return Some(code);
     }
     loop {
-        let answer = unsafe { MessageBoxW(Some(hwnd), &HSTRING::from(t.key_paste), &HSTRING::from(t.key_title), MB_OKCANCEL | MB_ICONINFORMATION) };
+        let answer =
+            unsafe { MessageBoxW(Some(hwnd), &HSTRING::from(t.key_paste), &HSTRING::from(t.key_title), MB_OKCANCEL | MB_ICONINFORMATION) };
         if answer != IDOK {
             return None;
         }

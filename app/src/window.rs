@@ -520,6 +520,39 @@ fn run_deferred(hwnd: HWND, mut next: Option<Deferred>) {
                 }
                 None
             }
+            Deferred::MyProposals => {
+                let t = s::tr();
+                let Some(token) = crate::github::saved_token().or_else(|| github_sign_in(hwnd)) else { return };
+                let (user, list) = match crate::github::proposals(&token, crate::official::REPO) {
+                    Ok(r) => r,
+                    Err(e) => {
+                        if e.contains("sign in again") {
+                            crate::github::forget_token();
+                        }
+                        show_error(&e);
+                        return;
+                    }
+                };
+                let mut text = crate::i18n::fill(t.my_proposals_head, &[&user, &list.len()]);
+                for p in list.iter().take(15) {
+                    let state = match p.state {
+                        crate::github::State::Open => t.proposal_open,
+                        crate::github::State::Merged => t.proposal_merged,
+                        crate::github::State::Closed => t.proposal_closed,
+                    };
+                    text += &format!("\n\n#{} {} — {state}", p.number, p.title);
+                    if !p.answer.is_empty() {
+                        let short: String = p.answer.chars().take(200).collect();
+                        text += &format!("\n    “{short}”");
+                    }
+                }
+                text += &format!("\n\n{}", t.my_proposals_open);
+                let answer = unsafe { MessageBoxW(Some(hwnd), &HSTRING::from(text), &HSTRING::from(t.cmd_my_proposals.replace('&', "").trim_end_matches('…')), MB_YESNO | MB_ICONINFORMATION) };
+                if answer == IDYES {
+                    crate::app::open_url(&format!("https://github.com/{}/pulls?q=is%3Apr+author%3A{user}", crate::official::REPO));
+                }
+                None
+            }
             Deferred::GitHubSignIn => {
                 github_sign_in(hwnd);
                 None

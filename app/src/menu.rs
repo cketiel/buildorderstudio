@@ -123,10 +123,12 @@ pub enum Command {
     GitHubSignIn,
     /// Forgets the GitHub sign-in.
     GitHubSignOut,
+    /// Lists the user's proposals to the official database and where they stand.
+    MyProposals,
 }
 
 /// Commands with a fixed menu ID, in ID order from [`FIRST_ID`].
-const FIXED: [Command; 60] = [
+const FIXED: [Command; 61] = [
     Command::New,
     Command::Open,
     Command::Save,
@@ -187,6 +189,7 @@ const FIXED: [Command; 60] = [
     Command::ProposeOfficial,
     Command::GitHubSignIn,
     Command::GitHubSignOut,
+    Command::MyProposals,
 ];
 const FIRST_ID: u32 = 100;
 const ZOOM_OUT_ID: u32 = 200;
@@ -324,6 +327,7 @@ impl Command {
             Command::ProposeOfficial => t.cmd_propose_official.into(),
             Command::GitHubSignIn => t.cmd_github_sign_in.into(),
             Command::GitHubSignOut => t.cmd_github_sign_out.into(),
+            Command::MyProposals => t.cmd_my_proposals.into(),
         }
     }
 
@@ -547,6 +551,7 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
             item(Command::MissingHelp),
             item(Command::Identify),
             Entry::Separator,
+            item(Command::MyProposals),
             item(Command::GitHubSignIn),
             item(Command::GitHubSignOut),
             Entry::Separator,

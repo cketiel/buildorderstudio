@@ -97,6 +97,8 @@ pub enum Deferred {
     ProposeOfficial,
     /// Sign in to GitHub.
     GitHubSignIn,
+    /// List the user's proposals and where they stand.
+    MyProposals,
     /// Ask before changing an id everywhere in a database copy: root, old id, new id.
     RenameIdConfirm(PathBuf, String, String),
 }
@@ -1076,6 +1078,7 @@ impl App {
             Command::SuggestCorrections => return Some(Deferred::SuggestDialog),
             Command::ProposeOfficial => return Some(Deferred::ProposeOfficial),
             Command::GitHubSignIn => return Some(Deferred::GitHubSignIn),
+            Command::MyProposals => return Some(Deferred::MyProposals),
             Command::GitHubSignOut => {
                 crate::github::forget_token();
                 self.set_notice(s::tr().github_signed_out.to_owned());

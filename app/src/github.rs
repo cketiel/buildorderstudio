@@ -180,6 +180,48 @@ pub fn propose(token: &str, upstream: &str, p: &Proposal, title: &str, body: &st
     v.str("html_url").map(str::to_owned).ok_or_else(|| "pull request: no address".to_owned())
 }
 
+/// Where a proposal stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum State {
+    Open,
+    Merged,
+    Closed,
+}
+
+/// One of the user's proposals.
+#[derive(Clone, Debug)]
+pub struct Sent {
+    pub number: u64,
+    pub title: String,
+    pub state: State,
+    /// The last comment of someone else (the maintainers' answer), if any.
+    pub answer: String,
+}
+
+/// The pull requests the signed-in user opened on `upstream`, newest first.
+pub fn proposals(token: &str, upstream: &str) -> Result<(String, Vec<Sent>), String> {
+    let user = login(token)?;
+    let list = ok(api(token, "GET", &format!("/repos/{upstream}/pulls?state=all&per_page=100"), None), "pull requests")?;
+    let Value::Arr(items) = list else { return Ok((user, Vec::new())) };
+    let mut out = Vec::new();
+    for pr in items.iter().filter(|p| p.get("user").and_then(|u| u.str("login")).is_some_and(|l| l.eq_ignore_ascii_case(&user))) {
+        let number = pr.num("number").unwrap_or(0.0) as u64;
+        let state = match (pr.str("state"), pr.get("merged_at")) {
+            (Some("open"), _) => State::Open,
+            (_, Some(Value::Str(_))) => State::Merged,
+            _ => State::Closed,
+        };
+        let mut answer = String::new();
+        if let Ok((200, Value::Arr(comments))) = api(token, "GET", &format!("/repos/{upstream}/issues/{number}/comments?per_page=100"), None)
+            && let Some(c) = comments.iter().rev().find(|c| c.get("user").and_then(|u| u.str("login")).is_some_and(|l| !l.eq_ignore_ascii_case(&user)))
+        {
+            answer = c.str("body").unwrap_or_default().trim().to_owned();
+        }
+        out.push(Sent { number, title: pr.str("title").unwrap_or_default().to_owned(), state, answer });
+    }
+    Ok((user, out))
+}
+
 /// Title and description of the pull request for a proposal.
 pub fn describe(p: &Proposal) -> (String, String) {
     let ids: Vec<String> = p.files.iter().filter(|f| f.path.ends_with(".bo")).map(|f| f.path.rsplit('/').next().unwrap_or_default().trim_end_matches(".bo").to_owned()).collect();

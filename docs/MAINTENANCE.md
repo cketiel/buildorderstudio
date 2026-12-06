@@ -155,8 +155,8 @@ Its client id is public and goes in Build Order Studio; there is no secret to pr
 
 **Status:** the OAuth app *Build Order Studio* is registered under cketiel (client id
 `Ov23liyygOvwYDj3YoDt`, device flow on, tokens that do not expire). Database → Propose to the official
-database… does steps 1 and 4 (`app/src/github.rs`). Still to come: step 3 (the state of each proposal)
-and re-applying changes over a newer version.
+database… does steps 1 and 4 (`app/src/github.rs`). Database → My proposals… does step 3.
+Still to come: re-applying changes over a newer version.
 
 If the files changed since the contributor started (someone else's proposal was merged), Build Order Studio
 finds out from the version they started from, opens the new version and re-applies their changes, asking

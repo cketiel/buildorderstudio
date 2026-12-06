@@ -52,6 +52,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   in the browser. The sign-in is kept in the Windows Credential Manager; **Sign in to GitHub…** and
   **Sign out of GitHub** are in the same menu. HTTPS through WinHTTP and a small JSON reader of our own:
   no new library.
+- **Database → My proposals…** lists the signed-in user's pull requests to Build Order Base with their
+  state (waiting for review, published, closed without publishing) and the maintainers' last comment.
 - The editor panel shows the keys of the official database (id, type, difficulty, era, aliases, what it
   beats) and checks each value with the database's rules before keeping it. The id fields suggest ids
   of the loaded databases (and of the database copy the file is in) as you type: every word typed can

@@ -774,6 +774,18 @@ pub struct Catalog {
     pub propose_sent: &'static str,
     /// When the copy is not of the official database.
     pub propose_not_official: &'static str,
+    /// Database menu: list the user's proposals.
+    pub cmd_my_proposals: &'static str,
+    /// {0} = GitHub login, {1} = how many.
+    pub my_proposals_head: &'static str,
+    /// Under the list of proposals.
+    pub my_proposals_open: &'static str,
+    /// State of a proposal.
+    pub proposal_open: &'static str,
+    /// State of a proposal.
+    pub proposal_merged: &'static str,
+    /// State of a proposal.
+    pub proposal_closed: &'static str,
     /// Name of the main line next to an open variation.
     pub var_main: &'static str,
     /// Label of a variation's trigger: what is seen of the opponent.
@@ -1214,6 +1226,12 @@ mod tests {
             ("propose_confirm", c.propose_confirm),
             ("propose_sent", c.propose_sent),
             ("propose_not_official", c.propose_not_official),
+            ("cmd_my_proposals", c.cmd_my_proposals),
+            ("my_proposals_head", c.my_proposals_head),
+            ("my_proposals_open", c.my_proposals_open),
+            ("proposal_open", c.proposal_open),
+            ("proposal_merged", c.proposal_merged),
+            ("proposal_closed", c.proposal_closed),
             ("var_main", c.var_main),
             ("var_seen", c.var_seen),
             ("var_more", c.var_more),

@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-06
+
 ### Added
 
 - **Print**, in the header of a build order or replay: a black-and-white page for players who are
@@ -254,5 +256,6 @@ First version.
 - Selecting a replay no longer opens it: it shows its details, and opens on request.
 - The toolbar buttons no longer show their shortcut letter; the menus do.
 
-[Unreleased]: https://github.com/cketiel/buildorderstudio/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/cketiel/buildorderstudio/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/cketiel/buildorderstudio/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/cketiel/buildorderstudio/releases/tag/v0.1.0

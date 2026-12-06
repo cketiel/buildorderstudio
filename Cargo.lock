@@ -16,7 +16,7 @@ checksum = "f0ffd3d69bd89910509a5d31d1f1353f38ccffdd116dd0099bbd6627f7bd8ad8"
 
 [[package]]
 name = "buildorderstudio"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "miniz_oxide",
  "rep-core",
@@ -62,7 +62,7 @@ dependencies = [
 
 [[package]]
 name = "rep-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "explode",
  "miniz_oxide",

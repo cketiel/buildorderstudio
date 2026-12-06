@@ -17,7 +17,7 @@
 //! building site). See `docs/PRODUCTION-QUEUES.md`.
 //!
 //! Mining and deaths are estimated, not simulated: the times are estimates
-//! (close in the early game) until the game engine simulator exists. No
+//! (close in the early game) until our own game engine simulator exists. No
 //! heuristic removes data: every event keeps its [`Status`] and the user
 //! interface decides what to show.
 
@@ -51,7 +51,7 @@ const BUILD_WALK_FRAMES: u32 = 19;
 /// before a worker's first trip pays (it walks to the minerals and back).
 /// Estimates calibrated on pro replays (the sixth Probe ordered at 0:14.8,
 /// the seventh queued at 0:24.8 in Krasnov - El_Probe - 3.rep); to be
-/// replaced by the game engine simulator.
+/// replaced by our own game engine simulator.
 const GATHER_PER_FRAME: f64 = 0.042;
 const FIRST_TRIP_FRAMES: u32 = 50;
 /// Workers per mineral patch that mine at full rate, and patches per base.
@@ -810,7 +810,7 @@ impl State {
 /// Every worker gathers [`GATHER_PER_FRAME`] on average; past two workers a
 /// patch (eight patches a base) the extra ones gather half as much, and
 /// each finished refinery takes three workers to gas. Deaths, scouting and
-/// distance mining are not known: an estimate, until the game engine
+/// distance mining are not known: an estimate, until our own game engine
 /// simulator replaces it.
 #[derive(Clone)]
 struct Economy {

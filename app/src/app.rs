@@ -519,7 +519,7 @@ impl App {
             return;
         }
         self.docs.remove(i);
-        // As in Visual Studio, the tab to the left takes its place.
+        // The tab to the left takes its place.
         self.active = i.saturating_sub(1).min(self.docs.len().saturating_sub(1));
         self.load_view_state();
         if self.docs.is_empty() {
@@ -1627,7 +1627,7 @@ impl App {
             Hit::Row(r) => {
                 self.focus = Focus::Tree;
                 self.explorer.select_row(r);
-                // A click on a folder opens or closes it, as in Visual Studio Code.
+                // A click on a folder opens or closes it.
                 if let Some(n) = self.explorer.selected
                     && self.explorer.node(n).kind == Kind::Folder
                 {

@@ -1,5 +1,5 @@
 // Build Order Studio key service: proposals to Build Order Base from
-// contributors without a GitHub account (docs/MAINTENANCE.md, stage 6).
+// contributors without a GitHub account.
 //
 //   POST /propose            a proposal sent with a key -> pull request
 //   GET  /proposals?key=…    the proposals sent with that key and their state

@@ -1,5 +1,5 @@
-//! Proposals with a key, for contributors without a GitHub account (see
-//! `docs/MAINTENANCE.md`, stage 6). The maintainer gives a code
+//! Proposals with a key, for contributors without a GitHub account.
+//! The maintainer gives a code
 //! `KEY@service-address`; the key service (`worker/`) checks the files and
 //! opens the pull request with a bot account, naming the contributor.
 

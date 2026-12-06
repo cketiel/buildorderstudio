@@ -55,7 +55,7 @@ está en la [hoja de ruta](#hoja-de-ruta).
   0:00 sin dejar hueco antes de la primera orden, marca cada minuto con una línea discontinua e indica
   en el eje el momento exacto de cada orden, con el tiempo de juego y el fotograma: `0:50 (1197)`.
 - **Columnas separadas**, una por jugador (también para partidas de más de dos jugadores).
-- **Un espacio de trabajo al estilo de Visual Studio**: un explorador de archivos que abre la carpeta de
+- **Un espacio de trabajo organizado y claro**, con cada tarea en un lugar fijo: un explorador de archivos que abre la carpeta de
   replays de StarCraft (esté donde esté tu carpeta Documentos, también en OneDrive), los detalles del
   replay seleccionado con un botón **Abrir en el visor**, una barra lateral que se puede redimensionar y
   ocultar, una pestaña por cada replay abierto y una página de inicio con los archivos recientes.
@@ -71,7 +71,7 @@ está en la [hoja de ruta](#hoja-de-ruta).
   edificio admite 5 órdenes, pagadas al entrar; el suministro solo se comprueba para la que se fabrica.
   Minerales y gas se estiman a partir de los obreros. Junto a un paso, «#7 en cola 0:24» dice cuándo
   entró la siguiente unidad, y un edificio protoss o terran muestra su clic (el obrero camina 0,8 s, por
-  convenio). Ver → Mostrar colas y clics. Los tiempos son estimados hasta que exista el simulador del motor.
+  convenio). Ver → Mostrar colas y clics. Los tiempos son estimados hasta que esté listo nuestro propio simulador del motor del juego.
 - **Exploración**: un paso propio para el obrero que sale a explorar, leído de las selecciones y los
   clics derechos del replay. Sin tarjeta: el obrero en un círculo discontinuo y «Explorar · 1:20 (1916)»
   en una píldora discontinua, en un lugar propio para no tapar ninguna tarjeta, unido a su momento en el
@@ -95,8 +95,7 @@ está en la [hoja de ruta](#hoja-de-ruta).
   abren en su propia pestaña como los replays. Por defecto se guardan en tu biblioteca,
   `Documentos\Build Order Studio\Build orders`, que el explorador muestra debajo de la carpeta de replays. El
   formato está descrito en [docs/FILE-FORMATS.md](docs/FILE-FORMATS.md) (en inglés).
-- **Un editor de build orders**, como la ventana Propiedades de Visual Studio: junto a un `.bo` abierto,
-  un panel con tres pestañas. **Pasos**, abierta por defecto, tiene los jugadores, el paso seleccionado
+- **Un editor de build orders**: junto a un `.bo` abierto, un panel con tres pestañas. **Pasos**, abierta por defecto, tiene los jugadores, el paso seleccionado
   como una ficha (su icono grande, del color del jugador, junto a su momento, suministro y nota) y una
   paleta con las unidades, edificios e investigaciones de la raza; al hacer clic en un elemento se añade
   tras el paso seleccionado. **Propiedades** tiene el título, el enfrentamiento, las etiquetas y las
@@ -390,12 +389,11 @@ cargo test --workspace
 - [x] Cambiar un id en todas partes desde el panel del editor
 - [ ] Referencias a partidas profesionales en cada variante
 - [ ] Guía de estrategias basada en build orders
-- [ ] Colas de producción: cuándo se encargó cada orden y cuándo empezó de verdad
+- [x] Colas de producción: cuándo se encargó cada orden y cuándo empezó de verdad
 - [ ] Analizador de replays: qué build order se intentó, los errores con su tiempo, una precisión y un ELO aproximado
 - [ ] Modo entrenador: analizar los últimos replays de un jugador, sugerir build orders y las habilidades a mejorar
 - [ ] Simulación del árbol de variantes en la línea de tiempo, con minerales, gas, suministro y colas
-- [ ] Simulador del motor del juego en Rust: replays exactos, en lugar de las estimaciones de hoy
-- [ ] Tras el motor: corregir los tiempos de los obreros de todos los build orders de la base de datos (hechos antes del modelo de colas) y añadir la exploración con obrero de cada uno, según su referencia de Liquipedia y su ayuda
+- [ ] Simulador propio del motor del juego en Rust: tiempos exactos en los replays, en lugar de las estimaciones de hoy
 
 La hoja de ruta marca una dirección, no un compromiso: puede cambiar a medida que madure el diseño.
 

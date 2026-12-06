@@ -285,7 +285,7 @@ pub static CATALOG: Catalog = Catalog {
     editor_replay: "REPLAY",
     editor_replay_text: "A replay is the record of a game, so it cannot be changed here: editing it would corrupt the original data.\n\nTo edit a player's build order, save it as a .bo file with “Save as build order…” at the top right. The copy can be changed, and says so as soon as it is.
 
-Times are estimated: a replay records clicks, not the game. Minerals are worked out from the workers, so when production started and when a worker went scouting are close, not exact. They will be exact once the game engine simulator arrives.",
+Times are estimated: a replay records clicks, not the game. Minerals are worked out from the workers, so when production started and when a worker went scouting are close, not exact. They will be exact once our own game engine simulator is in place.",
     editor_bad_supply: "Write the supply as used/available, for example 12/17, or leave it empty to work it out from the steps",
     supply_differs: "The steps give {0}",
     supply_over: "Needs more supply than there is",

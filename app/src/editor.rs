@@ -1,5 +1,5 @@
 //! The build order editor: a panel at the right of the viewer, shown for
-//! `.bo` documents, in the manner of Visual Studio's Properties window.
+//! `.bo` documents.
 //!
 //! From top to bottom it holds where the build order comes from, its own
 //! fields (title, matchup, tags, notes), the selected step (time, supply and

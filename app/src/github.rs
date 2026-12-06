@@ -1,5 +1,5 @@
 //! GitHub sign-in (device flow) and proposals to the official database by
-//! pull request (see `docs/MAINTENANCE.md`, stage 5). The client id is
+//! pull request. The client id is
 //! public; the user's token is kept in the Windows Credential Manager.
 
 use std::time::Duration;

@@ -285,7 +285,7 @@ pub static CATALOG: Catalog = Catalog {
     editor_replay: "REPLAY",
     editor_replay_text: "Un replay es el registro de una partida, así que aquí no se puede cambiar: editarlo corrompería los datos originales.\n\nPara editar el build order de un jugador, guárdalo como archivo .bo con «Guardar como build order…», arriba a la derecha. La copia sí se puede cambiar, y lo indica en cuanto se cambia.
 
-Los tiempos son estimados: un replay registra clics, no la partida. Los minerales se calculan a partir de los obreros, así que cuándo empezó la producción y cuándo salió el explorador son aproximados, no exactos. Serán exactos cuando llegue el simulador del motor del juego.",
+Los tiempos son estimados: un replay registra clics, no la partida. Los minerales se calculan a partir de los obreros, así que cuándo empezó la producción y cuándo salió el explorador son aproximados, no exactos. Serán exactos cuando esté listo nuestro propio simulador del motor del juego.",
     editor_bad_supply: "Escribe el suministro como usado/disponible, por ejemplo 12/17, o déjalo vacío para calcularlo con los pasos",
     supply_differs: "Según los pasos: {0}",
     supply_over: "Necesita más suministro del que hay",

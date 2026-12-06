@@ -1,7 +1,7 @@
 //! The file explorer of the side bar: a tree of folders with the files the
 //! application opens (replays, build orders and studies).
 //!
-//! It has one or more roots, like Visual Studio's folder view: the replays
+//! It has one or more roots: the replays
 //! folder first, then the user's library once it exists.
 //!
 //! Folders are read when they are first expanded, and read again on

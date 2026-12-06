@@ -1,5 +1,5 @@
 //! Three-way merge of text files by lines: a contributor's changes put over a
-//! newer version of the same file (see `docs/MAINTENANCE.md`, stage 5). Lines
+//! newer version of the same file. Lines
 //! changed by only one side are taken from it; where both changed the same
 //! lines differently, `choose` decides.
 

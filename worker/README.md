@@ -1,8 +1,7 @@
 # Key service
 
 A Cloudflare Worker that lets a contributor without a GitHub account propose to
-[Build Order Base](https://github.com/cketiel/buildorderbase) with a key given by the owner
-(see [MAINTENANCE.md](../docs/MAINTENANCE.md), stage 6).
+[Build Order Base](https://github.com/cketiel/buildorderbase) with a key given by a maintainer
 
 - `POST /propose` takes a proposal and a key. It checks the key and runs the one-file rules of
   `check.py`: only `builds/**.bo` and `help/<lang>/builds/*.md`, at most 20 files of 200 KB, and

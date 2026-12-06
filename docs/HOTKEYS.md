@@ -6,12 +6,10 @@ The default English hotkeys of StarCraft: Brood War, as the print view shows the
 
 The game's own string table, `rez\stat_txt.tbl`. Each button string starts with its hotkey: in `m<1>Train <3>M<1>arine<0>` the key is `m`. The format is documented in [PyMS, TBL.md](https://github.com/poiuyqwert/PyMS/blob/master/Help/Files/TBL.md).
 
-Two public dumps of the table were compared on 2026-12-06:
+Two public dumps of the table were compared:
 
 - [chenyur/patch_rt.SC2 `original/stat_txt.txt`](https://github.com/chenyur/patch_rt.SC2/blob/master/original/stat_txt.txt): the reference.
 - [JasperGeurtz/JSFMPQ `src/test/resources/strings.txt`](https://github.com/JasperGeurtz/JSFMPQ/blob/master/src/test/resources/strings.txt): it matches except for 3 test edits (Hatchery, Creep Colony and Extractor changed to Q/W/E).
-
-Liquipedia and the StarCraft Fandom wiki refuse automated reads. If you have the game installed, its `stat_txt` is the final word.
 
 What the table does not say: which structures sit on the basic (`B`) or advanced (`V`) build menu. That split follows the game's build menus, as listed below.
 

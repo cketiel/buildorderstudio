@@ -24,8 +24,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   at the click. A building's queue holds 5 orders, paid on entering; supply is
   checked only for the order in production. Minerals and gas are estimated from the workers, so
   orders the player could not pay for are shown as turned down. Marks beside a step show when the
-  next unit entered the queue ("#7 queued 0:24") and a building's click (start = click + 0.8 s, by
-  convention). View → Show queues and clicks. The times are estimates until the engine simulator.
+  next unit entered the queue ("#7 queued 0:24") and a building's click (start = click + 0.8 s, the walk of
+  a nearby worker). View → Show queues and clicks. The times are estimates.
 - **Scouting**: a step of its own (`Scouting` in `.bo` files), the first time each player sent a
   worker to scout, detected from selections, hotkey groups and right clicks. No card: the worker in a
   dashed ring and "Scout · 1:20 (1916)", in a place of its own so it covers no card, joined to its
@@ -52,8 +52,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   time per building (also `buildorderstudio --retime`). It knows the tech requirements of Terran mech and air
   (Vulture, Wraith, Dropship, Valkyrie, Irradiate, Charon Boosters, vehicle upgrades).
 - `.bo` files hold their help in Markdown (`[help <lang>]` sections) and their credits
-  (`contributor = name | what | date | link`), kept on save. The editor for them comes next
-  ([MAINTENANCE.md](docs/MAINTENANCE.md)).
+  (`contributor = name | what | date | link`), kept on save.
 - Proposal files (`.bop`): changes to the official database packed for contributors without GitHub,
   with `buildorderstudio --export-proposal` and `--import-proposal` (checks every path and build order;
   `--dry-run` lists the changes), and in the **Database** menu: **Export proposal…** and **Import
@@ -97,7 +96,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Build Order Base has its first release, **2026.12.05** (142 build orders): **Database → Download or
   update the official database** installs it and the Database panel shows it; proposals made from it
   carry that version, which is what changes are merged against.
-- Key service (`worker/`): a Cloudflare Worker for contributors without a GitHub account. The owner
+- Key service (`worker/`): a Cloudflare Worker for contributors without a GitHub account. A maintainer
   creates, suspends and revokes keys on its `/admin` page; **Database → Propose with a key…** sends the
   open build order with one, and the service checks the files and opens the pull request with a bot
   account, naming the contributor. **My proposals…** also lists the proposals sent with a key.
@@ -197,7 +196,7 @@ First version.
 - Optional duration bars from each order to its estimated completion (`D`), and the duration in the
   order details.
 - Shortcuts `Ctrl+W` (close), `F1` (list of shortcuts) and `F10` or `Alt` + letter (menus).
-- A workspace in the manner of Visual Studio: activity bar, a file explorer on StarCraft's replays
+- An organised workspace: activity bar, a file explorer on StarCraft's replays
   folder (found through Windows, OneDrive included, and changeable from the File menu), details of the
   selected replay with **Open in viewer** and **Open in a new window**, a resizable side bar that hides
   with `Ctrl+B`, one tab per open replay (`Ctrl+Tab`, middle click to close) and a start page with

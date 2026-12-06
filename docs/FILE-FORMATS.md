@@ -1,9 +1,5 @@
 # File formats and workspace
 
-> **Status:** `.bo` version 1 is implemented: Build Order Studio saves a player's build order from a replay
-> (**File → Save as…**), opens `.bo` files in a tab, edits them and creates them from scratch. Studies
-> (`.bos`) and variations work too.
-
 Build Order Studio works with three kinds of files:
 
 | Extension | What it is | Build Order Studio |
@@ -14,16 +10,17 @@ Build Order Studio works with three kinds of files:
 
 ## How the window is organised
 
-The window follows Visual Studio (the IDE, not Visual Studio Code), with a few ideas from VS Code:
+The window keeps every task in a fixed place, so the work stays organised and the build order being read
+has as much room as it needs:
 
-| Area | Visual Studio | Build Order Studio |
-| --- | --- | --- |
-| Activity bar, far left | VS Code's activity bar | Explorer and Study buttons; clicking the active one hides the side bar |
-| Side bar, resizable | Solution Explorer, with its **Folder view** and **Solution view** | **Explorer**: folders and files on disk. **Study**: the open study's tree |
-| Details below the tree | Properties window | The selected file: map, matchup, length, date, players, and **Open in viewer** |
-| Document tabs | Editor tabs | One tab per open replay or build order; `Ctrl+Tab` switches, middle click closes |
-| Start page | Start window | Recent files and the first actions: open a replay, browse the replays folder, new build order, studies |
-| Status bar | Status bar | Hints, notices and timings |
+| Area | What it holds |
+| --- | --- |
+| Activity bar, far left | Explorer and Study buttons; clicking the active one hides the side bar |
+| Side bar, resizable | **Explorer**: folders and files on disk. **Study**: the open study's tree |
+| Details below the tree | The selected file: map, matchup, length, date, players, and **Open in viewer** |
+| Document tabs | One tab per open replay or build order; `Ctrl+Tab` switches, middle click closes |
+| Start page | Recent files and the first actions: open a replay, browse the replays folder, new build order, studies |
+| Status bar | Hints, notices and timings |
 
 The splitter between the side bar and the viewer can be dragged, and `Ctrl+B` hides or shows the side
 bar: wide to look for files, narrow or hidden to read a build order. Its width, its visibility and the
@@ -45,18 +42,11 @@ name, and also when Documents lives in OneDrive or on another drive. **File → 
 folder…** picks another one, which is remembered. The tree is read again with `F5` and whenever the
 window comes back to the front, so a game just played shows up at once.
 
-## Why a study works like a Visual Studio solution
+## How a study keeps its build orders
 
-Two designs were weighed:
-
-1. **One file holding everything**, like a `.docx` or a `.zip`. Easy to send, but a build order could not
-   belong to two studies or be shared on its own, every change would rewrite the whole file, and
-   version control would see one opaque blob.
-2. **A manifest that refers to separate files**, like a `.sln` that lists `.csproj` files. Every build
-   order is a file of its own, usable alone and in several studies, and changes stay small. Its weak
-   point is that references break when files move.
-
-Build Order Studio takes the second design and removes its weak point with four rules:
+A study is a manifest that refers to separate files. Every build order is a file of its own, usable
+alone and in several studies, and a change touches only the file that changed, so version control shows
+small, readable differences. Four rules keep the references from breaking:
 
 - **The study keeps its build orders next to it.** `PvZ repertoire.bos` lives beside a folder of the same
   name, `PvZ repertoire\`, and refers to the files in it by relative paths. Moving, copying or zipping the
@@ -65,8 +55,6 @@ Build Order Studio takes the second design and removes its weak point with four 
   an explicit choice, shown with a link icon.
 - **Folders inside a study are real folders** inside that one (`PvZ repertoire\PvZ\`), so saving a
   build order into a study is saving it into a folder, and the study can be browsed in Windows Explorer.
-  Studies made before this keep working: their copies are moved into their folders the next time the
-  study is saved.
 - **One file for sharing**: *Export study* packs the `.bos` and its folder into a single `.bosz` (a zip
   file), and *Import* unpacks it. A reference that cannot be found shows greyed out, with *Locate…*.
 
@@ -164,7 +152,8 @@ opponent-color = red
 - **Help**: `[help <lang>]` sections hold the explanation of the build order in Markdown, one per
   language code (`[help es]`, `[help en]`), after the variations. Blank lines and headings are kept as
   written; a line starting with `[` is written `\[` so it is not read as a section head. The official
-  database keeps its help in `help/<lang>/builds/<id>.md` instead (see [MAINTENANCE.md](MAINTENANCE.md)).
+  database keeps its help in `help/<lang>/builds/<id>.md` instead, so each language is translated on
+  its own.
 - **Credits**: `contributor = name | what | YYYY-MM-DD | link` (the link is optional), one line per person who wrote or improved the
   build order, the original author first.
 
@@ -225,12 +214,3 @@ replay = ../Replays/Krasnov - Apolo - 1.rep
 - `[folder "a/b"]` declares a folder (also a folder on disk inside the study's own one); the order of the lines is the order shown in the tree.
 - Paths are relative to the `.bos` file. A study can also refer to replays, the professional games each
   line comes from.
-
-## Order of work
-
-1. ✅ Save a player's build order from a replay as `.bo` (**File → Save as…**), and open `.bo` files in
-   a tab.
-2. ✅ Edit a build order (steps, notes) and create one from scratch.
-3. ✅ Studies: create, open, add build orders, virtual folders; the Study panel shows the tree.
-4. ✅ Export and import `.bosz`; missing references show greyed out (*Locate…* is still to come).
-5. ✅ Variations, anchors and **Recalculate times**.

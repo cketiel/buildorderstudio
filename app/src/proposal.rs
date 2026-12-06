@@ -1,5 +1,5 @@
 //! Proposal files (`.bop`): changes to the official database packed in a zip,
-//! for contributors without GitHub (plan B in docs/CONTRIBUTION-PROCESS.md).
+//! for contributors without GitHub.
 //!
 //! The archive holds `proposal.txt` (who, why, against which release), an
 //! optional `deleted.txt` (one repository path per line) and every changed file

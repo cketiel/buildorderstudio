@@ -1,5 +1,5 @@
 //! Correction suggestions for a line of a build order, from the replays that
-//! follow it (see `docs/MAINTENANCE.md`, stage 4): times, missing and rare
+//! follow it: times, missing and rare
 //! steps, changes of order and ways of leaving the line that repeat.
 
 use std::collections::HashMap;

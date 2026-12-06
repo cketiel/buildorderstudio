@@ -54,7 +54,7 @@ link each line to the professional games that played it. See the [roadmap](#road
   0:00 with no empty space before the first order, marks every minute with a dashed line, and shows
   each order's exact moment on the axis as game time and frame, such as `0:50 (1197)`.
 - **Separate columns**, one per player (also for games with more than two players).
-- **A workspace in the manner of Visual Studio**: a file explorer that opens on StarCraft's replays
+- **An organised, clear workspace**, with every task in a fixed place: a file explorer that opens on StarCraft's replays
   folder (wherever Windows keeps your Documents, OneDrive included), the details of the selected replay
   with an **Open in viewer** button, a resizable side bar that can be hidden, one tab per open replay
   and a start page with the recent files.
@@ -69,7 +69,7 @@ link each line to the professional games that played it. See the [roadmap](#road
   orders, paid on entering; supply is checked only for the one in production. Minerals and gas are
   estimated from the workers. Beside a step, "#7 queued 0:24" says when the next unit entered the
   queue, and a Protoss or Terran building shows its click (the worker walks 0.8 s, by convention).
-  View → Show queues and clicks. Times are estimates until the engine simulator exists.
+  View → Show queues and clicks. Times are estimates until our own game engine simulator is in place.
 - **Scouting**: a step of its own for the worker sent to scout, read from the replay's selections and
   right clicks. No card: the worker in a dashed ring and "Scout · 1:20 (1916)" in a dashed pill, in a
   place of its own so it covers no card, joined to its moment on the axis by a dashed line. On paper
@@ -91,8 +91,7 @@ link each line to the professional games that played it. See the [roadmap](#road
   study or your database. `.bo` files open in their own tab like replays.
   They are saved by default in your library, `Documents\Build Order Studio\Build orders`, which the explorer
   shows below the replays folder. The format is described in [docs/FILE-FORMATS.md](docs/FILE-FORMATS.md).
-- **A build order editor**, in the manner of Visual Studio's Properties window: next to an open `.bo`, a
-  panel with three tabs. **Steps**, open by default, holds the players, the selected step as a card (its
+- **A build order editor**: next to an open `.bo`, a panel with three tabs. **Steps**, open by default, holds the players, the selected step as a card (its
   icon large, in the player's colour, beside its time, supply and note) and a palette with the race's
   units, buildings and research; clicking an item adds it after the selected step. **Properties** holds
   the title, matchup, tags and notes, the database's keys (type, difficulty and era are chosen from a
@@ -376,12 +375,11 @@ cargo test --workspace
 - [x] Changing an id everywhere from the editor panel
 - [ ] References to professional games in each variation
 - [ ] Strategy guide based on build orders
-- [ ] Production queues: when each order was queued and when it really started
+- [x] Production queues: when each order was queued and when it really started
 - [ ] Replay analyzer: which build order was attempted, mistakes with their time, a precision score and an approximate rating
 - [ ] Coach mode: analyse a player's recent replays, suggest build orders and the skills to work on
 - [ ] Timeline simulation of the variant tree, with minerals, gas, supply and queues
-- [ ] Game engine simulator in Rust: exact replays, replacing today's estimates
-- [ ] After the engine: fix the worker times of every build order in the database (made before the queue model) and add each build's worker scout, from its Liquipedia reference and help
+- [ ] Our own game engine simulator in Rust: exact times in replays, replacing today's estimates
 
 The roadmap is a direction, not a promise: items change as the design matures.
 

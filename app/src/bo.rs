@@ -207,7 +207,7 @@ pub struct SupplyWarning {
 }
 
 /// Someone credited on a build order: `contributor = name | what | date | link`.
-// The editor (stage 2 of docs/MAINTENANCE.md) is its first user.
+// The editor panel is its first user.
 #[allow(dead_code)]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Contributor {

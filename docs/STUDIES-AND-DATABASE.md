@@ -1,7 +1,6 @@
 # Studies and build order databases
 
-> Status: implemented (steps 1–5 of the order of work below); unit counters and folder editing in the
-> panel are still to come. It extends the `.bos` design in [FILE-FORMATS.md](FILE-FORMATS.md).
+It extends the `.bos` design in [FILE-FORMATS.md](FILE-FORMATS.md).
 
 ## Two collections, two purposes
 
@@ -76,8 +75,7 @@ the reverse.
   build order gets an edited copy in their local database (`origin = edited`, `from = …`), the same idea as
   the replay → edited `.bo` rule.
 
-Anyone can publish a database the same way the official one is published, so community databases come
-for free later (**Add database from GitHub…**, `owner/repo`).
+Anyone can publish a database the same way the official one is published.
 
 ## Distribution through GitHub
 
@@ -97,8 +95,7 @@ can be updated without a new app release.
 The app refuses a database whose first line has a newer major version than it understands and asks the
 user to update the app.
 
-Implementation note: HTTP through WinHTTP from the `windows` crate (a new feature, no new library), and
-zip reading with our own code over `miniz_oxide`, which is already a dependency.
+HTTP goes through WinHTTP from the `windows` crate, and zip reading is our own code over `miniz_oxide`.
 
 ## Suggesting a build order for the official database
 
@@ -136,12 +133,3 @@ Unit counters are not build orders and do not belong in `.bo` files. They come i
 2. **Curated** advice in the database, `units.txt`: `hydralisk > zealot`, with a short note and a source.
 
 The help section shows both, and a build order step can show the counters of the unit it makes.
-
-## Order of work
-
-1. Studies: create, open, save, add build orders (copy), virtual folders, the Study panel (already planned).
-2. Database folder format, a local database, the database view with search and filters.
-3. Create the `buildorderbase` repository with the format, CI checks and the first build orders.
-4. Download and update the official database from the app.
-5. Suggest a build order (issue form).
-6. Unit counters.

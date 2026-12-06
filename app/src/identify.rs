@@ -1,5 +1,5 @@
 //! Replay identifier: which build order (and which line of it) each player of
-//! each replay followed (see `docs/MAINTENANCE.md`, stage 3).
+//! each replay followed.
 //!
 //! The orders of the first minutes are aligned with every line of every build
 //! order of the matchup: an edit distance over the items in order, where a

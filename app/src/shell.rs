@@ -1,4 +1,4 @@
-//! The window around the viewer, in the manner of Visual Studio: menu bar,
+//! The window around the viewer: menu bar,
 //! activity bar, side bar (file explorer or study, with the details of the
 //! selected file), a splitter to resize it, document tabs, the start page
 //! when nothing is open, and the status bar.
@@ -888,7 +888,7 @@ fn paint_tabs(p: &Painter, g: &Gfx, st: &State) {
             rect(tab.left + 32.0, tab.top, close.left - 4.0, tab.bottom),
             rgba(if active { TEXT } else { MUTED }, 1.0),
         );
-        // As in Visual Studio, the close button shows on the active tab and
+        // The close button shows on the active tab and
         // on the one under the pointer.
         if active || hovered {
             let on = st.hover == Some(Hit::TabClose(i));

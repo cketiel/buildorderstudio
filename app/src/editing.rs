@@ -335,7 +335,13 @@ impl App {
                 (name, p.race(), crate::view::pcolor(&d.bo, i))
             })
             .collect();
-        editor::PaletteContext { at, avail, players, tint: crate::view::pcolor(&d.bo, d.side.min(d.bo.players.len().saturating_sub(1))) }
+        editor::PaletteContext {
+            at,
+            avail,
+            players,
+            tint: crate::view::pcolor(&d.bo, d.side.min(d.bo.players.len().saturating_sub(1))),
+            worker: rep_core::data::worker(race),
+        }
     }
 
     /// Frame a step added now would get: a second after the selected step,
@@ -573,6 +579,7 @@ impl App {
             Item::Unit(_) => &mut o.units,
             Item::Building(_) => &mut o.buildings,
             Item::Tech(_) | Item::Upgrade(_) => &mut o.research,
+            Item::Scout => &mut o.scouting,
         };
         if !*shown {
             *shown = true;
@@ -988,7 +995,7 @@ impl App {
         let Some(d) = self.bo_doc() else { return };
         let ctx = Self::palette_context(d, self.editor.group);
         let Some(&(_, a)) = ctx.avail.iter().find(|(i, _)| *i == item) else { return self.add_step(item) };
-        let name = bo::item_name(item, 0);
+        let name = s::item_label(item, 0);
         match a {
             Availability::Ready => self.add_step(item),
             Availability::Wait { at, .. } => {

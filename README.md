@@ -65,6 +65,18 @@ link each line to the professional games that played it. See the [roadmap](#road
 - **Durations** on demand, in the colour of the kind of item: a dashed line while it is being made and a
   diamond where it is done. A cancelled or lost order shows its full planned time, an ✕ where it stopped
   and the rest in grey.
+- **Production queues**: a step is placed when production really starts. A building's queue holds 5
+  orders, paid on entering; supply is checked only for the one in production. Minerals and gas are
+  estimated from the workers. Beside a step, "#7 queued 0:24" says when the next unit entered the
+  queue, and a Protoss or Terran building shows its click (the worker walks 0.8 s, by convention).
+  View → Show queues and clicks. Times are estimates until the engine simulator exists.
+- **Scouting**: a step of its own for the worker sent to scout, read from the replay's selections and
+  right clicks. No card: the worker in a dashed ring and "Scout · 1:20 (1916)" in a dashed pill, in a
+  place of its own so it covers no card, joined to its moment on the axis by a dashed line. On paper
+  the time takes the supply's place between dashed rules. In the editor it is the last cell of the
+  Units palette, and is moved, edited and deleted like any step. View → Show scouting.
+- Queue marks name the unit ("#9 Zealot queued 2:10"), for Nexus and Gateways alike, and a building's
+  click gives its frame ("click 1:18 (1882)").
 - **Lost buildings**: a building placed again on the same spot shows the first one was destroyed; it
   stays, dimmed, with when it was gone by.
 - **Filters** for workers (hidden by default), units, buildings, research, cancelled orders and failed
@@ -364,6 +376,12 @@ cargo test --workspace
 - [x] Changing an id everywhere from the editor panel
 - [ ] References to professional games in each variation
 - [ ] Strategy guide based on build orders
+- [ ] Production queues: when each order was queued and when it really started
+- [ ] Replay analyzer: which build order was attempted, mistakes with their time, a precision score and an approximate rating
+- [ ] Coach mode: analyse a player's recent replays, suggest build orders and the skills to work on
+- [ ] Timeline simulation of the variant tree, with minerals, gas, supply and queues
+- [ ] Game engine simulator in Rust: exact replays, replacing today's estimates
+- [ ] After the engine: fix the worker times of every build order in the database (made before the queue model) and add each build's worker scout, from its Liquipedia reference and help
 
 The roadmap is a direction, not a promise: items change as the design matures.
 

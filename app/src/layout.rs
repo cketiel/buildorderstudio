@@ -91,6 +91,8 @@ pub enum Category {
     Unit,
     Building,
     Research,
+    /// A worker sent to scout: drawn as a dashed ring, not a card.
+    Scout,
 }
 
 /// Category of an event; `worker` is the player's worker unit ID.
@@ -100,6 +102,7 @@ pub fn category(e: &Event, worker: u16) -> Category {
         Item::Unit(_) => Category::Unit,
         Item::Building(_) => Category::Building,
         Item::Tech(_) | Item::Upgrade(_) => Category::Research,
+        Item::Scout => Category::Scout,
     }
 }
 
@@ -119,6 +122,11 @@ pub struct Options {
     pub failed: bool,
     /// Show how long each item takes, next to the axis.
     pub durations: bool,
+    /// Marks beside the steps: when the next unit entered the production
+    /// queue, and the click of a building (before the worker got there).
+    pub queues: bool,
+    /// When a worker was sent to scout: a special step on the axis.
+    pub scouting: bool,
     /// Time limit in game seconds (0 = no limit).
     pub time_limit: u32,
     /// Only the first steps of each player (0 = all). Never set together
@@ -142,6 +150,8 @@ impl Default for Options {
             cancelled: false,
             failed: false,
             durations: false,
+            queues: true,
+            scouting: true,
             time_limit: 0,
             step_limit: 0,
             zoom: 1.0,
@@ -158,7 +168,7 @@ impl Options {
         let status_ok = match e.status {
             Status::Ok | Status::Lost => true,
             Status::Cancelled => self.cancelled,
-            Status::Rejected | Status::SupplyBlocked | Status::Impossible => self.failed,
+            Status::Rejected | Status::SupplyBlocked | Status::NoResources | Status::Impossible => self.failed,
         };
         let in_time = self.time_limit == 0 || e.frame <= self.time_limit * 1000 / MS_PER_FRAME;
         let cat = match category(e, worker) {
@@ -166,6 +176,7 @@ impl Options {
             Category::Unit => self.units,
             Category::Building => self.buildings,
             Category::Research => self.research,
+            Category::Scout => self.scouting,
         };
         status_ok && in_time && cat
     }
@@ -231,7 +242,7 @@ const REPEAT_FRAMES: u32 = 72;
 
 /// The order did not go through: the game turned it down.
 pub fn failed(status: Status) -> bool {
-    matches!(status, Status::Rejected | Status::SupplyBlocked | Status::Impossible)
+    matches!(status, Status::Rejected | Status::SupplyBlocked | Status::NoResources | Status::Impossible)
 }
 
 /// Side or column a card sits in.

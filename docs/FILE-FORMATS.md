@@ -132,6 +132,9 @@ opponent-color = red
   (`Protoss Ground Weapons 2`). Completion times are not stored: they come from the game's
   production times. Saving from a replay keeps every order, with what happened to it, so the file shows
   the same as the replay.
+- **Scouting** is a step of its own, written `Scouting` (not `Scout`, a Protoss unit): a worker sent to
+  scout at that moment. It costs nothing and takes no supply: `1:20   1916   9/17   Scouting`. It is
+  not the `scout` header key, which is a note on when and what to scout.
 - **Anchors**: a step written by hand can wait for something, written after its item:
   `@done(Spawning Pool)` (until it finishes), `@pct(50 Lair)` (until it is half done), `@gas(100)` and
   `@min(300)` (until the player holds that much). **Edit → Recalculate times** uses them.

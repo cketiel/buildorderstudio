@@ -864,6 +864,8 @@ impl BoFile {
             .iter()
             .map(|s| Event {
                 frame: s.frame,
+                order_frame: s.frame,
+                slot: 0,
                 done_frame: s.frame + build_time(s.item, s.level),
                 item: s.item,
                 source: source_of(s.item, race),
@@ -884,7 +886,7 @@ impl BoFile {
             name: name.to_owned(),
             color: self.color,
         };
-        PlayerBuild { player, events, left_frame: None }
+        PlayerBuild { player, events, left_frame: None, }
     }
 }
 
@@ -1089,6 +1091,7 @@ fn status_tag(status: Status, end: Option<u32>) -> Option<String> {
         Status::Lost => Some(at("lost")),
         Status::Rejected => Some("rejected".into()),
         Status::SupplyBlocked => Some("supply blocked".into()),
+        Status::NoResources => Some("no resources".into()),
         Status::Impossible => Some("impossible".into()),
     }
 }
@@ -1104,11 +1107,15 @@ fn parse_status_tag(tag: &str) -> Option<(Status, Option<u32>)> {
         "lost" => Status::Lost,
         "rejected" => Status::Rejected,
         "supply blocked" => Status::SupplyBlocked,
+        "no resources" => Status::NoResources,
         "impossible" => Status::Impossible,
         _ => return None,
     };
     Some((status, frame))
 }
+
+/// Name of the scouting step in files ("Scout" is a Protoss unit).
+pub const SCOUTING: &str = "Scouting";
 
 /// Name of an item as written in the file: the game's English name, with the
 /// level after an upgrade's ("Protoss Ground Weapons 2").
@@ -1117,6 +1124,7 @@ pub fn item_name(item: Item, level: u8) -> String {
         Item::Unit(id) | Item::Building(id) => data::unit(id).map_or("?", |d| d.name),
         Item::Tech(id) => data::tech(id).map_or("?", |d| d.name),
         Item::Upgrade(id) => data::upgrade(id).map_or("?", |d| d.name),
+        Item::Scout => SCOUTING,
     };
     if matches!(item, Item::Upgrade(_)) && level > 0 { format!("{name} {level}") } else { name.to_owned() }
 }
@@ -1124,6 +1132,9 @@ pub fn item_name(item: Item, level: u8) -> String {
 /// The item a name stands for (see [`item_name`]); letter case does not matter.
 pub fn item_from_name(name: &str) -> Option<(Item, u8)> {
     let name = name.trim();
+    if name.eq_ignore_ascii_case(SCOUTING) {
+        return Some((Item::Scout, 0));
+    }
     if let Some(d) = data::UNITS.iter().find(|d| d.name.eq_ignore_ascii_case(name)) {
         let item = if d.kind == Kind::Building { Item::Building(d.id) } else { Item::Unit(d.id) };
         return Some((item, 0));
@@ -1147,6 +1158,7 @@ fn item_race(item: Item) -> Option<Race> {
         Item::Unit(id) | Item::Building(id) => data::unit(id).map(|d| d.race),
         Item::Tech(id) => data::tech(id).map(|d| d.race),
         Item::Upgrade(id) => data::upgrade(id).map(|d| d.race),
+        Item::Scout => None,
     }
 }
 
@@ -1156,6 +1168,7 @@ pub fn build_time(item: Item, level: u8) -> u32 {
         Item::Unit(id) | Item::Building(id) => data::unit(id).map_or(0, |d| d.time),
         Item::Tech(id) => data::tech(id).map_or(0, |d| d.time),
         Item::Upgrade(id) => data::upgrade(id).map_or(0, |d| d.time_at(level)),
+        Item::Scout => 0,
     }) as u32
 }
 
@@ -1165,6 +1178,7 @@ fn source_of(item: Item, race: Race) -> Source {
     const BUILDING_MORPHS: [u16; 5] = [132, 133, 137, 144, 146];
     match item {
         Item::Tech(_) | Item::Upgrade(_) => Source::Research,
+        Item::Scout => Source::Scout,
         Item::Building(id) if BUILDING_MORPHS.contains(&id) => Source::BuildingMorph,
         Item::Building(_) => Source::Build,
         // Archon and Dark Archon.

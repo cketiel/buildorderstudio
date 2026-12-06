@@ -397,15 +397,19 @@ pub struct PaletteContext {
     pub players: Vec<(String, Race, u32)>,
     /// Colour of the player being edited.
     pub tint: u32,
+    /// Worker of the player being edited (the scouting step's icon).
+    pub worker: u16,
 }
 
 /// Items of a race in a group of the palette, in the order of the tables.
 pub fn palette(race: Race, group: Group) -> Vec<Item> {
     match group {
+        // The last cell is the worker sent to scout, a step of its own.
         Group::Units => data::UNITS
             .iter()
             .filter(|d| d.race == race && d.kind == Kind::Unit && !NOT_ORDERED.contains(&d.id))
             .map(|d| Item::Unit(d.id))
+            .chain(std::iter::once(Item::Scout))
             .collect(),
         Group::Buildings => {
             data::UNITS.iter().filter(|d| d.race == race && d.kind == Kind::Building).map(|d| Item::Building(d.id)).collect()
@@ -595,7 +599,7 @@ fn layout_steps(r: &mut Rects, sf: &BoFile, step: Option<usize>, warnings: &[(St
             y += 26.0;
             // The card: the big icon on the left, the name and the fields on the right.
             let card = rect(x0, y, x1, y + CARD_H);
-            r.step_card = Some((st.item, bo::item_name(st.item, st.level), item_kind(st.item).to_owned(), card));
+            r.step_card = Some((st.item, s::item_label(st.item, st.level), item_kind(st.item).to_owned(), card));
             let fx0 = x0 + 10.0 + CARD_ICON + 12.0 + CARD_LABEL_W;
             let mut fy = y + 40.0;
             for field in [Field::Time, Field::Supply, Field::Note] {
@@ -656,6 +660,7 @@ fn item_kind(item: Item) -> &'static str {
         Item::Unit(_) => t.kind_unit,
         Item::Building(_) => t.kind_building,
         Item::Tech(_) => t.kind_tech,
+        Item::Scout => t.kind_scout,
         _ => t.kind_upgrade,
     }
 }
@@ -743,7 +748,7 @@ pub fn paint(
         p.text(text, &fonts.section, rect(x0, *y, x1, *y + 20.0), rgba(MUTED, 1.0));
     }
     if let Some((item, name, kind, c)) = &r.step_card {
-        paint_card(p, g, *item, name, kind, *c, r.ctx.tint);
+        paint_card(p, g, *item, name, kind, *c, (r.ctx.tint, r.ctx.worker));
     }
     for (label, names, y) in &r.credits {
         p.text(label, &fonts.small, rect(x0, *y + 2.0, x0 + LABEL_W, *y + 20.0), rgba(MUTED, 1.0));
@@ -831,7 +836,11 @@ pub fn paint(
                     Availability::Ready => {
                         p.fill_round(b, 4.0, rgba(if on { CARD_HOVER } else { CARD }, 1.0));
                         p.stroke_round(inset, 4.0, rgba(r.ctx.tint, if on { 1.0 } else { 0.45 }), 1.0);
-                        p.icon_tinted(item, icon_r, r.ctx.tint, 1.0);
+                        if item == Item::Scout {
+                            p.scout_icon(r.ctx.worker, icon_r, rgba(r.ctx.tint, 1.0), 1.0);
+                        } else {
+                            p.icon_tinted(item, icon_r, r.ctx.tint, 1.0);
+                        }
                     }
                     // Waiting for a build to finish: grey, with an hourglass.
                     Availability::Wait { .. } => {
@@ -909,7 +918,7 @@ pub fn paint(
 
 /// The selected step's card: the big icon in the player's colour on the
 /// left, the name, its kind and the step's fields on the right.
-fn paint_card(p: &Painter, g: &Gfx, item: Item, name: &str, kind: &str, c: D2D_RECT_F, tint: u32) {
+fn paint_card(p: &Painter, g: &Gfx, item: Item, name: &str, kind: &str, c: D2D_RECT_F, (tint, worker): (u32, u16)) {
     let fonts = &g.fonts;
     p.fill_round(c, 8.0, rgba(CARD, 1.0));
     p.stroke_round(rect(c.left + 0.5, c.top + 0.5, c.right - 0.5, c.bottom - 0.5), 8.0, rgba(tint, 0.55), 1.0);
@@ -920,7 +929,9 @@ fn paint_card(p: &Painter, g: &Gfx, item: Item, name: &str, kind: &str, c: D2D_R
     p.fill_round(box_, 8.0, rgba(tint, 0.10));
     p.stroke_round(rect(box_.left + 0.5, box_.top + 0.5, box_.right - 0.5, box_.bottom - 0.5), 8.0, rgba(tint, 0.8), 1.0);
     let icon = rect(box_.left + 6.0, box_.top + 6.0, box_.right - 6.0, box_.bottom - 6.0);
-    if !p.icon_tinted(item, icon, tint, 1.0) {
+    if item == Item::Scout {
+        p.scout_icon(worker, icon, rgba(tint, 1.0), 1.0);
+    } else if !p.icon_tinted(item, icon, tint, 1.0) {
         p.icon(item, icon, 1.0);
     }
     let rx = box_.right + 12.0;
@@ -947,7 +958,7 @@ fn paint_status(p: &Painter, g: &Gfx, r: &Rects, b: D2D_RECT_F, hover: Option<Hi
         return;
     };
     let Some(&(_, a)) = r.ctx.avail.iter().find(|(i, _)| *i == item) else { return };
-    let (why, how) = s::availability(&bo::item_name(item, 0), a, &bo::clock(r.ctx.at));
+    let (why, how) = s::availability(&s::item_label(item, 0), a, &bo::clock(r.ctx.at));
     let color = match a {
         Availability::Ready => r.ctx.tint,
         Availability::Wait { .. } => WARNING,

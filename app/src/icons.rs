@@ -44,6 +44,7 @@ pub fn slot(item: Item) -> Option<u32> {
         Item::Unit(id) | Item::Building(id) => icon_map::UNITS.iter().find(|(i, _)| *i == id)?.1,
         Item::Tech(id) => icon_map::TECHS.iter().find(|(i, _)| *i == id)?.1,
         Item::Upgrade(id) => icon_map::UPGRADES.iter().find(|(i, _)| *i == id)?.1,
+        Item::Scout => return None,
     } as u32)
 }
 

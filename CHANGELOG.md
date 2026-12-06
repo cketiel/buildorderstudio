@@ -20,6 +20,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **How far to show**: the viewer's time button opens a dialog to show up to any time (`m:ss`) or
   the first steps of each player, one or the other. Each player's chip shows how many steps are
   shown, and the time button shows the time a step limit reaches.
+- **Production queues and estimated economy**: steps are placed when production really starts, not
+  at the click. A building's queue holds 5 orders, paid on entering; supply is
+  checked only for the order in production. Minerals and gas are estimated from the workers, so
+  orders the player could not pay for are shown as turned down. Marks beside a step show when the
+  next unit entered the queue ("#7 queued 0:24") and a building's click (start = click + 0.8 s, by
+  convention). View → Show queues and clicks. The times are estimates until the engine simulator.
+- **Scouting**: a step of its own (`Scouting` in `.bo` files), the first time each player sent a
+  worker to scout, detected from selections, hotkey groups and right clicks. No card: the worker in a
+  dashed ring and "Scout · 1:20 (1916)", in a place of its own so it covers no card, joined to its
+  moment on the axis by a dashed line; on paper the time takes the supply's place between dashed
+  rules. The editor adds it from the last cell of the Units palette. View → Show scouting.
+- Queue marks name the unit ("#9 Zealot queued 2:10"), Gateways included, and a building's click
+  carries its frame ("click 1:18 (1882)").
 
 - The editor panel has three tabs: **Steps** (open by default: players, the selected step and the
   palette), **Properties** (fields, database keys and the build order's credits) and **Help**. It scrolls

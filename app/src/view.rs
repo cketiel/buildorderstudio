@@ -18,7 +18,7 @@
 //! Durations use the colour of the kind of item: a dashed line while it is
 //! being made, a diamond where it is done.
 
-use rep_core::build_order::{BuildOrder, Event, Item, MS_PER_FRAME, Status, frame_to_ms};
+use rep_core::build_order::{BuildOrder, Event, Item, MS_PER_FRAME, Source, Status, frame_to_ms};
 use rep_core::data;
 use rep_core::header::Race;
 use windows::Win32::Graphics::Direct2D::Common::{D2D_RECT_F, D2D1_COLOR_F};
@@ -1037,8 +1037,13 @@ fn paint_connectors(p: &Painter, doc: &BuildOrder, v: &ViewState, geo: Geo, span
             (true, Side::First) => c.y + c.h,
             (true, _) => c.y,
         };
-        let color = rgba(pcolor(doc, c.player), if hovered { 0.9 } else { 0.35 });
-        geo.line(p, (t, edge), (t, l.axis), color, 1.0);
+        let scout = doc.players[c.player].events[c.event].item == Item::Scout;
+        let color = rgba(pcolor(doc, c.player), if hovered { 0.9 } else if scout { 0.8 } else { 0.35 });
+        if scout {
+            geo.dashed(p, (t, edge), (t, l.axis), color, 1.5);
+        } else {
+            geo.line(p, (t, edge), (t, l.axis), color, 1.0);
+        }
     }
 }
 
@@ -1173,7 +1178,11 @@ fn paint_cards(p: &Painter, g: &Gfx, doc: &BuildOrder, v: &ViewState, geo: Geo, 
         let hovered = v.hover == Hover::Card(i);
         let n = v.ordinals.get(c.player).and_then(|o| o.get(c.event)).copied().unwrap_or(0);
         let (x, y) = (c.x + geo.dx, c.y + geo.dy);
-        paint_card(p, g, (e, cat, n), c, (x, y), (pcolor(doc, c.player), hovered));
+        if cat == Category::Scout {
+            paint_scout(p, g, e, c, (x, y), (pcolor(doc, c.player), hovered), data::worker(pb.player.race));
+        } else {
+            paint_card(p, g, (e, cat, n), c, (x, y), (pcolor(doc, c.player), hovered));
+        }
         if v.drop.is_some_and(|d| c.player == 0 && d.event == c.event) {
             // The step being dragged fades where it was.
             p.fill_round(rect(x, y, x + c.w, y + c.h), 8.0, rgba(BG, 0.55));
@@ -1181,7 +1190,41 @@ fn paint_cards(p: &Painter, g: &Gfx, doc: &BuildOrder, v: &ViewState, geo: Geo, 
         if v.selected == Some((c.player, c.event)) {
             p.stroke_round(rect(x - 2.5, y - 2.5, x + c.w + 2.5, y + c.h + 2.5), 10.0, rgba(ACCENT, 1.0), 2.0);
         }
+        if v.options.queues {
+            paint_marks(p, g, doc, v, c, (x, y));
+        }
     }
+}
+
+/// Small marks beside a step, on its outer side: the click of a building
+/// (the worker walked there first) and the units that entered the
+/// producer's queue while this one was being made.
+fn paint_marks(p: &Painter, g: &Gfx, doc: &BuildOrder, v: &ViewState, c: &Card, (x, y): (f32, f32)) {
+    let pb = &doc.players[c.player];
+    let e = &pb.events[c.event];
+    let mut marks: Vec<String> = Vec::new();
+    if e.source == Source::Build && e.order_frame < e.frame {
+        marks.push(s::mark_click(&clock(e.order_frame), e.order_frame));
+    }
+    if e.slot > 0 && e.status == Status::Ok {
+        for (k, q) in pb.events.iter().enumerate() {
+            if q.slot == e.slot && q.status == Status::Ok && q.order_frame >= e.frame && q.order_frame < e.done_frame && q.order_frame + 1 < q.frame {
+                let n = v.ordinals.get(c.player).and_then(|o| o.get(k)).copied().unwrap_or(0);
+                marks.push(s::mark_queued(n, q.name(), &clock(q.order_frame)));
+            }
+        }
+    }
+    if marks.is_empty() {
+        return;
+    }
+    let f = &g.fonts;
+    let text = marks.join("  ·  ");
+    let w = g.measure(&text, &f.small) + 12.0;
+    let mid = y + c.h / 2.0;
+    let r = if c.mirrored { rect(x - w - 6.0, mid - 9.0, x - 6.0, mid + 9.0) } else { rect(x + c.w + 6.0, mid - 9.0, x + c.w + 6.0 + w, mid + 9.0) };
+    p.fill_round(r, 9.0, rgba(BG, 0.9));
+    p.stroke_round(r, 9.0, rgba(BORDER, 1.0), 1.0);
+    centered(p, g, &text, &f.small, r, rgba(MUTED, 1.0));
 }
 
 /// One card: background, player outline and stripe, icon with its number,
@@ -1268,6 +1311,24 @@ fn paint_card(p: &Painter, g: &Gfx, (e, cat, n): (&Event, Category, u16), c: &Ca
     p.text(&t.detail, t.detail_format, rect(x + t.x0, y + DETAIL_Y.0, x + t.x1, y + DETAIL_Y.1), rgba(MUTED, alpha));
 }
 
+/// A scouting step: no card. In the card's place, on the side that faces
+/// the axis, the worker in a dashed ring and a dashed pill with the moment.
+fn paint_scout(p: &Painter, g: &Gfx, e: &Event, c: &Card, (x, y): (f32, f32), (color, hovered): (u32, bool), worker: u16) {
+    let f = &g.fonts;
+    let mid = y + c.h / 2.0;
+    let rx = if c.mirrored { x + c.w - 18.0 } else { x + 18.0 };
+    let ink = rgba(color, if hovered { 1.0 } else { 0.9 });
+    p.circle(rx, mid, 16.0, rgba(BG, 1.0));
+    p.dashed_ring(rx, mid, 16.0, ink, 1.5);
+    p.icon(Item::Unit(worker), rect(rx - 12.0, mid - 12.0, rx + 12.0, mid + 12.0), 1.0);
+    let text = format!("{}  ·  {} ({})", s::tr().scout_step, clock(e.frame), e.frame);
+    let w = (g.measure(&text, &f.small) + 18.0).min(c.w - 40.0);
+    let r = if c.mirrored { rect(rx - 22.0 - w, mid - 11.0, rx - 22.0, mid + 11.0) } else { rect(rx + 22.0, mid - 11.0, rx + 22.0 + w, mid + 11.0) };
+    p.fill_round(r, 11.0, rgba(if hovered { CARD_HOVER } else { BG }, 1.0));
+    dashed_round(p, r, 11.0, ink);
+    centered(p, g, &text, &f.small, r, ink);
+}
+
 /// A card outline drawn with dashes: dashed sides, cut corners.
 fn dashed_round(p: &Painter, r: D2D_RECT_F, k: f32, color: D2D1_COLOR_F) {
     let c = k * 0.6;
@@ -1295,6 +1356,7 @@ fn card_detail(e: &Event) -> String {
         (Status::Lost, Some(gone)) => s::card_lost(&time, &clock(gone)),
         (Status::Rejected, _) => s::card_failed(&time, t.reason_rejected),
         (Status::SupplyBlocked, _) => s::card_failed(&time, t.reason_blocked),
+        (Status::NoResources, _) => s::card_failed(&time, t.reason_no_resources),
         (Status::Impossible, _) => s::card_failed(&time, t.reason_impossible),
         _ => s::card_cancelled(&time),
     }
@@ -1371,7 +1433,7 @@ fn paint_tooltip(p: &Painter, g: &Gfx, doc: &BuildOrder, c: &Card, mouse: (f32, 
     let f = &g.fonts;
     let pb = &doc.players[c.player];
     let e = &pb.events[c.event];
-    let name = if e.level > 0 { s::upgrade_level(e.name(), e.level) } else { e.name().to_owned() };
+    let name = if e.level > 0 { s::upgrade_level(e.name(), e.level) } else { s::item_label(e.item, 0) };
 
     let mut lines: Vec<(&str, String)> = Vec::new();
     lines.push((s::tr().tip_order, s::order_time(&clock(e.frame), e.frame)));
@@ -1407,8 +1469,12 @@ fn paint_tooltip(p: &Painter, g: &Gfx, doc: &BuildOrder, c: &Card, mouse: (f32, 
         (Status::Lost, Some(f)) => lines.push((s::tr().tip_status, s::tip_lost(&clock(f)))),
         (Status::Rejected, _) => lines.push((s::tr().tip_status, s::tr().status_rejected.into())),
         (Status::SupplyBlocked, _) => lines.push((s::tr().tip_status, s::tr().status_blocked.into())),
+        (Status::NoResources, _) => lines.push((s::tr().tip_status, s::tr().status_no_resources.into())),
         (Status::Impossible, _) => lines.push((s::tr().tip_status, s::tr().status_impossible.into())),
         _ => {}
+    }
+    if e.order_frame < e.frame {
+        lines.push((s::tr().tip_ordered, clock(e.order_frame)));
     }
     if c.repeats > 1 {
         lines.push(("", s::repeats(c.repeats as usize)));

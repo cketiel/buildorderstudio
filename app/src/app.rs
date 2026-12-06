@@ -1140,6 +1140,14 @@ impl App {
             Command::Orientation(o) => self.apply(Action::Orientation(o), false),
             Command::Toggle(f) => self.apply(Action::Toggle(f), false),
             Command::Durations => self.apply(Action::Durations, false),
+            Command::Queues => {
+                self.options.queues = !self.options.queues;
+                self.invalidate();
+            }
+            Command::Scouting => {
+                self.options.scouting = !self.options.scouting;
+                self.invalidate();
+            }
             Command::TimeLimit(i) => {
                 self.options.time_limit = view::TIME_LIMITS[i];
                 self.options.step_limit = 0;
@@ -2020,7 +2028,7 @@ impl App {
                 .enumerate()
                 .skip(from)
                 .filter(|(i, e)| cards[*i] > 0 && o.shows(e, worker))
-                .map(|(_, e)| Row { supply_x2: e.supply_x2, cap_x2: e.supply_cap_x2, item: e.item, level: e.level, frame: e.frame })
+                .map(|(_, e)| Row { supply_x2: e.supply_x2, cap_x2: e.supply_cap_x2, item: e.item, level: e.level, frame: e.frame, scout: e.item == rep_core::build_order::Item::Scout })
                 .collect()
         };
         let main = d.file.as_ref().map_or_else(|| d.bo.clone(), |f| f.to_build_order());
@@ -2030,7 +2038,8 @@ impl App {
                 continue;
             }
             let title = if main.players.len() > 1 || d.file.is_none() { p.player.name.clone() } else { s::tr().var_main.to_owned() };
-            sections.push(Section { title, note: String::new(), rows: rows_of(&p.events, p.player.race, 0) });
+            let rows = rows_of(&p.events, p.player.race, 0);
+            sections.push(Section { title, note: String::new(), rows });
         }
         if let Some(f) = &d.file {
             for v in &f.variations {

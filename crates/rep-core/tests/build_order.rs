@@ -69,3 +69,16 @@ fn krasnov_opening() {
         assert!(pos("Gateway") < pos("Cybernetics Core"), "{}", pb.player.name);
     }
 }
+
+/// Krasnov sends a Probe to scout at frame 1659 (1:09.7); El_Probe at 1:20.
+#[test]
+fn krasnov_scouts() {
+    let Ok(data) = std::fs::read(format!("{CORPUS}/scr121_1v1_pvp_reference_krasnov.rep")) else { return };
+    let bo = rep_core::parse(&data).unwrap();
+    let krasnov = bo.players.iter().find(|p| p.player.name.contains("Krasnov")).unwrap();
+    let scouts = |p: &rep_core::build_order::PlayerBuild| -> Vec<u32> {
+        p.events.iter().filter(|e| e.item == rep_core::build_order::Item::Scout).map(|e| e.frame).collect()
+    };
+    assert_eq!(scouts(krasnov), vec![1659]);
+    assert!(bo.players.iter().all(|p| scouts(p).len() == 1));
+}

@@ -41,6 +41,9 @@ pub enum Command {
     Orientation(Orientation),
     Toggle(Filter),
     Durations,
+    /// Shows or hides the queue and click marks.
+    Queues,
+    Scouting,
     /// Time limit, as an index into [`TIME_LIMITS`].
     TimeLimit(usize),
     /// Opens the dialog to show up to any time or the first steps.
@@ -134,7 +137,7 @@ pub enum Command {
 }
 
 /// Commands with a fixed menu ID, in ID order from [`FIRST_ID`].
-const FIXED: [Command; 64] = [
+const FIXED: [Command; 66] = [
     Command::New,
     Command::Open,
     Command::Save,
@@ -160,6 +163,8 @@ const FIXED: [Command; 64] = [
     Command::Toggle(Filter::Cancelled),
     Command::Toggle(Filter::Failed),
     Command::Durations,
+    Command::Queues,
+    Command::Scouting,
     Command::Range,
     Command::ZoomIn,
     Command::ChangeFolder,
@@ -290,6 +295,8 @@ impl Command {
             Command::Toggle(Filter::Cancelled) => t.filter_cancelled.into(),
             Command::Toggle(Filter::Failed) => t.filter_failed.into(),
             Command::Durations => t.cmd_durations.into(),
+            Command::Queues => t.cmd_queues.into(),
+            Command::Scouting => t.cmd_scouting.into(),
             Command::Range => t.cmd_range.into(),
             Command::TimeLimit(i) => s::time_limit(TIME_LIMITS[i]),
             Command::ZoomIn => t.cmd_zoom_in.into(),
@@ -605,6 +612,8 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
                 check(Command::Toggle(Filter::Failed), o.failed),
                 Entry::Separator,
                 check(Command::Durations, o.durations),
+                check(Command::Queues, o.queues),
+                check(Command::Scouting, o.scouting),
                 Entry::Sub { text: t.cmd_time_limit.into(), entries: limits },
                 Entry::Separator,
                 item(Command::ZoomIn),

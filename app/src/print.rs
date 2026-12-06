@@ -27,6 +27,8 @@ pub struct Row {
     pub item: Item,
     pub level: u8,
     pub frame: u32,
+    /// A worker sent to scout: no supply, the time takes its place.
+    pub scout: bool,
 }
 
 /// A titled list of steps: a player's line, or a variation.
@@ -228,6 +230,7 @@ pub fn hotkey(item: Item) -> &'static str {
             0x12 => "B",
             _ => "",
         },
+        Item::Scout => "",
     }
 }
 
@@ -252,6 +255,15 @@ pub fn page(title: &str, subtitle: &str, sections: &[Section]) -> String {
                 Some(k) => format!("<span class=\"icon i{k}\"></span>"),
                 None => "<span class=\"icon\"></span>".to_owned(),
             };
+            if r.scout {
+                let _ = write!(
+                    body,
+                    "<div class=\"r sc\"><span class=\"s\"><b>{}</b></span><span class=\"d\">⇢</span>{icon}<span class=\"n\"><i>{}</i></span><span class=\"t\"></span></div>",
+                    crate::bo::clock(r.frame),
+                    esc(t.scout_step)
+                );
+                continue;
+            }
             let _ = write!(
                 body,
                 "<div class=\"r\"><span class=\"s\"><b>{}</b><small>/{}</small></span><span class=\"d\">-</span>{icon}<span class=\"n\">{}{key}</span><span class=\"t\">→ {}</span></div>",
@@ -296,6 +308,8 @@ header .app {{ margin-left: auto; font-size: 11px; color: #555; white-space: now
 .r {{ display: contents; }}
 .r > * {{ border-bottom: 1px solid #ddd; height: 100%; display: flex; align-items: center; }}
 .s {{ white-space: nowrap; }}
+.sc > * {{ border-top: 1px dashed #000; border-bottom: 1px dashed #000; }}
+.sc .s b {{ font-size: 1.3em; }}
 .s b {{ font-size: 2em; line-height: 1; }}
 .s small {{ font-size: 1em; }}
 .d {{ font-weight: bold; }}
@@ -437,7 +451,7 @@ mod tests {
 
     #[test]
     fn page_has_supply_first_and_icons() {
-        let rows = vec![Row { supply_x2: 16, cap_x2: 18, item: Item::Building(156), level: 0, frame: 1200 }];
+        let rows = vec![Row { supply_x2: 16, cap_x2: 18, item: Item::Building(156), level: 0, frame: 1200, scout: false }];
         let html = page("2 Gateway", "PvZ", &[Section { title: "Main".into(), note: String::new(), rows }]);
         assert!(html.contains("<b>8</b><small>/9</small>"));
         assert!(!html.contains("<script>alert"));
@@ -445,5 +459,12 @@ mod tests {
         assert!(html.contains("→ 0:50"));
         assert!(html.contains("data:image/png;base64,"));
 
+    }
+
+    #[test]
+    fn scouting_row_has_time_instead_of_supply() {
+        let rows = vec![Row { supply_x2: 0, cap_x2: 0, item: Item::Unit(64), level: 0, frame: 1659, scout: true }];
+        let html = page("t", "s", &[Section { title: "p".into(), note: String::new(), rows }]);
+        assert!(html.contains("<div class=\"r sc\"><span class=\"s\"><b>1:09</b></span><span class=\"d\">⇢</span>"));
     }
 }

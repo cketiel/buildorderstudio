@@ -67,6 +67,19 @@ está en la [hoja de ruta](#hoja-de-ruta).
 - **Duraciones** a petición, con el color del tipo de elemento: una línea discontinua mientras se
   construye y un rombo donde termina. Una orden cancelada o perdida muestra todo el tiempo previsto, una
   ✕ donde se detuvo y el resto en gris.
+- **Colas de producción**: un paso se coloca cuando la producción empieza de verdad. La cola de un
+  edificio admite 5 órdenes, pagadas al entrar; el suministro solo se comprueba para la que se fabrica.
+  Minerales y gas se estiman a partir de los obreros. Junto a un paso, «#7 en cola 0:24» dice cuándo
+  entró la siguiente unidad, y un edificio protoss o terran muestra su clic (el obrero camina 0,8 s, por
+  convenio). Ver → Mostrar colas y clics. Los tiempos son estimados hasta que exista el simulador del motor.
+- **Exploración**: un paso propio para el obrero que sale a explorar, leído de las selecciones y los
+  clics derechos del replay. Sin tarjeta: el obrero en un círculo discontinuo y «Explorar · 1:20 (1916)»
+  en una píldora discontinua, en un lugar propio para no tapar ninguna tarjeta, unido a su momento en el
+  eje con una línea discontinua. En papel la hora ocupa el lugar del suministro entre reglas
+  discontinuas. En el editor es la última casilla de la paleta Unidades, y se mueve, edita y borra como
+  cualquier paso. Ver → Mostrar exploración.
+- Las marcas de cola nombran la unidad («#9 Zealot en cola 2:10»), en el Nexus y en los Gateways, y el
+  clic de un edificio da su frame («clic 1:18 (1882)»).
 - **Edificios perdidos**: un edificio colocado otra vez en el mismo sitio indica que el primero fue
   destruido; se conserva, atenuado, con la hora antes de la que ya no estaba.
 - **Filtros** de trabajadores (ocultos por defecto), unidades, edificios, investigación, órdenes
@@ -377,6 +390,12 @@ cargo test --workspace
 - [x] Cambiar un id en todas partes desde el panel del editor
 - [ ] Referencias a partidas profesionales en cada variante
 - [ ] Guía de estrategias basada en build orders
+- [ ] Colas de producción: cuándo se encargó cada orden y cuándo empezó de verdad
+- [ ] Analizador de replays: qué build order se intentó, los errores con su tiempo, una precisión y un ELO aproximado
+- [ ] Modo entrenador: analizar los últimos replays de un jugador, sugerir build orders y las habilidades a mejorar
+- [ ] Simulación del árbol de variantes en la línea de tiempo, con minerales, gas, suministro y colas
+- [ ] Simulador del motor del juego en Rust: replays exactos, en lugar de las estimaciones de hoy
+- [ ] Tras el motor: corregir los tiempos de los obreros de todos los build orders de la base de datos (hechos antes del modelo de colas) y añadir la exploración con obrero de cada uno, según su referencia de Liquipedia y su ayuda
 
 La hoja de ruta marca una dirección, no un compromiso: puede cambiar a medida que madure el diseño.
 

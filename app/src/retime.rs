@@ -42,6 +42,7 @@ fn cost(item: Item, level: u8) -> (u32, u32, u16, u32) {
             let c = d.cost_at(level) as u32;
             (c, c, 0, d.time_at(level) as u32)
         }),
+        Item::Scout => (0, 0, 0, 0),
     }
 }
 

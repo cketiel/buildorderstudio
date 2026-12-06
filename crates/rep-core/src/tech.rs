@@ -89,6 +89,7 @@ pub fn rule(item: Item, level: u8) -> Rule {
         Item::Unit(id) | Item::Building(id) => unit_rule(id),
         Item::Tech(id) => needs(tech_requires(id)),
         Item::Upgrade(id) => needs(upgrade_requires(id, level)),
+        Item::Scout => needs(&[]),
     }
 }
 
@@ -366,6 +367,7 @@ pub fn check(race: Race, events: &[Event]) -> Vec<Problem> {
             Item::Unit(id) | Item::Building(id) => have.push(Have { id, from: e.done_frame, until, used: false }),
             Item::Tech(id) => techs.push((id, e.done_frame)),
             Item::Upgrade(id) => upgrades.push((id, e.level.max(1), e.done_frame)),
+            Item::Scout => {}
         }
     }
     problems
@@ -392,6 +394,8 @@ pub fn availability(race: Race, events: &[Event], item: Item, level: u8, time: u
         let source = if matches!(item, Item::Tech(_) | Item::Upgrade(_)) { crate::build_order::Source::Research } else { crate::build_order::Source::Build };
         v.push(Event {
             frame,
+            order_frame: frame,
+            slot: 0,
             done_frame: frame + time,
             item,
             source,
@@ -422,6 +426,8 @@ mod tests {
     fn ev(frame: u32, done: u32, item: Item) -> Event {
         Event {
             frame,
+            order_frame: frame,
+            slot: 0,
             done_frame: done,
             item,
             source: Source::Build,

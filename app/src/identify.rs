@@ -40,6 +40,7 @@ pub struct Order {
 pub fn weight(o: &Order) -> f64 {
     match o.item {
         Item::Tech(_) | Item::Upgrade(_) => 3.0,
+        Item::Scout => 0.5,
         Item::Building(id) | Item::Unit(id) => match data::unit(id) {
             Some(d) if matches!(d.name, "Nexus" | "Command Center" | "Hatchery") => 3.0,
             Some(d) if d.provides_x2 > 0 => 1.0,

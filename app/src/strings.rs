@@ -38,6 +38,22 @@ pub fn time_limit(seconds: u32) -> String {
     if seconds == 0 { tr().time_limit_none.to_owned() } else { fill(tr().time_limit, &[&minutes(seconds)]) }
 }
 
+/// Mark beside a step: unit `name` number `n` entered the queue at `time`.
+pub fn mark_queued(n: u16, name: &str, time: &str) -> String {
+    fill(tr().mark_queued, &[&n.to_string(), &name, &time])
+}
+
+/// Name of an item on screen: the game's English name, except the scouting
+/// step, which is named in the interface language.
+pub fn item_label(item: rep_core::build_order::Item, level: u8) -> String {
+    if item == rep_core::build_order::Item::Scout { tr().scout_step.to_owned() } else { crate::bo::item_name(item, level) }
+}
+
+/// Mark beside a building: when it was clicked, and the frame.
+pub fn mark_click(time: &str, frame: u32) -> String {
+    fill(tr().mark_click, &[&time, &frame])
+}
+
 /// Zoom level button.
 pub fn zoom(zoom: f32) -> String {
     fill(tr().zoom, &[&format!("{:.0}", zoom * 100.0)])
@@ -107,6 +123,7 @@ pub fn source(s: Source) -> &'static str {
         Source::BuildingMorph => t.source_building_morph,
         Source::Research => t.source_research,
         Source::Merge => t.source_merge,
+        Source::Scout => t.scout_step,
     }
 }
 

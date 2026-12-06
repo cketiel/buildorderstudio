@@ -482,6 +482,30 @@ impl Painter<'_> {
         }
     }
 
+    /// The scouting step's icon: the worker in a dashed ring.
+    pub fn scout_icon(&self, worker: u16, r: D2D_RECT_F, color: D2D1_COLOR_F, opacity: f32) {
+        let (cx, cy) = ((r.left + r.right) / 2.0, (r.top + r.bottom) / 2.0);
+        let radius = (r.right - r.left).min(r.bottom - r.top) / 2.0 - 1.0;
+        let mut ring = color;
+        ring.a *= opacity;
+        self.dashed_ring(cx, cy, radius, ring, 1.5);
+        let k = radius * 0.72;
+        self.icon(rep_core::build_order::Item::Unit(worker), rect(cx - k, cy - k, cx + k, cy + k), opacity);
+    }
+
+    /// Outlines a circle with dashes.
+    pub fn dashed_ring(&self, x: f32, y: f32, radius: f32, color: D2D1_COLOR_F, width: f32) {
+        unsafe {
+            self.s.brush.SetColor(&color);
+            self.s.target.DrawEllipse(
+                &D2D1_ELLIPSE { point: windows_numerics::Vector2 { X: x, Y: y }, radiusX: radius, radiusY: radius },
+                &self.s.brush,
+                width,
+                self.dash,
+            );
+        }
+    }
+
     /// Fills a circle.
     pub fn circle(&self, x: f32, y: f32, radius: f32, color: D2D1_COLOR_F) {
         unsafe {

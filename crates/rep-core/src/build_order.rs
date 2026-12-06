@@ -4,14 +4,22 @@
 //! the game rejects (full queue, no larva, no supply, no resources). To flag
 //! them, each player gets a lightweight model of:
 //!
-//! - production queues: each building trains its units one after another and
-//!   accepts at most one waiting order;
+//! - production queues: each building trains one unit at a time and holds
+//!   five orders in all (the one in production and four waiting); an order
+//!   enters with its minerals and gas, paid on entering;
 //! - Zerg larvae: up to 3 per hatchery, a new one every 342 frames;
-//! - supply: used and available, with providers counting once finished.
+//! - supply: used and available, with providers counting once finished;
+//! - an estimated economy: minerals and gas from the workers mining (see
+//!   [`Economy`]), so an order the player could not pay is turned down.
 //!
-//! Resources and deaths are not modelled, so supply is an estimate (exact in
-//! the early game). No heuristic removes data: every event keeps its
-//! [`Status`] and the user interface decides what to show.
+//! Each event is placed when production really starts; `order_frame` keeps
+//! the click (a queued unit waits for the one ahead, a worker walks to the
+//! building site). See `docs/PRODUCTION-QUEUES.md`.
+//!
+//! Mining and deaths are estimated, not simulated: the times are estimates
+//! (close in the early game) until the game engine simulator exists. No
+//! heuristic removes data: every event keeps its [`Status`] and the user
+//! interface decides what to show.
 
 use crate::commands::{Action, commands};
 use crate::container::Format;
@@ -33,6 +41,26 @@ const MAX_LARVA: u32 = 3;
 const MAX_SUPPLY_X2: u16 = 400;
 /// Terran add-ons, which have their own cancel command.
 const ADDONS: [u16; 6] = [107, 108, 115, 117, 118, 120];
+/// Orders a building's production queue holds: the one in production and
+/// four waiting.
+const QUEUE_SLOTS: usize = 5;
+/// Time from the click to the start of a building: the walk of a nearby
+/// worker, 0.8 s by convention (`docs/PRODUCTION-QUEUES.md`).
+const BUILD_WALK_FRAMES: u32 = 19;
+/// Minerals (or gas) a worker gathers per frame, on average, and the frames
+/// before a worker's first trip pays (it walks to the minerals and back).
+/// Estimates calibrated on pro replays (the sixth Probe ordered at 0:14.8,
+/// the seventh queued at 0:24.8 in Krasnov - El_Probe - 3.rep); to be
+/// replaced by the game engine simulator.
+const GATHER_PER_FRAME: f64 = 0.042;
+const FIRST_TRIP_FRAMES: u32 = 50;
+/// Workers per mineral patch that mine at full rate, and patches per base.
+const FULL_RATE_PER_PATCH: u32 = 2;
+const PATCHES_PER_BASE: u32 = 8;
+/// Workers a refinery takes.
+const GAS_WORKERS: u32 = 3;
+/// Share of a building's cost given back when it is cancelled.
+const BUILDING_REFUND: f64 = 0.75;
 
 /// What an event produces.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,6 +69,8 @@ pub enum Item {
     Building(u16),
     Tech(u8),
     Upgrade(u8),
+    /// A worker sent to scout: no cost, no supply, no card of its own kind.
+    Scout,
 }
 
 /// Command that produced the event.
@@ -52,6 +82,8 @@ pub enum Source {
     BuildingMorph,
     Research,
     Merge,
+    /// A worker sent to scout (selections and a far right click).
+    Scout,
 }
 
 /// Outcome the heuristics assign to an event.
@@ -66,6 +98,8 @@ pub enum Status {
     Rejected,
     /// Not enough supply available.
     SupplyBlocked,
+    /// Not enough minerals or gas (by the estimated economy).
+    NoResources,
     /// Inconsistent: another race's item, or a missing requirement.
     Impossible,
     /// A building that was gone later: the player placed the same building on
@@ -78,8 +112,13 @@ pub enum Status {
 /// One build order entry.
 #[derive(Debug, Clone)]
 pub struct Event {
-    /// Frame of the order.
+    /// Frame production starts: the step's moment.
     pub frame: u32,
+    /// Frame of the click: earlier than `frame` when the unit waited in a
+    /// production queue, or the worker walked to the building site.
+    pub order_frame: u32,
+    /// Producer (1-based, per player) that trains the unit; 0 = none.
+    pub slot: u16,
     /// Estimated completion frame (including the production queue for units).
     pub done_frame: u32,
     pub item: Item,
@@ -103,6 +142,8 @@ impl Event {
             Item::Unit(id) | Item::Building(id) => data::unit(id).map_or("?", |d| d.name),
             Item::Tech(id) => data::tech(id).map_or("?", |d| d.name),
             Item::Upgrade(id) => data::upgrade(id).map_or("?", |d| d.name),
+            // "Scout" is a Protoss unit: the step is named for what it does.
+            Item::Scout => "Scouting",
         }
     }
 
@@ -163,16 +204,31 @@ pub fn build(format: Format, header: Header, command_data: &[u8]) -> BuildOrder 
         }
     }
 
+    let far = crate::scout::far_distance(header.map_width, header.map_height);
+    let mut scouting: Vec<crate::scout::Scouting> = header
+        .players
+        .iter()
+        .map(|p| crate::scout::Scouting::new(p.race == crate::header::Race::Zerg))
+        .collect();
     let mut iter = commands(command_data);
     for cmd in iter.by_ref() {
+        let i = index[cmd.player as usize] as usize;
+        if let Some(sc) = scouting.get_mut(i) {
+            sc.feed(&cmd, far);
+        }
         let Some(action) = cmd.action() else { continue };
-        let Some(st) = states.get_mut(index[cmd.player as usize] as usize) else { continue };
+        let Some(st) = states.get_mut(i) else { continue };
         st.apply(cmd.frame, action, check_requirements);
     }
 
     let mut all: Vec<PlayerBuild> = states.into_iter().map(State::finish).collect();
     if check_requirements {
         all.iter_mut().for_each(restore_needed);
+    }
+    for (pb, sc) in all.iter_mut().zip(&scouting) {
+        if let Some(frame) = sc.found {
+            add_scout(pb, frame);
+        }
     }
     let has_orders = |pb: &PlayerBuild| pb.events.iter().any(|e| e.status == Status::Ok);
     // Observers and slots without orders are left out. If fewer than two
@@ -192,6 +248,36 @@ pub fn build(format: Format, header: Header, command_data: &[u8]) -> BuildOrder 
         })
         .collect();
     BuildOrder { format, header, players, skipped_blocks: iter.skipped, truncated: iter.truncated }
+}
+
+/// Puts a scouting step among the events, by time, with the supply of the
+/// moment (it takes none).
+fn add_scout(pb: &mut PlayerBuild, frame: u32) {
+    let at = pb.events.iter().position(|e| e.frame > frame).unwrap_or(pb.events.len());
+    let before = pb.events[..at].iter().rev().find(|e| e.status == Status::Ok);
+    let (supply_x2, supply_cap_x2) = before.map_or((8, 18), |e| {
+        let made = match e.item {
+            Item::Unit(id) => data::unit(id).map_or(0, |d| d.supply_x2),
+            _ => 0,
+        };
+        (e.supply_x2 + made, e.supply_cap_x2)
+    });
+    pb.events.insert(
+        at,
+        Event {
+            frame,
+            order_frame: frame,
+            slot: 0,
+            done_frame: frame,
+            item: Item::Scout,
+            source: Source::Scout,
+            level: 0,
+            supply_x2,
+            supply_cap_x2,
+            status: Status::Ok,
+            end_frame: None,
+        },
+    );
 }
 
 /// Corrects the heuristics with the tech tree. Gives back buildings marked
@@ -234,7 +320,7 @@ fn restore_needed(pb: &mut PlayerBuild) {
 // --- Per-player state ---------------------------------------------------------
 
 /// A unit producer and the frame its queue becomes free.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct Producer {
     /// Building ID.
     building: u16,
@@ -242,6 +328,8 @@ struct Producer {
     ready_at: u32,
     /// Frame its queue becomes free.
     free_at: u32,
+    /// Completion frames of the orders in its queue.
+    queue: Vec<u32>,
 }
 
 /// A Zerg hatchery and its larvae.
@@ -273,6 +361,11 @@ struct State {
     /// Research in progress: (item, completion frame).
     researching: Vec<(Item, u32)>,
     left_frame: Option<u32>,
+    economy: Economy,
+    /// Minerals and gas paid by each event, parallel to `events`.
+    paid: Vec<(u16, u16)>,
+    /// Research levels ordered so far, per upgrade.
+    levels: [u8; 64],
 }
 
 impl State {
@@ -291,11 +384,14 @@ impl State {
             built: [0; 256],
             researching: Vec::new(),
             left_frame: None,
+            economy: Economy::new(),
+            paid: Vec::new(),
+            levels: [0; 64],
         };
         // Starting main building.
         match race {
-            Race::Terran => st.producers.push(Producer { building: 106, ready_at: 0, free_at: 0 }),
-            Race::Protoss => st.producers.push(Producer { building: 154, ready_at: 0, free_at: 0 }),
+            Race::Terran => st.producers.push(Producer { building: 106, ready_at: 0, free_at: 0, queue: Vec::new() }),
+            Race::Protoss => st.producers.push(Producer { building: 154, ready_at: 0, free_at: 0, queue: Vec::new() }),
             Race::Zerg => st.hatcheries.push(Hatchery { ready_at: 0, larva: MAX_LARVA, since: 0 }),
             Race::Other(_) => {}
         }
@@ -304,22 +400,9 @@ impl State {
 
     /// Assigns upgrade levels and returns the finished build order.
     fn finish(mut self) -> PlayerBuild {
-        let mut levels = [0u8; 64];
-        for e in &mut self.events {
-            if let Item::Upgrade(id) = e.item
-                && e.status == Status::Ok
-            {
-                // Only 3-level upgrades get a number; levels 2 and 3 take longer.
-                if let Some(d) = data::upgrade(id)
-                    && d.cost_factor > 0
-                {
-                    let c = &mut levels[id as usize % 64];
-                    *c = (*c + 1).min(3);
-                    e.level = *c;
-                    e.done_frame = e.frame + d.time_at(e.level) as u32;
-                }
-            }
-        }
+        // Steps in the order production started (a stable sort keeps the
+        // order of the clicks for the same moment).
+        self.events.sort_by_key(|e| e.frame);
         PlayerBuild { player: self.player, events: self.events, left_frame: self.left_frame }
     }
 
@@ -334,6 +417,13 @@ impl State {
             }
         }
         self.cap_x2.min(MAX_SUPPLY_X2)
+    }
+
+    /// Supply available at `frame` (a later moment), without moving the
+    /// providers that finish by then.
+    fn cap_at(&self, frame: u32) -> u16 {
+        let pending: u16 = self.pending_supply.iter().filter(|p| p.0 <= frame).map(|p| p.1).sum();
+        (self.cap_x2 + pending).min(MAX_SUPPLY_X2)
     }
 
     /// Applies one decoded command to the player's state.
@@ -374,6 +464,7 @@ impl State {
                 }
                 (d.time as u32, d.race, Some(d))
             }
+            Item::Scout => return,
             Item::Tech(id) => match data::tech(id) {
                 Some(d) => (d.time as u32, d.race, None),
                 None => return,
@@ -384,18 +475,35 @@ impl State {
             },
         };
 
+        // Upgrade level: only 3-level upgrades get a number; levels 2 and 3
+        // cost more and take longer.
+        let mut level = 0;
+        let mut time = time;
+        if let Item::Upgrade(id) = item
+            && let Some(d) = data::upgrade(id).filter(|d| d.cost_factor > 0)
+        {
+            level = (self.levels[id as usize % 64] + 1).min(3);
+            time = d.time_at(level) as u32;
+        }
+        let cost = cost_of(item, level);
+        // A building starts when the worker reaches the site (add-ons and
+        // morphs are made by the building itself).
+        let start = if source == Source::Build && !is_addon(item) { frame + BUILD_WALK_FRAMES } else { frame };
         let mut ev = Event {
-            frame,
-            done_frame: frame + time,
+            frame: start,
+            order_frame: frame,
+            slot: 0,
+            done_frame: start + time,
             item,
             source,
-            level: 0,
+            level,
             supply_x2: self.used_x2,
             supply_cap_x2: self.supply_cap_x2(frame),
             status: Status::Ok,
             end_frame: None,
         };
         let mut producer = None;
+        let mut paid = (0, 0);
 
         let own_race = matches!(self.player.race, Race::Other(_)) || race == self.player.race;
         if !own_race || (check_requirements && !self.requirement_met(item)) {
@@ -403,14 +511,48 @@ impl State {
         } else {
             let d = unit_data;
             let needs_x2 = d.map_or(0, |d| self.supply_delta_x2(d.id, source));
-            if needs_x2 > 0 && self.used_x2 + needs_x2 > ev.supply_cap_x2 {
+            // A queued unit needs supply only when its turn comes; the first
+            // of the queue needs it now.
+            let queued = source == Source::Train && self.queue_busy(frame, item);
+            if needs_x2 > 0 && !queued && self.used_x2 + needs_x2 > ev.supply_cap_x2 {
                 ev.status = Status::SupplyBlocked;
+            } else if !self.economy.can_pay(start, cost) {
+                ev.status = Status::NoResources;
             } else {
                 match source {
                     Source::Train => match self.take_producer(frame, item, time) {
-                        Some((i, done)) => {
-                            producer = Some(i);
-                            ev.done_frame = done;
+                        Some((i, begin, done)) => {
+                            // Its turn comes at `begin`; without supply then,
+                            // the building waits for the next provider.
+                            let fits = |cap: u16| self.used_x2 + needs_x2 <= cap;
+                            let start = if needs_x2 == 0 || fits(self.cap_at(begin)) {
+                                Some(begin)
+                            } else {
+                                let mut later: Vec<u32> = self.pending_supply.iter().map(|p| p.0).filter(|&f| f > begin).collect();
+                                later.sort_unstable();
+                                later.into_iter().find(|&f| fits(self.cap_at(f)))
+                            };
+                            match start {
+                                Some(start) => {
+                                    let done = done + (start - begin);
+                                    let p = &mut self.producers[i];
+                                    p.free_at = done;
+                                    if let Some(last) = p.queue.last_mut() {
+                                        *last = done;
+                                    }
+                                    producer = Some(i);
+                                    ev.slot = i as u16 + 1;
+                                    ev.frame = start;
+                                    ev.done_frame = done;
+                                    ev.supply_cap_x2 = self.cap_at(start);
+                                }
+                                None => {
+                                    let p = &mut self.producers[i];
+                                    p.free_at = begin;
+                                    p.queue.pop();
+                                    ev.status = Status::SupplyBlocked;
+                                }
+                            }
                         }
                         None => ev.status = Status::Rejected,
                     },
@@ -433,6 +575,12 @@ impl State {
                 }
             }
             if ev.status == Status::Ok {
+                self.economy.pay(start, cost);
+                paid = cost;
+                if let Item::Upgrade(id) = item {
+                    self.levels[id as usize % 64] = level;
+                }
+                self.economy.on_accepted(item, source, ev.frame, ev.done_frame);
                 self.used_x2 = (self.used_x2 + needs_x2).saturating_sub(self.supply_freed_x2(item, source));
                 self.add_producer(item, ev.done_frame);
                 if let Some(d) = d.filter(|d| d.provides_x2 > 0) {
@@ -441,7 +589,7 @@ impl State {
                 match item {
                     Item::Building(id) => self.built[id as usize % 256] += 1,
                     Item::Tech(_) | Item::Upgrade(_) => self.researching.push((item, ev.done_frame)),
-                    Item::Unit(_) => {}
+                    Item::Unit(_) | Item::Scout => {}
                 }
             }
         }
@@ -449,6 +597,15 @@ impl State {
         self.events.push(ev);
         self.positions.push(pos);
         self.producer_of.push(producer);
+        self.paid.push(paid);
+    }
+
+    /// Tells whether every producer of the unit is busy at `frame`: the
+    /// order would wait in a queue.
+    fn queue_busy(&self, frame: u32, item: Item) -> bool {
+        let Item::Unit(id) = item else { return false };
+        let Some(building) = producer_of(id) else { return false };
+        self.producers.iter().filter(|p| p.building == building && p.ready_at <= frame).all(|p| p.free_at > frame)
     }
 
     /// Supply the order takes, in half units.
@@ -482,8 +639,10 @@ impl State {
         requires == 0 || self.built[requires as usize % 256] > 0
     }
 
-    /// Takes a free producer for the unit (or one with a single order queued).
-    fn take_producer(&mut self, frame: u32, item: Item, time: u32) -> Option<(usize, u32)> {
+    /// Puts the unit in the queue of the producer that frees up first, if
+    /// one has room. Returns the producer, and when production starts and
+    /// ends.
+    fn take_producer(&mut self, frame: u32, item: Item, time: u32) -> Option<(usize, u32, u32)> {
         let Item::Unit(id) = item else { return None };
         let building = producer_of(id)?;
         let (i, p) = self
@@ -491,14 +650,14 @@ impl State {
             .iter_mut()
             .enumerate()
             .filter(|(_, p)| p.building == building && p.ready_at <= frame)
+            .filter(|(_, p)| p.queue.iter().filter(|&&d| d > frame).count() < QUEUE_SLOTS)
             .min_by_key(|(_, p)| p.free_at)?;
-        // At most one full unit ahead in the queue.
-        if p.free_at > frame + time {
-            return None;
-        }
-        let done = p.free_at.max(frame) + time;
+        let begin = p.free_at.max(frame);
+        let done = begin + time;
         p.free_at = done;
-        Some((i, done))
+        p.queue.retain(|&d| d > frame);
+        p.queue.push(done);
+        Some((i, begin, done))
     }
 
     /// Takes a larva from the hatchery that has the most, if any.
@@ -531,7 +690,9 @@ impl State {
         let Item::Building(id) = item else { return };
         match id {
             131 => self.hatcheries.push(Hatchery { ready_at: done, larva: 1, since: done }),
-            106 | 111 | 113 | 114 | 154 | 155 | 160 | 167 => self.producers.push(Producer { building: id, ready_at: done, free_at: done }),
+            106 | 111 | 113 | 114 | 154 | 155 | 160 | 167 => {
+                self.producers.push(Producer { building: id, ready_at: done, free_at: done, queue: Vec::new() })
+            }
             _ => {}
         }
     }
@@ -541,7 +702,7 @@ impl State {
         let Some((x, y)) = pos else { return };
         for i in (0..self.events.len()).rev() {
             let e = &self.events[i];
-            if frame - e.frame > BUILD_REPEAT_FRAMES {
+            if frame.saturating_sub(e.order_frame) > BUILD_REPEAT_FRAMES {
                 break;
             }
             if e.status == Status::Ok
@@ -564,7 +725,7 @@ impl State {
             if e.status == Status::Ok
                 && e.item == item
                 && e.source == Source::Build
-                && frame - e.frame > BUILD_REPEAT_FRAMES
+                && frame.saturating_sub(e.order_frame) > BUILD_REPEAT_FRAMES
                 && self.positions[i].is_some_and(|(px, py)| px.abs_diff(x) <= 1 && py.abs_diff(y) <= 1)
             {
                 self.events[i].status = Status::Lost;
@@ -588,6 +749,12 @@ impl State {
     /// Undoes the effects of an accepted event (supply, queue, producer).
     fn revert(&mut self, i: usize) {
         let e = self.events[i].clone();
+        // Money back: all of it for a unit or research, part of it for a
+        // building already started.
+        let (m, g) = std::mem::take(&mut self.paid[i]);
+        let share = if matches!(e.item, Item::Building(_)) && e.source != Source::BuildingMorph { BUILDING_REFUND } else { 1.0 };
+        self.economy.refund(m as f64 * share, g as f64 * share);
+        self.economy.on_reverted(e.item, e.source, e.frame, e.done_frame);
         if let Item::Unit(id) | Item::Building(id) = e.item {
             self.used_x2 = (self.used_x2 + self.supply_freed_x2(e.item, e.source)).saturating_sub(self.supply_delta_x2(id, e.source));
         }
@@ -601,6 +768,9 @@ impl State {
             );
             let p = &mut self.producers[p];
             p.free_at = p.free_at.saturating_sub(time);
+            if let Some(k) = p.queue.iter().position(|&d| d == e.done_frame) {
+                p.queue.remove(k);
+            }
         }
         // Supply provider: if it already finished, take it off the available supply.
         if let Some(k) = self.pending_supply.iter().position(|p| p.2 == i) {
@@ -617,7 +787,7 @@ impl State {
                 }
             }
             Item::Building(id) => self.built[id as usize % 256] = self.built[id as usize % 256].saturating_sub(1),
-            Item::Unit(_) => {}
+            Item::Unit(_) | Item::Scout => {}
         }
         if let Item::Building(id) = e.item {
             // The producer this building would have added will never exist.
@@ -630,6 +800,146 @@ impl State {
                 self.hatcheries[k].ready_at = u32::MAX;
             }
         }
+    }
+}
+
+// --- Estimated economy ---------------------------------------------------------
+
+/// Minerals and gas of a player, estimated from the workers mining.
+///
+/// Every worker gathers [`GATHER_PER_FRAME`] on average; past two workers a
+/// patch (eight patches a base) the extra ones gather half as much, and
+/// each finished refinery takes three workers to gas. Deaths, scouting and
+/// distance mining are not known: an estimate, until the game engine
+/// simulator replaces it.
+#[derive(Clone)]
+struct Economy {
+    minerals: f64,
+    gas: f64,
+    /// Frame the amounts are counted up to.
+    at: u32,
+    /// Changes in workers, bases and refineries: (frame, kind, +1 or -1).
+    changes: Vec<(u32, Change, i32)>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Change {
+    Worker,
+    Base,
+    Refinery,
+}
+
+impl Economy {
+    fn new() -> Self {
+        // Four workers, a base and 50 minerals.
+        Economy { minerals: 50.0, gas: 0.0, at: 0, changes: vec![(FIRST_TRIP_FRAMES, Change::Worker, 4), (0, Change::Base, 1)] }
+    }
+
+    /// Minerals and gas gathered per frame at `frame`.
+    fn rates(&self, frame: u32) -> (f64, f64) {
+        let (mut workers, mut bases, mut refineries) = (0i32, 0i32, 0i32);
+        for &(f, kind, d) in &self.changes {
+            if f <= frame {
+                match kind {
+                    Change::Worker => workers += d,
+                    Change::Base => bases += d,
+                    Change::Refinery => refineries += d,
+                }
+            }
+        }
+        let workers = workers.max(0) as u32;
+        let gas_workers = (refineries.max(0) as u32 * GAS_WORKERS).min(workers);
+        let miners = workers - gas_workers;
+        let full = bases.max(0) as u32 * PATCHES_PER_BASE * FULL_RATE_PER_PATCH;
+        let extra = miners.saturating_sub(full).min(bases.max(0) as u32 * PATCHES_PER_BASE);
+        let mining = miners.min(full) as f64 + extra as f64 * 0.5;
+        (mining * GATHER_PER_FRAME, gas_workers as f64 * GATHER_PER_FRAME)
+    }
+
+    /// Minerals and gas at `frame` (later than or equal to `at`).
+    fn amounts_at(&self, frame: u32) -> (f64, f64) {
+        let mut stops: Vec<u32> = self.changes.iter().map(|c| c.0).filter(|&f| f > self.at && f < frame).collect();
+        stops.sort_unstable();
+        stops.push(frame);
+        let (mut m, mut g, mut from) = (self.minerals, self.gas, self.at);
+        for to in stops {
+            if to <= from {
+                continue;
+            }
+            let (rm, rg) = self.rates(from);
+            m += rm * (to - from) as f64;
+            g += rg * (to - from) as f64;
+            from = to;
+        }
+        (m, g)
+    }
+
+    fn can_pay(&self, frame: u32, (m, g): (u16, u16)) -> bool {
+        let (have_m, have_g) = self.amounts_at(frame.max(self.at));
+        have_m + 1e-6 >= m as f64 && have_g + 1e-6 >= g as f64
+    }
+
+    fn pay(&mut self, frame: u32, (m, g): (u16, u16)) {
+        let frame = frame.max(self.at);
+        (self.minerals, self.gas) = self.amounts_at(frame);
+        self.at = frame;
+        self.minerals -= m as f64;
+        self.gas -= g as f64;
+    }
+
+    fn refund(&mut self, m: f64, g: f64) {
+        self.minerals += m;
+        self.gas += g;
+    }
+
+    /// What an accepted order changes: a worker once trained, a Drone
+    /// taken by its building, a base or a refinery once finished.
+    fn on_accepted(&mut self, item: Item, source: Source, start: u32, done: u32) {
+        for c in changes_of(item, source, start, done) {
+            self.changes.push(c);
+        }
+    }
+
+    fn on_reverted(&mut self, item: Item, source: Source, start: u32, done: u32) {
+        for c in changes_of(item, source, start, done) {
+            if let Some(k) = self.changes.iter().position(|x| *x == c) {
+                self.changes.swap_remove(k);
+            }
+        }
+    }
+}
+
+/// Economy changes an order brings.
+fn changes_of(item: Item, source: Source, start: u32, done: u32) -> Vec<(u32, Change, i32)> {
+    let mut out = Vec::new();
+    match item {
+        Item::Unit(7 | 41 | 64) => out.push((done + FIRST_TRIP_FRAMES, Change::Worker, 1)),
+        Item::Building(id) => {
+            if source == Source::Build && data::unit(id).is_some_and(|d| d.race == Race::Zerg) {
+                out.push((start, Change::Worker, -1));
+            }
+            match id {
+                106 | 131 | 154 if source == Source::Build => out.push((done, Change::Base, 1)),
+                110 | 149 | 157 => out.push((done, Change::Refinery, 1)),
+                _ => {}
+            }
+        }
+        _ => {}
+    }
+    out
+}
+
+/// Minerals and gas an order costs. A Zerg building's Drone is not counted
+/// (it was paid as a unit).
+fn cost_of(item: Item, level: u8) -> (u16, u16) {
+    match item {
+        Item::Unit(id) | Item::Building(id) => data::unit(id).map_or((0, 0), |d| (d.minerals, d.gas)),
+        Item::Tech(id) => data::tech(id).map_or((0, 0), |d| (d.cost, d.cost)),
+        Item::Upgrade(id) => data::upgrade(id).map_or((0, 0), |d| {
+            let c = d.cost_at(level.max(1));
+            (c, c)
+        }),
+        Item::Scout => (0, 0),
     }
 }
 

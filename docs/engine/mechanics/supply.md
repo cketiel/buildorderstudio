@@ -1,0 +1,47 @@
+# Supply
+
+## Purpose
+
+How each race's supply is used and provided, its limits, and when a unit's supply counts. In the current
+model this is inference I4.
+
+## Data
+
+| File | Field | Use |
+| --- | --- | --- |
+| `units.dat` | `supply_required` | Supply a unit uses, in half units (FMT-DAT-006) |
+| `units.dat` | `supply_provided` | Supply a unit or building provides, in half units |
+
+## Requirements
+
+| Identifier | Requirement | Source |
+| --- | --- | --- |
+| SUP-CNT-001 | Each player has, per race, supply used and supply provided, counted in half units (MDL-NUM-003). | `units.dat` |
+| SUP-CNT-002 | A unit uses `supply_required` of its race's supply. A unit or building provides `supply_provided`. | `units.dat` |
+| SUP-CNT-003 | The supply provided counts once the provider is finished. Whether a provider under construction counts is *to be checked*. | I4; measurement |
+| SUP-CNT-004 | The supply provided is capped at a maximum. The current model uses 200 (400 half units); the value is *to be checked*. | I4; measurement |
+| SUP-USE-001 | Supply is reserved when a unit's production starts (PRD-QUE-003), and freed when the unit dies or its production is cancelled. | I1; *to be checked* |
+| SUP-USE-002 | A unit that morphs into another (an egg, an Archon, a Lurker) uses the supply of the type it becomes. When the difference is paid is *to be checked*. | Measurement |
+| SUP-USE-003 | A player of a race can hold supply of another race (for example after taking a worker of another race). Each race's supply is counted apart. | *To be checked* |
+| SUP-STA-001 | A player's starting supply provided and used is *to be checked* and recorded here. The current model takes it from `data::start_supply_cap_x2`. | Measurement |
+
+## Place in the frame
+
+Supply changes on the frame the event that changes it happens: a provider finished, a unit started, died or
+cancelled ([frame.md](../model/frame.md)).
+
+## Edge cases
+
+- A unit at the head of a queue waiting for supply, and a provider that finishes on the same frame.
+- A provider destroyed while supply used exceeds supply provided.
+- Supply used above the cap.
+
+## Validation
+
+- Supply used and provided of each player, frame by frame, match the reference traces.
+- No production starts in the simulation while its race's supply is missing.
+
+## Sources
+
+`units.dat`, our measurements, and the current model's code (`build_order.rs`, `data.rs`)
+([sources.md](../sources.md)).

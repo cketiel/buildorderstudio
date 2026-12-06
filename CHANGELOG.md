@@ -16,6 +16,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The binary formats the simulator reads: DAT tables, TBL strings, `iscript.bin`, maps (CHK), tilesets,
   MPQ archives and CASC storage.
 - The replay commands: the stream, unit references, every command's payload and selections.
+- The frame and game speeds, and the requirements on randomness.
 
 ### Changed
 

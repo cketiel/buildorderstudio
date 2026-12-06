@@ -1,0 +1,26 @@
+# Randomness
+
+Some of the game's behaviour is random: `waitrand` and `randcondjmp` in animation scripts
+([iscript.md](../formats/iscript.md)), some damage and some unit choices. The game is deterministic all the
+same: every player's computer, and the replay, produce the same game, so the random numbers follow a fixed
+rule from a starting state.
+
+## Requirements
+
+| Identifier | Requirement |
+| --- | --- |
+| MDL-RND-001 | The simulation has a single pseudo-random generator, deterministic from its starting state. |
+| MDL-RND-002 | Every consumer of random numbers draws from it in the same order as the game. This order is part of the phase order ([frame.md](frame.md)). |
+| MDL-RND-003 | The generator's rule, its starting state and where that state comes from (the replay header lists no seed among the fields screp decodes) are **not documented in any open source we have found**. They are not taken from code without a licence. They are *to be determined* by measurement: comparing random outcomes in reference traces with candidate rules. |
+| MDL-RND-004 | Until MDL-RND-003 is settled, the simulator marks every result that depends on a random number as uncertain. |
+
+## Effect on the economy and production
+
+The first mechanics to implement depend on randomness only through animation scripts. Whether gathering
+uses `waitrand` or `randcondjmp` is read from the real `iscript.bin` and recorded in
+`mechanics/economy.md`. If it does, exact income needs MDL-RND-003; if it does not, the economy can be exact
+first.
+
+## Validation
+
+- Random outcomes (wait lengths, choices) in reference traces match the generator over whole games.

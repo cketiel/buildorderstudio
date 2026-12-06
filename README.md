@@ -339,7 +339,7 @@ cargo test --workspace
 - [x] Studies: repertoires of build orders organised by race and matchup, shared as `.bosz`
 - [x] Build order databases: the official one (downloaded from GitHub) and your own
 - [ ] Smart replay search to build a repertoire from a set of replays
-- [x] Replay identifier from the command line (`--identify`)
+- [x] Replay identifier (`--identify`, or Database → Identify replays…)
 - [ ] Player search across Battle.net, ShieldBattery and Liquipedia
 - [x] Variant trees of build orders (variations with what is seen of the opponent, and **Recalculate times**)
 - [x] Database keys in the editor panel, checked as they are kept, with id suggestions as you type and the Weak vs worked out from the other build orders

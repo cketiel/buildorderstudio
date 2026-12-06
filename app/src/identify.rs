@@ -251,6 +251,42 @@ pub fn identify(folder: &Path, db: &Database, build: Option<&str>, min: f64) -> 
     rows
 }
 
+/// The result as CSV: one row per line found (one empty row for a player
+/// nothing matched).
+pub fn to_csv(rows: &[Row]) -> String {
+    let quote = |s: &str| if s.contains([',', '"']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s.to_owned() };
+    let mut out = String::from("replay,player,matchup,build,line,score\n");
+    for r in rows {
+        let head = format!("{},{},{}", quote(&r.replay), quote(&r.player), r.matchup);
+        if r.found.is_empty() {
+            out += &format!("{head},,,\n");
+        }
+        for m in &r.found {
+            out += &format!("{head},{},{},{:.2}\n", m.build, m.line, m.score);
+        }
+    }
+    out
+}
+
+/// A short report: `template` gets players, identified and the CSV path,
+/// followed by the build orders found most.
+pub fn summary(rows: &[Row], template: &str, csv: &str) -> String {
+    let found = rows.iter().filter(|r| !r.found.is_empty()).count();
+    let mut count: HashMap<&str, usize> = HashMap::new();
+    for r in rows {
+        if let Some(m) = r.found.first() {
+            *count.entry(&m.build).or_default() += 1;
+        }
+    }
+    let mut top: Vec<_> = count.into_iter().collect();
+    top.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+    let mut text = crate::i18n::fill(template, &[&rows.len(), &found, &csv]);
+    for (build, n) in top.iter().take(12) {
+        text += &format!("\n    {build}: {n}");
+    }
+    text
+}
+
 /// `--identify <folder> --db <root> [--build <id>] [--min-score 0.7] [--csv]`.
 pub fn cli(args: &[String]) -> i32 {
     let opt = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1));
@@ -267,22 +303,17 @@ pub fn cli(args: &[String]) -> i32 {
         }
     };
     let rows = identify(Path::new(folder), &db, opt("--build").map(String::as_str), min);
-    let csv = args.iter().any(|a| a == "--csv");
-    let quote = |s: &str| if s.contains([',', '"']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s.to_owned() };
-    if csv {
-        println!("replay,player,matchup,build,line,score");
+    if args.iter().any(|a| a == "--csv") {
+        print!("{}", to_csv(&rows));
+        return 0;
     }
     for r in &rows {
-        let found: Vec<_> = if r.found.is_empty() { vec![None] } else { r.found.iter().map(Some).collect() };
-        for m in found {
-            let (b, l, s) = m.map_or((String::new(), String::new(), String::new()), |m| (m.build.clone(), m.line.clone(), format!("{:.2}", m.score)));
-            if csv {
-                println!("{},{},{},{b},{l},{s}", quote(&r.replay), quote(&r.player), r.matchup);
-            } else {
-                let line = if l.is_empty() { String::new() } else { format!(" ({l})") };
-                let b = if b.is_empty() { "-".to_owned() } else { b };
-                println!("{}\t{}\t{}\t{b}{line}\t{s}", r.replay, r.player, r.matchup);
-            }
+        if r.found.is_empty() {
+            println!("{}\t{}\t{}\t-", r.replay, r.player, r.matchup);
+        }
+        for m in &r.found {
+            let line = if m.line.is_empty() { String::new() } else { format!(" ({})", m.line) };
+            println!("{}\t{}\t{}\t{}{line}\t{:.2}", r.replay, r.player, r.matchup, m.build, m.score);
         }
     }
     0

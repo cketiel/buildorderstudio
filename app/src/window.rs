@@ -431,6 +431,35 @@ fn run_deferred(hwnd: HWND, mut next: Option<Deferred>) {
                 }
                 None
             }
+            Deferred::IdentifyDialog => {
+                let t = s::tr();
+                let start = with_app(|app| app.explorer.root().to_path_buf()).unwrap_or_default();
+                let go = unsafe { MessageBoxW(Some(hwnd), &HSTRING::from(t.identify_steps), &HSTRING::from(t.identify_title), MB_OKCANCEL | MB_ICONINFORMATION) };
+                if go != IDOK {
+                    return;
+                }
+                let Some(folder) = file_dialog(hwnd, true, &start) else { return };
+                let Some(root) = pick_database(hwnd) else { return };
+                let db = match crate::database::Database::load(&root) {
+                    Ok(db) => db,
+                    Err(e) => {
+                        show_error(&format!("{e:?}"));
+                        return;
+                    }
+                };
+                let rows = crate::identify::identify(&folder, &db, None, 0.7);
+                let csv = folder.join("identify.csv");
+                if std::fs::write(&csv, crate::identify::to_csv(&rows)).is_err() {
+                    show_error(t.identify_not_written);
+                    return;
+                }
+                let text = crate::identify::summary(&rows, t.identify_summary, &csv.display().to_string());
+                unsafe {
+                    MessageBoxW(Some(hwnd), &HSTRING::from(text), &HSTRING::from(t.identify_title), MB_ICONINFORMATION);
+                }
+                crate::app::open_in_editor(&csv);
+                None
+            }
             Deferred::RenameIdConfirm(root, old, new) => {
                 let t = s::tr();
                 let text = crate::i18n::fill(t.rename_confirm, &[&old, &new]);

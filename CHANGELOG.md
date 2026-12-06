@@ -34,6 +34,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   supply; time differences cost part of a step; a variation's opponent steps separate close lines),
   reports every line within 0.05 of the best, and keeps an index in the folder so replays are read
   once and a changed build order is the only one scored again.
+- **Database → Identify replays…** does the same from the app: it asks for the replay folder and the
+  database copy, saves `identify.csv` in the folder, shows the build orders found most and opens the CSV.
 - The editor panel shows the keys of the official database (id, type, difficulty, era, aliases, what it
   beats) and checks each value with the database's rules before keeping it. The id fields suggest ids
   of the loaded databases (and of the database copy the file is in) as you type: every word typed can

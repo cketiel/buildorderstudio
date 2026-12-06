@@ -712,6 +712,16 @@ pub struct Catalog {
     pub help_preview_hint: &'static str,
     /// When the build order has no help yet.
     pub help_none: &'static str,
+    /// Database menu: identify the build orders of a folder of replays.
+    pub cmd_identify: &'static str,
+    /// Title of the replay identifier's messages.
+    pub identify_title: &'static str,
+    /// Before identifying replays.
+    pub identify_steps: &'static str,
+    /// After identifying. {0} = players, {1} = identified, {2} = CSV path.
+    pub identify_summary: &'static str,
+    /// When identify.csv cannot be written.
+    pub identify_not_written: &'static str,
     /// Name of the main line next to an open variation.
     pub var_main: &'static str,
     /// Label of a variation's trigger: what is seen of the opponent.
@@ -1121,6 +1131,11 @@ mod tests {
             ("editor_edit_help", c.editor_edit_help),
             ("help_preview_hint", c.help_preview_hint),
             ("help_none", c.help_none),
+            ("cmd_identify", c.cmd_identify),
+            ("identify_title", c.identify_title),
+            ("identify_steps", c.identify_steps),
+            ("identify_summary", c.identify_summary),
+            ("identify_not_written", c.identify_not_written),
             ("var_main", c.var_main),
             ("var_seen", c.var_seen),
             ("var_more", c.var_more),

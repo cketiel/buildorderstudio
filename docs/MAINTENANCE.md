@@ -110,7 +110,8 @@ and from a panel.
 Output: a table (replay, player, build order, line, score), as text or CSV.
 
 **Status:** the command line is done (`app/src/identify.rs`; the index is
-`.buildorderstudio-identify.tsv` in the replay folder). Still to come: the panel.
+`.buildorderstudio-identify.tsv` in the replay folder). Database → Identify replays… runs it from the app and saves `identify.csv`. Stage 3 is complete; a
+results view inside the app can come with stage 4.
 
 ## Stage 4: correction suggestions
 

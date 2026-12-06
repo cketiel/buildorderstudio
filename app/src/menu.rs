@@ -113,10 +113,12 @@ pub enum Command {
     MissingHelp,
     /// Opens the help page of the open build order, in the interface language.
     EditHelp,
+    /// Tells which build order each player of a folder of replays followed.
+    Identify,
 }
 
 /// Commands with a fixed menu ID, in ID order from [`FIRST_ID`].
-const FIXED: [Command; 55] = [
+const FIXED: [Command; 56] = [
     Command::New,
     Command::Open,
     Command::Save,
@@ -172,6 +174,7 @@ const FIXED: [Command; 55] = [
     Command::ProposalImport,
     Command::MissingHelp,
     Command::EditHelp,
+    Command::Identify,
 ];
 const FIRST_ID: u32 = 100;
 const ZOOM_OUT_ID: u32 = 200;
@@ -304,6 +307,7 @@ impl Command {
             Command::ProposalImport => t.cmd_proposal_import.into(),
             Command::MissingHelp => t.cmd_missing_help.into(),
             Command::EditHelp => t.cmd_edit_help.into(),
+            Command::Identify => t.cmd_identify.into(),
         }
     }
 
@@ -523,6 +527,7 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
             Entry::Separator,
             item(Command::ProposalImport),
             item(Command::MissingHelp),
+            item(Command::Identify),
             Entry::Separator,
             item(Command::DbOpenFolder),
         ],

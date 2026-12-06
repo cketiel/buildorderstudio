@@ -89,6 +89,8 @@ pub enum Deferred {
     ProposalImportDialog,
     /// Ask for a database copy and list its missing help.
     MissingHelpDialog,
+    /// Ask for a replay folder and a database copy, and identify the replays.
+    IdentifyDialog,
     /// Ask before changing an id everywhere in a database copy: root, old id, new id.
     RenameIdConfirm(PathBuf, String, String),
 }
@@ -1055,6 +1057,7 @@ impl App {
             }
             Command::ProposalImport => return Some(Deferred::ProposalImportDialog),
             Command::MissingHelp => return Some(Deferred::MissingHelpDialog),
+            Command::Identify => return Some(Deferred::IdentifyDialog),
             Command::EditHelp => self.edit_help(),
             Command::StudyAddExisting => {
                 self.study_target = Some(self.study_folder_target());

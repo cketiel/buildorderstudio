@@ -460,6 +460,66 @@ fn run_deferred(hwnd: HWND, mut next: Option<Deferred>) {
                 crate::app::open_in_editor(&csv);
                 None
             }
+            Deferred::SuggestDialog => {
+                let t = s::tr();
+                let Some((root, id, line)) = with_app(|app| app.suggest_target()).flatten() else { return };
+                let start = with_app(|app| app.explorer.root().to_path_buf()).unwrap_or_default();
+                let go = unsafe { MessageBoxW(Some(hwnd), &HSTRING::from(t.sug_steps), &HSTRING::from(t.sug_title), MB_OKCANCEL | MB_ICONINFORMATION) };
+                if go != IDOK {
+                    return;
+                }
+                let Some(folder) = file_dialog(hwnd, true, &start) else { return };
+                let db = match crate::database::Database::load(&root) {
+                    Ok(db) => db,
+                    Err(e) => {
+                        show_error(&format!("{e:?}"));
+                        return;
+                    }
+                };
+                let (steps, found) = match crate::corrections::for_line(&folder, &db, &id, &line, 0.7) {
+                    Ok(r) => r,
+                    Err(e) => {
+                        show_error(&e);
+                        return;
+                    }
+                };
+                if found.is_empty() {
+                    unsafe {
+                        MessageBoxW(Some(hwnd), &HSTRING::from(t.sug_none), &HSTRING::from(t.sug_title), MB_ICONINFORMATION);
+                    }
+                    return;
+                }
+                let mut accepted = Vec::new();
+                for (n, sug) in found.iter().enumerate() {
+                    let mut text = format!("{}/{}\n\n{}\n", n + 1, found.len(), crate::corrections::describe(sug, &steps));
+                    for r in sug.replays.iter().take(8) {
+                        text += &format!("\n    {r}");
+                    }
+                    if sug.replays.len() > 8 {
+                        text += &format!("\n    … +{}", sug.replays.len() - 8);
+                    }
+                    if matches!(sug.kind, crate::corrections::Kind::Branch { .. }) {
+                        text += &format!("\n\n{}", t.sug_branch_note);
+                        let answer = unsafe { MessageBoxW(Some(hwnd), &HSTRING::from(text), &HSTRING::from(t.sug_title), MB_OKCANCEL | MB_ICONINFORMATION) };
+                        if answer == IDCANCEL {
+                            break;
+                        }
+                        continue;
+                    }
+                    text += &format!("\n\n{}", t.sug_ask);
+                    let answer = unsafe { MessageBoxW(Some(hwnd), &HSTRING::from(text), &HSTRING::from(t.sug_title), MB_YESNOCANCEL | MB_ICONQUESTION) };
+                    if answer == IDCANCEL {
+                        break;
+                    }
+                    if answer == IDYES {
+                        accepted.push(sug.clone());
+                    }
+                }
+                if !accepted.is_empty() {
+                    with_app(|app| app.apply_corrections(&accepted));
+                }
+                None
+            }
             Deferred::RenameIdConfirm(root, old, new) => {
                 let t = s::tr();
                 let text = crate::i18n::fill(t.rename_confirm, &[&old, &new]);

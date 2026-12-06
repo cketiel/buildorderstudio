@@ -157,23 +157,56 @@ pub fn suggest(steps: &[Step], played: &[Played]) -> Vec<Suggestion> {
     out
 }
 
-/// A suggestion in one line of text, in English, for the command line.
+/// A suggestion in one line of text, in the interface language.
 pub fn describe(s: &Suggestion, steps: &[Step]) -> String {
+    let t = crate::strings::tr();
+    let fill = crate::i18n::fill;
     let item = |step: usize| steps.get(step - 1).map_or(String::new(), |st| bo::item_name(st.item, st.level));
     let what = match &s.kind {
-        Kind::Time { step, frame, median, supply_x2 } => format!(
-            "step {step} ({}): {} in the line, median {} at supply {}",
-            item(*step),
-            bo::clock(*frame),
-            bo::clock(*median),
-            supply_x2 / 2
-        ),
-        Kind::Add { item, nth, median } => format!("add {item} (#{nth}) around {}", bo::clock(*median)),
-        Kind::Rare { step } => format!("step {step} ({}) is missing in most replays", item(*step)),
-        Kind::Swap { first, second } => format!("steps {first} ({}) and {second} ({}) are usually the other way round", item(*first), item(*second)),
-        Kind::Branch { step, item: other } => format!("new variation? at step {step} ({}) they do {other} instead", item(*step)),
+        Kind::Time { step, frame, median, supply_x2 } => {
+            fill(t.sug_time, &[step, &item(*step), &bo::clock(*frame), &bo::clock(*median), &(supply_x2 / 2)])
+        }
+        Kind::Add { item, nth, median } => fill(t.sug_add, &[item, nth, &bo::clock(*median)]),
+        Kind::Rare { step } => fill(t.sug_rare, &[step, &item(*step)]),
+        Kind::Swap { first, second } => fill(t.sug_swap, &[first, &item(*first), second, &item(*second)]),
+        Kind::Branch { step, item: other } => fill(t.sug_branch, &[step, &item(*step), other]),
     };
-    format!("{what} [{} of {}]", s.replays.len(), s.total)
+    format!("{what} [{}]", fill(t.sug_evidence, &[&s.replays.len(), &s.total]))
+}
+
+/// Applies accepted suggestions to a line's steps (the ones they were made
+/// for): new times, swapped times, steps taken out and steps added, then
+/// the steps are put back in time order. A new variation is not made here.
+pub fn apply(steps: &mut Vec<Step>, accepted: &[Suggestion]) {
+    let mut frames: Vec<u32> = steps.iter().map(|s| s.frame).collect();
+    let mut drop = vec![false; steps.len()];
+    let mut added = Vec::new();
+    for s in accepted {
+        match &s.kind {
+            Kind::Time { step, median, .. } => frames[step - 1] = *median,
+            Kind::Swap { first, second } => frames.swap(first - 1, second - 1),
+            Kind::Rare { step } => drop[step - 1] = true,
+            Kind::Add { item, median, .. } => {
+                if let Some((item, level)) = bo::item_from_name(item) {
+                    added.push(Step::new(*median, item, level));
+                }
+            }
+            Kind::Branch { .. } => {}
+        }
+    }
+    let mut out: Vec<Step> = steps
+        .drain(..)
+        .zip(frames)
+        .zip(drop)
+        .filter(|(_, d)| !d)
+        .map(|((mut st, f), _)| {
+            st.frame = f;
+            st
+        })
+        .collect();
+    out.extend(added);
+    out.sort_by_key(|s| s.frame);
+    *steps = out;
 }
 
 /// The replays of `folder` that follow `build` (its `line`, "" for the main
@@ -261,5 +294,15 @@ mod tests {
         assert!(s.iter().any(|s| s.kind == Kind::Swap { first: 3, second: 4 }));
         assert!(s.iter().any(|s| matches!(&s.kind, Kind::Add { item, nth: 1, .. } if item == "Forge")));
         assert!(!s.iter().any(|s| matches!(s.kind, Kind::Rare { .. })));
+    }
+
+    #[test]
+    fn applying() {
+        let (pylon, gate, forge) = (Item::Building(156), Item::Building(160), Item::Building(166));
+        let mut steps = vec![step(pylon, 900), step(gate, 1500), step(forge, 1600)];
+        let ok = |kind| Suggestion { kind, replays: Vec::new(), total: 1 };
+        apply(&mut steps, &[ok(Kind::Time { step: 2, frame: 1500, median: 2000, supply_x2: 20 }), ok(Kind::Rare { step: 3 }), ok(Kind::Add { item: "Pylon".into(), nth: 2, median: 1800 })]);
+        let got: Vec<(Item, u32)> = steps.iter().map(|s| (s.item, s.frame)).collect();
+        assert_eq!(got, [(pylon, 900), (pylon, 1800), (gate, 2000)]);
     }
 }

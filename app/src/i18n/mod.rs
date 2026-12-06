@@ -722,6 +722,34 @@ pub struct Catalog {
     pub identify_summary: &'static str,
     /// When identify.csv cannot be written.
     pub identify_not_written: &'static str,
+    /// Database menu: suggest corrections to the open line from replays.
+    pub cmd_suggest: &'static str,
+    /// Title of the correction suggestions.
+    pub sug_title: &'static str,
+    /// Before suggesting corrections.
+    pub sug_steps: &'static str,
+    /// Under each suggestion.
+    pub sug_ask: &'static str,
+    /// Under a suggested new variation.
+    pub sug_branch_note: &'static str,
+    /// When there is nothing to suggest.
+    pub sug_none: &'static str,
+    /// Notice after applying. {0} = how many.
+    pub sug_applied: &'static str,
+    /// When the build order is not in a database copy.
+    pub sug_needs_copy: &'static str,
+    /// {0} step, {1} item, {2} line time, {3} median, {4} supply.
+    pub sug_time: &'static str,
+    /// {0} item, {1} which time, {2} median time.
+    pub sug_add: &'static str,
+    /// {0} step, {1} item.
+    pub sug_rare: &'static str,
+    /// {0}/{2} steps, {1}/{3} items.
+    pub sug_swap: &'static str,
+    /// {0} step, {1} its item, {2} what they do instead.
+    pub sug_branch: &'static str,
+    /// {0} replays of {1}.
+    pub sug_evidence: &'static str,
     /// Name of the main line next to an open variation.
     pub var_main: &'static str,
     /// Label of a variation's trigger: what is seen of the opponent.
@@ -1136,6 +1164,20 @@ mod tests {
             ("identify_steps", c.identify_steps),
             ("identify_summary", c.identify_summary),
             ("identify_not_written", c.identify_not_written),
+            ("cmd_suggest", c.cmd_suggest),
+            ("sug_title", c.sug_title),
+            ("sug_steps", c.sug_steps),
+            ("sug_ask", c.sug_ask),
+            ("sug_branch_note", c.sug_branch_note),
+            ("sug_none", c.sug_none),
+            ("sug_applied", c.sug_applied),
+            ("sug_needs_copy", c.sug_needs_copy),
+            ("sug_time", c.sug_time),
+            ("sug_add", c.sug_add),
+            ("sug_rare", c.sug_rare),
+            ("sug_swap", c.sug_swap),
+            ("sug_branch", c.sug_branch),
+            ("sug_evidence", c.sug_evidence),
             ("var_main", c.var_main),
             ("var_seen", c.var_seen),
             ("var_more", c.var_more),

@@ -41,6 +41,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   replays' median (with the median supply), orders most replays add, steps most replays lack, pairs of
   steps usually done the other way round, and groups of replays that leave the line the same way
   (candidates for a new variation). Each suggestion shows how many replays back it, and which.
+- **Database → Suggest corrections from replays…** reviews them in the app for the line being edited
+  (the main line, or the open variation's column): each suggestion is shown with its evidence and
+  accepted or turned down; the accepted ones are applied as one undo step. A new variation is only
+  pointed out: it is made with Edit → Add variation.
 - The editor panel shows the keys of the official database (id, type, difficulty, era, aliases, what it
   beats) and checks each value with the database's rules before keeping it. The id fields suggest ids
   of the loaded databases (and of the database copy the file is in) as you type: every word typed can

@@ -115,10 +115,12 @@ pub enum Command {
     EditHelp,
     /// Tells which build order each player of a folder of replays followed.
     Identify,
+    /// Suggests corrections to the open line from a folder of replays.
+    SuggestCorrections,
 }
 
 /// Commands with a fixed menu ID, in ID order from [`FIRST_ID`].
-const FIXED: [Command; 56] = [
+const FIXED: [Command; 57] = [
     Command::New,
     Command::Open,
     Command::Save,
@@ -175,6 +177,7 @@ const FIXED: [Command; 56] = [
     Command::MissingHelp,
     Command::EditHelp,
     Command::Identify,
+    Command::SuggestCorrections,
 ];
 const FIRST_ID: u32 = 100;
 const ZOOM_OUT_ID: u32 = 200;
@@ -308,6 +311,7 @@ impl Command {
             Command::MissingHelp => t.cmd_missing_help.into(),
             Command::EditHelp => t.cmd_edit_help.into(),
             Command::Identify => t.cmd_identify.into(),
+            Command::SuggestCorrections => t.cmd_suggest.into(),
         }
     }
 
@@ -524,6 +528,7 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
             Entry::Item { command: Command::DbSuggest, checked: false, radio: false, enabled: st.is_bo },
             Entry::Item { command: Command::ProposalExport, checked: false, radio: false, enabled: st.is_bo },
             Entry::Item { command: Command::EditHelp, checked: false, radio: false, enabled: st.is_bo },
+            Entry::Item { command: Command::SuggestCorrections, checked: false, radio: false, enabled: st.is_bo },
             Entry::Separator,
             item(Command::ProposalImport),
             item(Command::MissingHelp),

@@ -356,7 +356,7 @@ cargo test --workspace
 - [x] Páginas de ayuda abiertas desde el menú Base de datos
 - [x] Pestaña de ayuda con vista previa en el panel del editor
 - [x] Identificador de replays (`--identify`, o Base de datos → Identificar replays…)
-- [x] Sugerencias de corrección a partir de replays (`--suggest`); la revisión dentro de la app, más adelante
+- [x] Sugerencias de corrección a partir de replays (`--suggest`, o Base de datos → Sugerir correcciones a partir de replays…)
 - [x] Mapas, controles, exploración, partidas profesionales y créditos en el panel del editor
 - [x] Editar el árbol de variantes desde el menú Edición: añadir, mover el punto de salida, promover, borrar
 - [x] Editar los pasos de una variante en su propia columna

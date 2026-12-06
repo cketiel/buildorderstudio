@@ -125,8 +125,10 @@ Over the replays that match a line:
 Every suggestion shows its evidence ("14 of 20 replays", with each replay one click away). The reviewer
 accepts or turns down each one and chooses where it goes: the main line, a variation, or a new one.
 
-**Status:** the analysis is done (`app/src/corrections.rs`, `--suggest`). Still to come: the review in the
-app (accept or turn down each suggestion, choose where it goes) and the results view of stage 3.
+**Status:** the analysis is done (`app/src/corrections.rs`, `--suggest`). Database → Suggest corrections from
+replays… reviews them one by one for the line being edited and applies the accepted ones (one undo
+step). Still to come: a results view with each replay one click away, and making a suggested variation
+in one step.
 
 ## Stage 5: proposals from Build Order Studio
 

@@ -206,6 +206,39 @@ impl App {
         self.editor.help_source = source;
     }
 
+    /// What corrections are suggested for: the database copy, the build order's
+    /// id and the line being edited (a variation id, or "" for the main line).
+    pub fn suggest_target(&mut self) -> Option<(std::path::PathBuf, String, String)> {
+        let d = self.bo_doc()?;
+        let f = d.file.as_ref();
+        let id = f.and_then(|f| f.values("id").next());
+        let (Some(root), Some(id)) = (crate::proposal::database_root(&d.path), id) else {
+            self.set_notice(s::tr().sug_needs_copy.to_owned());
+            return None;
+        };
+        if d.dirty {
+            self.set_notice(s::tr().rename_save_first.to_owned());
+            return None;
+        }
+        let line = match (&d.variation, d.side) {
+            (Some(v), 1) => v.clone(),
+            _ => String::new(),
+        };
+        Some((root, id, line))
+    }
+
+    /// Applies the accepted corrections to the line being edited (one undo step).
+    pub fn apply_corrections(&mut self, accepted: &[crate::corrections::Suggestion]) {
+        let changed = self.edit_side(true, |f, sel| {
+            crate::corrections::apply(&mut f.steps, accepted);
+            f.recompute_supply();
+            *sel = None;
+        });
+        if changed {
+            self.set_notice(crate::i18n::fill(s::tr().sug_applied, &[&accepted.len()]));
+        }
+    }
+
     /// Loads the copy of the database the open file is in (once per copy),
     /// unless it is one of the loaded databases.
     fn load_db_copy(&mut self) {

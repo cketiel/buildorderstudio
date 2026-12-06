@@ -109,6 +109,9 @@ and from a panel.
 
 Output: a table (replay, player, build order, line, score), as text or CSV.
 
+**Status:** the command line is done (`app/src/identify.rs`; the index is
+`.buildorderstudio-identify.tsv` in the replay folder). Still to come: the panel.
+
 ## Stage 4: correction suggestions
 
 Over the replays that match a line:

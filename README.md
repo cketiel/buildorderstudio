@@ -339,6 +339,7 @@ cargo test --workspace
 - [x] Studies: repertoires of build orders organised by race and matchup, shared as `.bosz`
 - [x] Build order databases: the official one (downloaded from GitHub) and your own
 - [ ] Smart replay search to build a repertoire from a set of replays
+- [x] Replay identifier from the command line (`--identify`)
 - [ ] Player search across Battle.net, ShieldBattery and Liquipedia
 - [x] Variant trees of build orders (variations with what is seen of the opponent, and **Recalculate times**)
 - [x] Database keys in the editor panel, checked as they are kept, with id suggestions as you type and the Weak vs worked out from the other build orders
@@ -365,7 +366,8 @@ Build orders for the official database, [Build Order Base](https://github.com/ck
 go through its own guide. Without a GitHub account, pack the changed files into a proposal file
 (**Database → Export proposal…** or `buildorderstudio --export-proposal`, see [FILE-FORMATS.md](docs/FILE-FORMATS.md)) and send it to the
 maintainers. Maintainers import it with `--import-proposal`, change an id everywhere with
-`--rename-id` and list missing help with `--missing-help`.
+`--rename-id` and list missing help with `--missing-help`. `--identify <folder> --db <root>` tells which
+build order and line each player of a folder of replays followed (`--csv` for a spreadsheet).
 
 ## Acknowledgements
 

@@ -355,6 +355,7 @@ cargo test --workspace
 - [x] Claves de la base en el panel del editor, comprobadas al guardarlas, con sugerencias de ids al escribir y el Débil vs calculado a partir de los demás build orders
 - [x] Páginas de ayuda abiertas desde el menú Base de datos
 - [x] Pestaña de ayuda con vista previa en el panel del editor
+- [x] Identificador de replays desde la línea de órdenes (`--identify`)
 - [x] Mapas, controles, exploración, partidas profesionales y créditos en el panel del editor
 - [x] Editar el árbol de variantes desde el menú Edición: añadir, mover el punto de salida, promover, borrar
 - [x] Editar los pasos de una variante en su propia columna
@@ -376,7 +377,8 @@ Los build orders de la base oficial, [Build Order Base](https://github.com/cketi
 siguen su propia guía. Sin cuenta de GitHub, empaqueta los archivos cambiados en un archivo de propuesta
 (**Base de datos → Exportar propuesta…** o `buildorderstudio --export-proposal`, ver [FILE-FORMATS.md](docs/FILE-FORMATS.md)) y envíalo a los
 mantenedores. Los mantenedores lo importan con `--import-proposal`, cambian un id en todas partes con
-`--rename-id` y ven la ayuda que falta con `--missing-help`.
+`--rename-id` y ven la ayuda que falta con `--missing-help`. `--identify <carpeta> --db <raíz>` dice qué
+build order y qué línea siguió cada jugador de una carpeta de replays (`--csv` para una hoja de cálculo).
 
 ## Agradecimientos
 

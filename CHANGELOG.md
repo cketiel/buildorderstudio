@@ -28,6 +28,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Maintainer tools for a clone of the official database: `buildorderstudio --rename-id <old> <new>`
   changes an id in the file name, the help pages and every `counters`, `counters-soft` and `parent`;
   `--missing-help` lists build orders without help per language.
+- Replay identifier: `buildorderstudio --identify <folder> --db <root> [--build <id>] [--min-score 0.7] [--csv]`
+  tells which build order and line each player of each replay followed, with a score from 0 to 1. It
+  aligns the first six minutes with every line (workers left out; tech and expansions weigh more than
+  supply; time differences cost part of a step; a variation's opponent steps separate close lines),
+  reports every line within 0.05 of the best, and keeps an index in the folder so replays are read
+  once and a changed build order is the only one scored again.
 - The editor panel shows the keys of the official database (id, type, difficulty, era, aliases, what it
   beats) and checks each value with the database's rules before keeping it. The id fields suggest ids
   of the loaded databases (and of the database copy the file is in) as you type: every word typed can

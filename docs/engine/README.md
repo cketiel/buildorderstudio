@@ -52,6 +52,7 @@ mechanic is specified here in full and implemented when a feature of Build Order
 | [validation.md](validation.md) | How the simulator is checked against the game |
 | [sources.md](sources.md) | The sources of the facts in this specification |
 | [formats/](formats/) | The binary formats: [dat](formats/dat.md), [tbl](formats/tbl.md), [iscript](formats/iscript.md), [chk](formats/chk.md), [tileset](formats/tileset.md), [mpq](formats/mpq.md), [casc](formats/casc.md) |
+| [model/](model/) | The model of a game: [commands](model/commands.md) |
 
 Specifications are grouped in three folders as they are written:
 

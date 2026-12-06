@@ -2,7 +2,8 @@
 
 Classic StarCraft (up to 1.16.1) keeps its data files in MPQ archives (`StarDat.mpq`, `BrooDat.mpq`,
 `patch_rt.mpq`), and every map file (`.scm`, `.scx`) is an MPQ. The simulator reads MPQ for maps and for
-classic installations; Remastered installations use CASC ([casc.md](casc.md)).
+classic installations. StarCraft: Remastered, the main target, uses CASC ([casc.md](casc.md)); its map
+files are still MPQ archives.
 
 Sources: the PyMS documentation (load order) and the StormLib source code by Ladislav Zezula, MIT licence
 ([sources.md](../sources.md)). Facts the sources read so far do not state are marked *to be checked*; each

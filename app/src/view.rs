@@ -111,6 +111,8 @@ pub enum Action {
     Save,
     /// Asks where to save it (a replay: what and where).
     SaveAs,
+    /// Opens the print view.
+    Print,
     /// Adds the opponent to a one-player build order.
     AddOpponent,
     /// Closes the open variation (back to the main line).
@@ -180,13 +182,18 @@ fn label(a: Action, o: &Options, doc: Option<&BuildOrder>) -> String {
         Action::Toggle(Filter::Cancelled) => t.filter_cancelled.into(),
         Action::Toggle(Filter::Failed) => t.filter_failed.into(),
         Action::Durations => t.view_durations.into(),
-        Action::TimeLimit => s::time_limit(o.time_limit),
+        Action::TimeLimit => match (o.step_limit, doc) {
+            // Following a step limit, the time it reaches.
+            (n, Some(d)) if n > 0 => s::time_limit(o.reach(d).map_or(0, |f| (f * MS_PER_FRAME).div_ceil(1000))),
+            _ => s::time_limit(o.time_limit),
+        },
         Action::ZoomOut => "−".into(),
         Action::ZoomIn => "+".into(),
         Action::ZoomReset => s::zoom(o.zoom),
         Action::Player(i) => doc.and_then(|d| d.players.get(i)).map_or(String::new(), |p| p.player.name.clone()),
         Action::Save => t.btn_save.into(),
         Action::SaveAs => t.btn_save_as.into(),
+        Action::Print => t.btn_print.into(),
         Action::AddOpponent => t.btn_add_opponent.into(),
         Action::CloseVariation => format!("\u{2039} {}", t.var_main),
         // Drop-down buttons that group controls when the toolbar is short of room.
@@ -217,7 +224,7 @@ fn active(a: Action, o: &Options, shown: ViewMode) -> bool {
         Action::Toggle(Filter::Cancelled) => o.cancelled,
         Action::Toggle(Filter::Failed) => o.failed,
         Action::Durations => o.durations,
-        Action::TimeLimit => o.time_limit != 0,
+        Action::TimeLimit => o.time_limit != 0 || o.step_limit != 0,
         Action::Player(i) => o.visible.get(i).copied().unwrap_or(true),
         _ => false,
     }
@@ -252,7 +259,7 @@ pub fn toolbar(g: &Gfx, doc: Option<&BuildOrder>, o: &Options, width: f32, info:
     let chip = |a: Action| g.measure(&label(a, o, Some(doc)), &f.body) + 24.0 + glyph_room(a);
     // Fixed width (the widest of its labels in the active language), so the
     // button does not jump when the limit changes.
-    let limit_w = TIME_LIMITS.iter().map(|&t| g.measure(&s::time_limit(t), &f.body)).fold(0.0, f32::max) + 24.0;
+    let limit_w = [0, 5999].iter().map(|&t| g.measure(&s::time_limit(t), &f.body)).fold(0.0, f32::max) + 24.0;
     let filters = [Filter::Workers, Filter::Units, Filter::Buildings, Filter::Research, Filter::Cancelled, Filter::Failed];
 
     // (action, width, gap after it, compact) for each grouping step.
@@ -304,12 +311,12 @@ pub fn toolbar(g: &Gfx, doc: Option<&BuildOrder>, o: &Options, width: f32, info:
     let t = s::tr();
     let mut ax = width - layout::PAD;
     let actions: Vec<(Action, String)> = if info.is_bo {
-        vec![(Action::SaveAs, t.btn_save_as.into()), (Action::Save, t.btn_save.into())]
+        vec![(Action::SaveAs, t.btn_save_as.into()), (Action::Print, t.btn_print.into()), (Action::Save, t.btn_save.into())]
     } else {
-        vec![(Action::SaveAs, t.btn_save_bo.into())]
+        vec![(Action::SaveAs, t.btn_save_bo.into()), (Action::Print, t.btn_print.into())]
     };
     for (a, text) in actions {
-        let w = g.measure(&text, &f.bold) + 34.0 + if a == Action::Save { 18.0 } else { 0.0 };
+        let w = g.measure(&text, &f.bold) + 34.0 + if matches!(a, Action::Save | Action::Print) { 18.0 } else { 0.0 };
         ax -= w;
         out.push(Button { r: rect(ax, TITLE_Y + 2.0, ax + w, TITLE_Y + 32.0), action: a, compact: false });
         ax -= 8.0;
@@ -333,7 +340,7 @@ pub fn toolbar(g: &Gfx, doc: Option<&BuildOrder>, o: &Options, width: f32, info:
         let a = Action::Player(i);
         let name = label(a, o, Some(doc));
         let race = race_name(doc.players[i].player.race);
-        let w = (g.measure(&name, &f.bold) + g.measure(race, &f.small) + 44.0).min(220.0);
+        let w = (g.measure(&name, &f.bold) + g.measure(&format!("{race} (000)"), &f.small) + 44.0).min(240.0);
         px -= w;
         out.push(Button { r: rect(px, PLAYERS_Y, px + w, PLAYERS_Y + 26.0), action: a, compact: false });
         px -= 8.0;
@@ -364,6 +371,8 @@ pub struct ViewState<'a> {
     pub buttons: &'a [Button],
     /// Number of each item among those of its kind (see `layout::ordinals`).
     pub ordinals: &'a [Vec<u16>],
+    /// Steps the view shows of each player.
+    pub counts: &'a [u32],
     /// Folder of the open file.
     pub location: &'a str,
     /// Header title of a build order (a replay's is made from its map).
@@ -663,7 +672,7 @@ fn paint_header(p: &Painter, g: &Gfx, v: &ViewState, width: f32) {
     // Title: map · length · matchup; the folder of the file below it (its
     // name is on the tab).
     let left_of = |f: &dyn Fn(Action) -> bool| v.buttons.iter().filter(|b| f(b.action)).map(|b| b.r.left).fold(width, f32::min);
-    let actions_left = left_of(&|a| matches!(a, Action::Save | Action::SaveAs));
+    let actions_left = left_of(&|a| matches!(a, Action::Save | Action::SaveAs | Action::Print));
     let players_left = left_of(&|a| matches!(a, Action::Player(_) | Action::AddOpponent | Action::CloseVariation));
     let matchup = doc.players.iter().map(|p| p.player.race.letter().to_string()).collect::<Vec<_>>().join("v");
     let title = match v.heading {
@@ -700,6 +709,13 @@ fn paint_header(p: &Painter, g: &Gfx, v: &ViewState, width: f32) {
                 p.text(&text, &f.bold, rect(r.left + 30.0, r.top, r.right - 8.0, r.bottom), rgba(BG, 1.0));
                 continue;
             }
+            Action::Print => {
+                p.fill_round(r, 6.0, rgba(if hovered { CARD_HOVER } else { CARD }, 1.0));
+                p.stroke_round(inset, 6.0, rgba(BORDER, 1.0), 1.0);
+                p.text("\u{E749}", &f.icons, rect(r.left + 10.0, r.top, r.left + 28.0, r.bottom), rgba(TEXT, 1.0));
+                p.text(&text, &f.bold, rect(r.left + 30.0, r.top, r.right - 8.0, r.bottom), rgba(TEXT, 1.0));
+                continue;
+            }
             Action::SaveAs => {
                 p.fill_round(r, 6.0, rgba(if hovered { CARD_HOVER } else { CARD }, 1.0));
                 p.stroke_round(inset, 6.0, rgba(if v.info.is_bo { BORDER } else { ACCENT }, if v.info.is_bo { 1.0 } else { 0.8 }), 1.0);
@@ -725,10 +741,12 @@ fn paint_header(p: &Painter, g: &Gfx, v: &ViewState, width: f32) {
                     p.stroke_round(inset, 14.0, rgba(color, 0.7), 1.0);
                 }
                 p.circle(r.left + 15.0, (r.top + r.bottom) / 2.0, 4.5, rgba(color, alpha));
-                let race = race_name(doc.players[pi].player.race);
-                let rw = g.measure(race, &f.small);
+                // Race and how many steps the view shows of the player.
+                let n = v.counts.get(pi).copied().unwrap_or(0);
+                let race = format!("{} ({n})", race_name(doc.players[pi].player.race));
+                let rw = g.measure(&race, &f.small);
                 p.text(&text, &f.bold, rect(r.left + 26.0, r.top, r.right - rw - 16.0, r.bottom), rgba(TEXT, alpha));
-                p.text(race, &f.small_right, rect(r.right - rw - 12.0, r.top, r.right - 12.0, r.bottom), rgba(MUTED, alpha));
+                p.text(&race, &f.small_right, rect(r.right - rw - 12.0, r.top, r.right - 12.0, r.bottom), rgba(MUTED, alpha));
                 continue;
             }
         }
@@ -1110,7 +1128,8 @@ fn paint_heads(p: &Painter, f: &Fonts, doc: &BuildOrder, v: &ViewState, geo: Geo
     for h in &v.layout.heads {
         let pb = &doc.players[h.player];
         let color = pcolor(doc, h.player);
-        let text = format!("{}  ·  {}", pb.player.name, race_name(pb.player.race));
+        let n = v.counts.get(h.player).copied().unwrap_or(0);
+        let text = format!("{}  ·  {} ({n})", pb.player.name, race_name(pb.player.race));
         // In the horizontal timeline the names stay at the left edge while scrolling.
         let (x, y) = if v.layout.horizontal { (h.x, h.y + geo.dy) } else { (h.x + geo.dx, h.y + geo.dy) };
         let fmt = if h.align_right { &f.bold_right } else { &f.bold };

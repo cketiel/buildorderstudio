@@ -121,6 +121,9 @@ pub struct Options {
     pub durations: bool,
     /// Time limit in game seconds (0 = no limit).
     pub time_limit: u32,
+    /// Only the first steps of each player (0 = all). Never set together
+    /// with `time_limit`: the view follows one or the other.
+    pub step_limit: u32,
     pub zoom: f32,
     /// Visible players (index into `BuildOrder::players`).
     pub visible: [bool; 8],
@@ -140,6 +143,7 @@ impl Default for Options {
             failed: false,
             durations: false,
             time_limit: 0,
+            step_limit: 0,
             zoom: 1.0,
             visible: [true; 8],
         }
@@ -191,7 +195,34 @@ impl Options {
             out[i] = 1;
             run = failed(e.status).then_some((i, e.frame));
         }
+        if self.step_limit > 0 {
+            for c in out.iter_mut().filter(|c| **c > 0).skip(self.step_limit as usize) {
+                *c = 0;
+            }
+        }
         out
+    }
+
+    /// How many steps of each player the view shows (hidden players too).
+    pub fn counts(&self, doc: &BuildOrder) -> Vec<u32> {
+        doc.players
+            .iter()
+            .map(|pb| self.cards_of(&pb.events, data::worker(pb.player.race)).iter().filter(|&&c| c > 0).count() as u32)
+            .collect()
+    }
+
+    /// Frame of the last step the view shows among the visible players:
+    /// the time a step limit reaches.
+    pub fn reach(&self, doc: &BuildOrder) -> Option<u32> {
+        doc.players
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| self.visible.get(*i).copied().unwrap_or(true))
+            .filter_map(|(_, pb)| {
+                let cards = self.cards_of(&pb.events, data::worker(pb.player.race));
+                pb.events.iter().zip(&cards).filter(|(_, c)| **c > 0).map(|(e, _)| e.frame).next_back()
+            })
+            .max()
     }
 }
 
@@ -569,7 +600,13 @@ fn build_common(doc: &BuildOrder, o: &Options, players: &[usize], width: f32, he
     }
     let furthest = next_free.iter().flatten().fold(start, |a, &b| a.max(b));
     // End of the game (or of the time limit), so the axis reaches the last minute.
-    let end = if o.time_limit > 0 { (o.time_limit * 1000 / MS_PER_FRAME).min(doc.header.frames) } else { doc.header.frames };
+    let end = if o.time_limit > 0 {
+        (o.time_limit * 1000 / MS_PER_FRAME).min(doc.header.frames)
+    } else if o.step_limit > 0 {
+        o.reach(doc).unwrap_or(0)
+    } else {
+        doc.header.frames
+    };
     if end > f0 {
         let t = (t0 + (end - f0) as f32 * px_per_frame).min(t0 + max_gap).max(furthest - CARD_GAP);
         layout.knots.push((end, t));
@@ -709,6 +746,25 @@ mod tests {
                     };
                     check(&doc, &o);
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn step_limit_keeps_the_first_steps() {
+        for doc in corpus() {
+            let all = Options::default();
+            let o = Options { step_limit: 10, ..Options::default() };
+            for (n_all, n) in all.counts(&doc).into_iter().zip(o.counts(&doc)) {
+                assert_eq!(n, n_all.min(10));
+            }
+            // A time limit at the step limit's reach shows the same steps.
+            if let Some(f) = o.reach(&doc) {
+                let t = Options { time_limit: (f * MS_PER_FRAME).div_ceil(1000), ..Options::default() };
+                assert!(t.counts(&doc).iter().zip(o.counts(&doc)).all(|(a, b)| *a >= b));
+            }
+            for orientation in [Orientation::Vertical, Orientation::Horizontal] {
+                check(&doc, &Options { orientation, ..o });
             }
         }
     }

@@ -94,9 +94,58 @@ pub struct PlayersForm {
     pub folder: Option<String>,
 }
 
+/// What the view (or the printed page) runs up to.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum By {
+    End,
+    Time,
+    Steps,
+}
+
+/// How far to show a build order: to the end, up to a time or the first
+/// steps, one or the other so they never contradict each other. For the
+/// print view, also whose build order.
+pub struct RangeForm {
+    pub print: bool,
+    /// Players (name, race, colour), offered when there are several.
+    pub players: Vec<(String, Race, u32)>,
+    pub what: What,
+    pub by: By,
+    /// Game seconds.
+    pub time: u32,
+    pub steps: u32,
+    /// Frames of the steps the view shows of each player, without limits:
+    /// what the other choice works out to is counted from them.
+    pub frames: Vec<Vec<u32>>,
+}
+
+impl RangeForm {
+    fn chosen(&self, i: usize) -> bool {
+        match self.what {
+            What::Both => true,
+            What::Player(k) => k == i,
+        }
+    }
+
+    /// Steps of each chosen player up to the time.
+    pub fn steps_at(&self, seconds: u32) -> Vec<(usize, usize)> {
+        let last = seconds * 1000 / rep_core::build_order::MS_PER_FRAME;
+        (0..self.frames.len()).filter(|&i| self.chosen(i)).map(|i| (i, self.frames[i].iter().filter(|&&f| f <= last).count())).collect()
+    }
+
+    /// Frame of the last chosen step within the first `n`.
+    pub fn time_of(&self, n: u32) -> Option<u32> {
+        (0..self.frames.len())
+            .filter(|&i| self.chosen(i))
+            .filter_map(|i| self.frames[i].iter().take(n as usize).next_back().copied())
+            .max()
+    }
+}
+
 pub enum Form {
     Save(SaveForm),
     Players(PlayersForm),
+    Range(RangeForm),
 }
 
 /// A text box of a dialog.
@@ -104,6 +153,8 @@ pub enum Form {
 pub enum Input {
     Name,
     Player(usize),
+    Time,
+    Steps,
 }
 
 /// What is under the pointer.
@@ -116,6 +167,7 @@ pub enum Hit {
     Two(bool),
     Race(usize, Race),
     Color(usize, u32),
+    By(By),
     Ok,
     Cancel,
     Panel,
@@ -164,6 +216,8 @@ impl Dialog {
         match (&self.form, i) {
             (Form::Save(f), Input::Name) => f.name.clone(),
             (Form::Players(f), Input::Player(k)) => f.p[k].name.clone(),
+            (Form::Range(f), Input::Time) => format!("{}:{:02}", f.time / 60, f.time % 60),
+            (Form::Range(f), Input::Steps) => f.steps.to_string(),
             _ => String::new(),
         }
     }
@@ -192,6 +246,16 @@ impl Dialog {
                     p.auto = false;
                 }
             }
+            (Form::Range(f), Input::Time) => {
+                if let Some(t) = parse_time(&text).filter(|&t| t > 0) {
+                    f.time = t;
+                }
+            }
+            (Form::Range(f), Input::Steps) => {
+                if let Some(n) = text.parse::<u32>().ok().filter(|&n| n > 0) {
+                    f.steps = n.min(999);
+                }
+            }
             _ => {}
         }
     }
@@ -216,6 +280,14 @@ impl Dialog {
     /// A click on a part of the dialog.
     pub fn click(&mut self, g: &Gfx, h: Hit, x: f32) -> Outcome {
         if let Hit::Input(i) = h {
+            // Clicking a time or a count chooses it.
+            if let Form::Range(f) = &mut self.form {
+                match i {
+                    Input::Time => f.by = By::Time,
+                    Input::Steps => f.by = By::Steps,
+                    _ => {}
+                }
+            }
             if self.typing == Some(i) {
                 if let Some(b) = self.rect_of(h) {
                     self.input.click(g, b, x, false);
@@ -247,6 +319,22 @@ impl Dialog {
                 f.folder = k;
             }
             (Form::Players(f), Hit::Two(two)) => f.two = two,
+            (Form::Range(f), Hit::What(w)) => f.what = w,
+            (Form::Range(f), Hit::By(b)) => {
+                f.by = b;
+                let input = match b {
+                    By::Time => Some(Input::Time),
+                    By::Steps => Some(Input::Steps),
+                    By::End => None,
+                };
+                if let Some(i) = input {
+                    // Ready to type over: the whole value is selected.
+                    self.begin(g, i, None);
+                    self.input.anchor = 0;
+                    self.input.caret = self.input.text.len();
+                }
+                return Outcome::None;
+            }
             (Form::Players(f), Hit::Race(k, r)) => {
                 let p = &mut f.p[k];
                 p.race = r;
@@ -306,9 +394,18 @@ impl Dialog {
     }
 
     pub fn on_char(&mut self, c: char) {
-        if self.typing.is_some() {
-            self.input.on_char(c);
+        match self.typing {
+            // A count takes digits only; a time, digits and one colon (m:ss).
+            Some(Input::Steps) if !c.is_ascii_digit() || (self.input.text.len() >= 3 && !self.input_selected()) => {}
+            Some(Input::Time) if !(c.is_ascii_digit() || c == ':') => {}
+            Some(Input::Time) if c == ':' && self.input.text.contains(':') && !self.input_selected() => {}
+            Some(_) => self.input.on_char(c),
+            None => {}
         }
+    }
+
+    fn input_selected(&self) -> bool {
+        self.input.anchor != self.input.caret
     }
 
     pub fn hit(&self, x: f32, y: f32) -> Option<Hit> {
@@ -417,6 +514,38 @@ impl Dialog {
                 }
                 y += 6.0;
             }
+            Form::Range(f) => {
+                label(&mut r, if f.print { t.print_title } else { t.range_title }, rect(x0, y, x1, y + 28.0), Style::Title);
+                y += 40.0;
+                label(&mut r, if f.print { t.print_note } else { t.range_note }, rect(x0, y, x1, y + 36.0), Style::Note);
+                y += 46.0;
+                if f.print && f.players.len() > 1 {
+                    label(&mut r, t.print_whose, rect(x0, y, x1, y + 18.0), Style::Section);
+                    y += 24.0;
+                    let mut opts: Vec<What> = (0..f.players.len()).map(What::Player).collect();
+                    opts.push(What::Both);
+                    let cw = (x1 - x0 - 8.0) / 2.0;
+                    for (k, w) in opts.iter().enumerate() {
+                        let (cx, cy) = (x0 + (k % 2) as f32 * (cw + 8.0), y + (k / 2) as f32 * 40.0);
+                        r.hits.push((Hit::What(*w), rect(cx, cy, cx + cw, cy + 32.0)));
+                    }
+                    y += opts.len().div_ceil(2) as f32 * 40.0 + 10.0;
+                }
+                label(&mut r, t.range_upto, rect(x0, y, x1, y + 18.0), Style::Section);
+                y += 24.0;
+                let iw = 90.0;
+                for b in [By::End, By::Time, By::Steps] {
+                    // The text box first: a click on it must reach it, not the row under it.
+                    match b {
+                        By::Time => r.hits.push((Hit::Input(Input::Time), rect(x1 - iw - 8.0, y + 4.0, x1 - 8.0, y + 36.0))),
+                        By::Steps => r.hits.push((Hit::Input(Input::Steps), rect(x1 - iw - 8.0, y + 4.0, x1 - 8.0, y + 36.0))),
+                        By::End => {}
+                    }
+                    r.hits.push((Hit::By(b), rect(x0, y, x1, y + 40.0)));
+                    y += 46.0;
+                }
+                y += 10.0;
+            }
         }
         // Buttons, bottom right.
         let ok_w = 130.0;
@@ -461,7 +590,10 @@ impl Dialog {
                 Style::Note => crate::shell::paint_wrapped_in(p, g, text, *b, &f.small, MUTED),
             }
         }
-        for &(h, b) in &self.rects.hits {
+        // Text boxes last, over the rows they sit on.
+        let mut hits = self.rects.hits.clone();
+        hits.sort_by_key(|(h, _)| matches!(h, Hit::Input(_)));
+        for &(h, b) in &hits {
             let on = hover == Some(h);
             match (&self.form, h) {
                 (Form::Save(form), Hit::What(w)) => {
@@ -534,6 +666,61 @@ impl Dialog {
                     }
                     p.circle(cx, cy, 9.5, rgba(player_color(Some(c)), 1.0));
                 }
+                (Form::Range(form), Hit::What(w)) => {
+                    let (name, race, color) = match w {
+                        What::Player(i) => {
+                            let (n, r, c) = &form.players[i];
+                            (n.clone(), crate::shell::race_name(*r).to_owned(), Some(*c))
+                        }
+                        What::Both => (t.print_all.to_owned(), String::new(), None),
+                    };
+                    chip(p, b, form.what == w, on, 8.0);
+                    let mut x = b.left + 12.0;
+                    match color {
+                        Some(c) => p.circle(x + 4.0, (b.top + b.bottom) / 2.0, 4.5, rgba(c, 1.0)),
+                        None => {
+                            for (k, (_, _, c)) in form.players.iter().enumerate() {
+                                p.circle(x + 4.0 + k as f32 * 7.0, (b.top + b.bottom) / 2.0, 4.5, rgba(*c, 1.0));
+                            }
+                            x += 7.0 * (form.players.len().max(1) - 1) as f32;
+                        }
+                    }
+                    x += 16.0;
+                    let rw = g.measure(&race, &f.small);
+                    p.text(&name, &f.bold, rect(x, b.top, b.right - rw - 18.0, b.bottom), rgba(TEXT, 1.0));
+                    p.text(&race, &f.small_right, rect(b.right - rw - 12.0, b.top, b.right - 12.0, b.bottom), rgba(MUTED, 1.0));
+                }
+                (Form::Range(form), Hit::By(by)) => {
+                    let selected = form.by == by;
+                    chip(p, b, selected, on, 8.0);
+                    let cy = (b.top + b.bottom) / 2.0;
+                    p.ring(b.left + 16.0, cy, 6.5, rgba(if selected { ACCENT } else { MUTED }, 1.0), 1.5);
+                    if selected {
+                        p.circle(b.left + 16.0, cy, 3.5, rgba(ACCENT, 1.0));
+                    }
+                    let (title, sub) = match by {
+                        By::End => (t.time_limit_none.to_owned(), String::new()),
+                        By::Time => {
+                            // While the time is typed, what it works out to so far.
+                            let typed = (self.typing == Some(Input::Time)).then(|| parse_time(&self.input.text)).flatten();
+                            let counts = form.steps_at(typed.unwrap_or(form.time));
+                            let sub = counts.iter().map(|&(_, n)| s::bo_steps(n)).collect::<Vec<_>>().join(" · ");
+                            (t.range_time.to_owned(), sub)
+                        }
+                        By::Steps => {
+                            let typed = (self.typing == Some(Input::Steps)).then(|| self.input.text.trim().parse::<u32>().ok()).flatten();
+                            let sub = form.time_of(typed.unwrap_or(form.steps)).map_or(String::new(), |fr| s::time_limit(fr * rep_core::build_order::MS_PER_FRAME / 1000));
+                            (t.range_steps.to_owned(), sub)
+                        }
+                    };
+                    let tw = g.measure(&title, &f.bold);
+                    p.text(&title, &f.bold, rect(b.left + 32.0, b.top, b.left + 32.0 + tw + 4.0, b.bottom), rgba(TEXT, 1.0));
+                    // What the other choice works out to, beside it.
+                    if !sub.is_empty() {
+                        let x = b.left + 40.0 + tw;
+                        p.text(&format!("→ {sub}"), &f.small, rect(x, b.top, b.right - 110.0, b.bottom), rgba(MUTED, 1.0));
+                    }
+                }
                 (_, Hit::Input(i)) => self.paint_input(p, g, b, i, on),
                 (_, Hit::Ok) => {
                     p.fill_round(b, 6.0, rgba(ACCENT, if on { 1.0 } else { 0.85 }));
@@ -542,6 +729,8 @@ impl Dialog {
                         Form::Save(_) => t.btn_save,
                         Form::Players(form) if form.adding => t.btn_add,
                         Form::Players(_) => t.btn_create,
+                        Form::Range(form) if form.print => t.btn_print,
+                        Form::Range(_) => t.btn_apply,
                     };
                     crate::view::centered(p, g, text, &f.bold, b, rgba(BG, 1.0));
                 }
@@ -594,6 +783,18 @@ impl Dialog {
     }
 }
 
+/// A game time typed as `m:ss` (or whole minutes), in seconds.
+pub fn parse_time(text: &str) -> Option<u32> {
+    let text = text.trim();
+    match text.split_once(':') {
+        Some((m, s)) => {
+            let (m, s) = (m.trim().parse::<u32>().ok()?, s.trim().parse::<u32>().ok()?);
+            (s < 60).then_some(m * 60 + s)
+        }
+        None => text.parse::<u32>().ok().map(|m| m * 60),
+    }
+}
+
 /// A choice button: lit when selected.
 fn chip(p: &Painter, b: D2D_RECT_F, selected: bool, hovered: bool, radius: f32) {
     let inset = rect(b.left + 0.5, b.top + 0.5, b.right - 0.5, b.bottom - 0.5);
@@ -603,5 +804,28 @@ fn chip(p: &Painter, b: D2D_RECT_F, selected: bool, hovered: bool, radius: f32) 
     } else {
         p.fill_round(b, radius, rgba(if hovered { CARD_HOVER } else { CARD }, 1.0));
         p.stroke_round(inset, radius, rgba(BORDER, 1.0), 1.0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn times_parse() {
+        assert_eq!(parse_time("5:15"), Some(315));
+        assert_eq!(parse_time(" 6 "), Some(360));
+        assert_eq!(parse_time("0:59"), Some(59));
+        assert_eq!(parse_time("5:75"), None);
+        assert_eq!(parse_time("abc"), None);
+    }
+
+    #[test]
+    fn range_counts_follow_each_other() {
+        // Steps at 0:10, 0:20 … in frames (24 frames ≈ 1 s).
+        let frames: Vec<u32> = (1..=10).map(|k| k * 240).collect();
+        let f = RangeForm { print: false, players: Vec::new(), what: What::Both, by: By::Time, time: 35, steps: 3, frames: vec![frames] };
+        assert_eq!(f.steps_at(35), vec![(0, 3)]);
+        assert_eq!(f.time_of(3), Some(720));
     }
 }

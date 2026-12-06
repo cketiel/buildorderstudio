@@ -43,6 +43,8 @@ pub enum Command {
     Durations,
     /// Time limit, as an index into [`TIME_LIMITS`].
     TimeLimit(usize),
+    /// Opens the dialog to show up to any time or the first steps.
+    Range,
     ZoomIn,
     ZoomOut,
     ZoomReset,
@@ -132,7 +134,7 @@ pub enum Command {
 }
 
 /// Commands with a fixed menu ID, in ID order from [`FIRST_ID`].
-const FIXED: [Command; 63] = [
+const FIXED: [Command; 64] = [
     Command::New,
     Command::Open,
     Command::Save,
@@ -158,6 +160,7 @@ const FIXED: [Command; 63] = [
     Command::Toggle(Filter::Cancelled),
     Command::Toggle(Filter::Failed),
     Command::Durations,
+    Command::Range,
     Command::ZoomIn,
     Command::ChangeFolder,
     Command::NewWindow,
@@ -287,6 +290,7 @@ impl Command {
             Command::Toggle(Filter::Cancelled) => t.filter_cancelled.into(),
             Command::Toggle(Filter::Failed) => t.filter_failed.into(),
             Command::Durations => t.cmd_durations.into(),
+            Command::Range => t.cmd_range.into(),
             Command::TimeLimit(i) => s::time_limit(TIME_LIMITS[i]),
             Command::ZoomIn => t.cmd_zoom_in.into(),
             Command::ZoomOut => t.cmd_zoom_out.into(),
@@ -358,6 +362,7 @@ impl Command {
             Command::Toggle(Filter::Cancelled) => "C",
             Command::Toggle(Filter::Failed) => "F",
             Command::Durations => "D",
+            Command::Range => "T",
             Command::ZoomIn => "+",
             Command::ZoomOut => "−",
             Command::ZoomReset => "0",
@@ -577,7 +582,10 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
         }
         Menu::View => {
             let common = st.shown == ViewMode::Common;
-            let limits = (0..TIME_LIMITS.len()).map(|i| radio(Command::TimeLimit(i), o.time_limit == TIME_LIMITS[i])).collect();
+            let mut limits: Vec<Entry> =
+                (0..TIME_LIMITS.len()).map(|i| radio(Command::TimeLimit(i), o.step_limit == 0 && o.time_limit == TIME_LIMITS[i])).collect();
+            limits.push(Entry::Separator);
+            limits.push(item(Command::Range));
             vec![
                 check(Command::Explorer, st.sidebar),
                 Entry::Item { command: Command::Editor, checked: st.editor && st.is_bo, radio: false, enabled: st.is_bo },

@@ -439,7 +439,7 @@ fn encode(text: &str) -> String {
 }
 
 /// Opens a web address in the default browser.
-fn open_url(url: &str) {
+pub(crate) fn open_url(url: &str) {
     use windows::Win32::UI::Shell::ShellExecuteW;
     use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
     use windows::core::HSTRING;

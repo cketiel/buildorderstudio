@@ -96,6 +96,13 @@ link each line to the professional games that played it. See the [roadmap](#road
 - **Faithful, edited or written step by step**: a replay is never edited (its tab explains why and offers to save
   it as `.bo`). A `.bo` saved from a replay is faithful to it, keeps every order with what happened to
   it, and says it was edited from its first change; one written by hand says so too.
+- **Print**: a black-and-white page that puts the supply first, the target most players can keep,
+  with each item's icon, its hotkey (`Pylon (BP)`) and the pro's time as a reference, in as many columns as it needs (up to three), filling the A4 or Letter page.
+  It prints the steps the viewer shows and then the variations, and opens in the browser to print or
+  save as PDF. You choose whose build order (one player of a replay, or all) and how far: up to a
+  time or the first steps. The hotkeys come from the game's own string table ([docs/HOTKEYS.md](docs/HOTKEYS.md)).
+- **How far to show**: up to any time (`m:ss`) or the first steps of each player, one or the other so
+  they never contradict each other. Each player's chip shows how many steps are on screen.
 - **Studies**: a repertoire of build orders for your race, with a folder per matchup (real folders on
   disk). Create one, add build orders (an existing one, a new one, or one from a replay), open them from the Study panel, and share the whole
   study as one `.bosz` file that anyone can open in Build Order Studio.
@@ -337,7 +344,8 @@ cargo test --workspace
 - [x] Prebuilt releases
 - [x] Save and open build orders in Build Order Studio's own `.bo` format
 - [x] Edit build orders, and create them from scratch
-- [ ] Print view
+- [x] Print view
+- [ ] Print preview inside the app (today the browser prints)
 - [x] Studies: repertoires of build orders organised by race and matchup, shared as `.bosz`
 - [x] Build order databases: the official one (downloaded from GitHub) and your own
 - [ ] Smart replay search to build a repertoire from a set of replays

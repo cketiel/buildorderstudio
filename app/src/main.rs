@@ -51,6 +51,7 @@ mod net;
 mod proposal;
 mod official;
 mod panels;
+mod print;
 mod retime;
 mod saving;
 mod settings;

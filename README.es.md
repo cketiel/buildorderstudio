@@ -102,6 +102,14 @@ está en la [hoja de ruta](#hoja-de-ruta).
   guardarlo como `.bo`). Un `.bo` guardado de un replay es fiel a él, conserva todas las órdenes con lo
   que pasó con cada una, e indica que se editó desde el primer cambio; uno escrito a mano también lo
   dice.
+- **Imprimir**: una hoja en blanco y negro que pone primero el suministro, la referencia que la
+  mayoría puede cumplir, con el icono de cada elemento, su tecla (`Pylon (BP)`) y el tiempo del
+  profesional como referencia, en las columnas que necesite (hasta tres), llenando la hoja A4 o Carta. Imprime los pasos que muestra el visor y después las
+  variantes, y se abre en el navegador para imprimir o guardar como PDF. Eliges de quién es el build
+  order (un jugador del replay o todos) y hasta dónde: hasta un tiempo o los primeros pasos. Las
+  teclas salen de la tabla de textos del propio juego ([docs/HOTKEYS.md](docs/HOTKEYS.md)).
+- **Hasta dónde mostrar**: hasta cualquier tiempo (`m:ss`) o los primeros pasos de cada jugador, una
+  cosa o la otra para que nunca se contradigan. La ficha de cada jugador dice cuántos pasos se ven.
 - **Estudios**: un repertorio de build orders para tu raza, con una carpeta por enfrentamiento
   (carpetas reales en el disco). Crea uno, añade build orders (uno existente, uno nuevo o el de un
   replay), ábrelos desde el panel Estudio y comparte el
@@ -349,7 +357,8 @@ cargo test --workspace
 - [x] Versiones ya compiladas
 - [x] Guardar y abrir build orders en el formato propio `.bo`
 - [x] Editar build orders y crearlos desde cero
-- [ ] Vista de impresión
+- [x] Vista de impresión
+- [ ] Vista previa de impresión dentro de la app (hoy imprime el navegador)
 - [x] Estudios: repertorios de build orders organizados por raza y enfrentamiento, compartidos como `.bosz`
 - [x] Bases de datos de build orders: la oficial (descargada de GitHub) y la tuya
 - [ ] Búsqueda inteligente de replays para crear un repertorio a partir de un conjunto de replays

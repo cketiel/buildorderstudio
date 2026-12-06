@@ -55,3 +55,39 @@ pub fn source_rect(item: Item) -> Option<(f32, f32, f32, f32)> {
     let y = (slot / icon_map::COLUMNS) * s;
     Some((x as f32, y as f32, (x + s) as f32, (y + s) as f32))
 }
+
+/// An item's icon as a PNG file (grey and alpha), for pages outside the
+/// window such as the print view.
+pub fn png(item: Item) -> Option<Vec<u8>> {
+    let width = u16::from_le_bytes([*ATLAS.get(4)?, *ATLAS.get(5)?]) as usize;
+    let planes = miniz_oxide::inflate::decompress_to_vec(ATLAS.get(8..)?).ok()?;
+    let n = planes.len() / 2;
+    let (gray, alpha) = planes.split_at(n);
+    let (x0, y0, _, _) = source_rect(item)?;
+    let s = icon_map::ICON_SIZE as usize;
+    // Rows of the image, each with filter byte 0, then grey and alpha.
+    let mut raw = Vec::with_capacity(s * (s * 2 + 1));
+    for y in 0..s {
+        raw.push(0);
+        for x in 0..s {
+            let i = (y0 as usize + y) * width + x0 as usize + x;
+            raw.extend_from_slice(&[*gray.get(i)?, *alpha.get(i)?]);
+        }
+    }
+    let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
+    let mut chunk = |kind: &[u8], data: &[u8]| {
+        out.extend_from_slice(&(data.len() as u32).to_be_bytes());
+        let mut body = kind.to_vec();
+        body.extend_from_slice(data);
+        out.extend_from_slice(&body);
+        out.extend_from_slice(&crate::zip::crc32(&body).to_be_bytes());
+    };
+    let mut ihdr = Vec::new();
+    ihdr.extend_from_slice(&(s as u32).to_be_bytes());
+    ihdr.extend_from_slice(&(s as u32).to_be_bytes());
+    ihdr.extend_from_slice(&[8, 4, 0, 0, 0]);
+    chunk(b"IHDR", &ihdr);
+    chunk(b"IDAT", &miniz_oxide::deflate::compress_to_vec_zlib(&raw, 9));
+    chunk(b"IEND", &[]);
+    Some(out)
+}

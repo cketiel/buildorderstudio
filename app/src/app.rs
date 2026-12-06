@@ -208,6 +208,8 @@ pub struct App {
     pub layout: Layout,
     /// Viewer header buttons, in viewer coordinates.
     pub buttons: Vec<Button>,
+    /// Steps the view shows of each player of the active document.
+    pub counts: Vec<u32>,
     /// Everything around the viewer.
     pub shell: shell::Rects,
     pub settings: Settings,
@@ -362,6 +364,7 @@ impl App {
             options: Options::default(),
             layout: Layout::empty(),
             buttons: Vec::new(),
+            counts: Vec::new(),
             shell: shell::Rects::default(),
             settings,
             explorer,
@@ -808,6 +811,7 @@ impl App {
             let card_w = view::card_width(&self.gfx, d, &self.options);
             layout::build(d, &self.options, vw, view::body_height(vh), card_w)
         });
+        self.counts = doc.map_or_else(Vec::new, |d| self.options.counts(d));
         self.buttons = view::toolbar(&self.gfx, doc, &self.options, vw, self.file_info());
         // Card texts near the view are laid out now; the rest after the next frame.
         if let Some(d) = doc {
@@ -984,7 +988,7 @@ impl App {
                 }
             }
             Action::Durations => o.durations = !o.durations,
-            Action::Menu(_) | Action::Save | Action::SaveAs | Action::AddOpponent | Action::CloseVariation => return,
+            Action::Menu(_) | Action::Save | Action::SaveAs | Action::Print | Action::TimeLimit | Action::AddOpponent | Action::CloseVariation => return,
             Action::Toggle(f) if solo && f != Filter::Cancelled && f != Filter::Failed => {
                 o.workers = f == Filter::Workers;
                 o.units = f == Filter::Units;
@@ -997,10 +1001,6 @@ impl App {
             Action::Toggle(Filter::Research) => o.research = !o.research,
             Action::Toggle(Filter::Cancelled) => o.cancelled = !o.cancelled,
             Action::Toggle(Filter::Failed) => o.failed = !o.failed,
-            Action::TimeLimit => {
-                let i = view::TIME_LIMITS.iter().position(|&t| t == o.time_limit).unwrap_or(0);
-                o.time_limit = view::TIME_LIMITS[(i + 1) % view::TIME_LIMITS.len()];
-            }
             Action::ZoomIn => return self.set_zoom(self.options.zoom * ZOOM_STEP, None),
             Action::ZoomOut => return self.set_zoom(self.options.zoom / ZOOM_STEP, None),
             Action::ZoomReset => return self.set_zoom(1.0, None),
@@ -1142,8 +1142,10 @@ impl App {
             Command::Durations => self.apply(Action::Durations, false),
             Command::TimeLimit(i) => {
                 self.options.time_limit = view::TIME_LIMITS[i];
+                self.options.step_limit = 0;
                 self.relayout();
             }
+            Command::Range => self.open_range_dialog(false),
             Command::ZoomIn => self.apply(Action::ZoomIn, false),
             Command::ZoomOut => self.apply(Action::ZoomOut, false),
             Command::ZoomReset => self.apply(Action::ZoomReset, false),
@@ -1264,6 +1266,7 @@ impl App {
             layout: &self.layout,
             options: &self.options,
             buttons: &self.buttons,
+            counts: &self.counts,
             ordinals: doc.map_or(&[], |d| d.ordinals.as_slice()),
             location: doc.map_or("", |d| d.location.as_str()),
             heading: doc.and_then(|d| d.heading.as_deref()),
@@ -1548,6 +1551,8 @@ impl App {
                 Action::Menu(m) => return Some(Deferred::Menu(m)),
                 Action::Save => return self.save(),
                 Action::SaveAs => self.open_save_dialog(None),
+                Action::Print => self.open_range_dialog(true),
+                Action::TimeLimit => self.open_range_dialog(false),
                 Action::AddOpponent => self.open_players_dialog(true, None),
                 Action::CloseVariation => self.show_variation(None),
                 a => self.apply(a, ctrl),
@@ -1921,7 +1926,7 @@ impl App {
             VK_R => self.apply(Action::Toggle(Filter::Research), false),
             VK_C => self.apply(Action::Toggle(Filter::Cancelled), false),
             VK_F => self.apply(Action::Toggle(Filter::Failed), false),
-            VK_T => self.apply(Action::TimeLimit, false),
+            VK_T => self.open_range_dialog(false),
             _ if (VK_1.0..=VK_8.0).contains(&key) => self.apply(Action::Player((key - VK_1.0) as usize), false),
             _ => {}
         }
@@ -1997,4 +2002,63 @@ pub fn explorer_roots(st: &Settings) -> Vec<PathBuf> {
         roots.push(lib);
     }
     roots
+}
+
+impl App {
+    /// Opens the print view of the active document: the steps the viewer
+    /// shows (same filters), each chosen player's, then the variations.
+    /// `o` is the viewer's options with the players and the range chosen
+    /// in the print dialog.
+    pub fn print_doc(&mut self, o: &Options) {
+        use crate::print::{Row, Section};
+        let Some(d) = self.docs.get(self.active) else { return };
+        let rows_of = |events: &[rep_core::build_order::Event], race: rep_core::header::Race, from: usize| -> Vec<Row> {
+            let worker = rep_core::data::worker(race);
+            let cards = o.cards_of(events, worker);
+            events
+                .iter()
+                .enumerate()
+                .skip(from)
+                .filter(|(i, e)| cards[*i] > 0 && o.shows(e, worker))
+                .map(|(_, e)| Row { supply_x2: e.supply_x2, cap_x2: e.supply_cap_x2, item: e.item, level: e.level, frame: e.frame })
+                .collect()
+        };
+        let main = d.file.as_ref().map_or_else(|| d.bo.clone(), |f| f.to_build_order());
+        let mut sections = Vec::new();
+        for (i, p) in main.players.iter().enumerate() {
+            if !o.visible.get(i).copied().unwrap_or(true) {
+                continue;
+            }
+            let title = if main.players.len() > 1 || d.file.is_none() { p.player.name.clone() } else { s::tr().var_main.to_owned() };
+            sections.push(Section { title, note: String::new(), rows: rows_of(&p.events, p.player.race, 0) });
+        }
+        if let Some(f) = &d.file {
+            for v in &f.variations {
+                let bo = f.to_build_order_with(Some(&v.id));
+                let Some(p) = bo.players.get(1) else { continue };
+                let from = f.shared_steps(&v.id);
+                let title = if v.name.is_empty() { v.id.clone() } else { format!("{} · {}", v.id, v.name) };
+                sections.push(Section { title, note: v.trigger.clone(), rows: rows_of(&p.events, p.player.race, from) });
+            }
+        }
+        sections.retain(|s| !s.rows.is_empty());
+        if sections.is_empty() {
+            self.set_notice(s::tr().print_empty.to_owned());
+            return;
+        }
+        let title = d.file.as_ref().map(|f| f.title.clone()).filter(|t| !t.is_empty()).unwrap_or_else(|| d.file_name.clone());
+        let mut sub = d.file.as_ref().map(|f| f.matchup.clone()).unwrap_or_default();
+        if let Some(c) = d.file.as_ref().and_then(credit_line) {
+            sub = if sub.is_empty() { c } else { format!("{sub} · {c}") };
+        }
+        let html = crate::print::page(&title, &sub, &sections);
+        let dir = std::env::temp_dir().join("Build Order Studio");
+        let stem: String = d.file_name.chars().map(|c| if c.is_alphanumeric() || c == '-' { c } else { '_' }).collect();
+        let path = dir.join(format!("{stem}-print.html"));
+        if std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&path, html)).is_err() {
+            self.set_notice(s::tr().print_failed.to_owned());
+            return;
+        }
+        crate::panels::open_url(&path.to_string_lossy());
+    }
 }

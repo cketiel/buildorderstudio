@@ -9,6 +9,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Print**, in the header of a build order or replay: a black-and-white page for players who are
+  not pros, supply first. Each step reads `8/9 - [icon] Pylon (BP) → 0:50`: the supply large, the
+  item with the game's default hotkey, and the time small, as a pro's reference. Each column holds as
+  many steps as the paper (A4 or Letter, chosen on the page) has room for, filled top to bottom, and a
+  section takes one, two or three columns as it needs, centred, so long names are not cut; the steps are those the viewer shows, then each variation with its trigger.
+  It opens in the browser, which prints it or saves it as PDF. A dialog first chooses whose build
+  order (one player of a replay, or all) and how far: to the end, up to a time or the first steps.
+  The hotkeys are the game's own, taken from its `stat_txt.tbl` (see `docs/HOTKEYS.md`).
+- **How far to show**: the viewer's time button opens a dialog to show up to any time (`m:ss`) or
+  the first steps of each player, one or the other. Each player's chip shows how many steps are
+  shown, and the time button shows the time a step limit reaches.
+
 - The editor panel has three tabs: **Steps** (open by default: players, the selected step and the
   palette), **Properties** (fields, database keys and the build order's credits) and **Help**. It scrolls
   with a scroll bar, and is a little wider.

@@ -10,7 +10,7 @@ use rep_core::header::Race;
 
 use crate::app::{App, Deferred, Doc, Focus};
 use crate::bo::{self, BoFile};
-use crate::dialog::{Dest, Dialog, Form, Outcome, PlayerSpec, PlayersForm, SaveForm, What};
+use crate::dialog::{By, Dest, Dialog, Form, Outcome, PlayerSpec, PlayersForm, RangeForm, SaveForm, What};
 use crate::explorer::Kind;
 use crate::settings::{self, Panel};
 use crate::strings as s;
@@ -108,6 +108,65 @@ impl App {
         self.show_dialog(Form::Players(form));
     }
 
+    /// Opens the dialog to choose how far the view goes (up to a time or the
+    /// first steps) or, for `print`, also whose build order is printed.
+    pub fn open_range_dialog(&mut self, print: bool) {
+        let Some(d) = self.doc() else { return };
+        let o = &self.options;
+        let bo = &d.bo;
+        let players: Vec<(String, Race, u32)> =
+            bo.players.iter().enumerate().map(|(i, p)| (p.player.name.clone(), p.player.race, crate::view::pcolor(bo, i))).collect();
+        // Frames of the steps each player shows, without the limits.
+        let free = crate::layout::Options { time_limit: 0, step_limit: 0, ..*o };
+        let frames = bo
+            .players
+            .iter()
+            .map(|pb| {
+                let cards = free.cards_of(&pb.events, rep_core::data::worker(pb.player.race));
+                pb.events.iter().zip(&cards).filter(|(_, c)| **c > 0).map(|(e, _)| e.frame).collect()
+            })
+            .collect();
+        let visible: Vec<usize> = (0..players.len()).filter(|&i| o.visible.get(i).copied().unwrap_or(true)).collect();
+        let what = if visible.len() == 1 && players.len() > 1 { What::Player(visible[0]) } else { What::Both };
+        let (by, time, steps) = match (o.time_limit, o.step_limit) {
+            (t, _) if t > 0 => (By::Time, t, 20),
+            (_, n) if n > 0 => (By::Steps, 300, n),
+            _ => (By::End, 300, 20),
+        };
+        // Only the chosen players count when the dialog is for the viewer.
+        let what = if print { what } else { What::Both };
+        let mut form = RangeForm { print, players, what, by, time, steps, frames };
+        if !print {
+            for (i, f) in form.frames.iter_mut().enumerate() {
+                if !visible.contains(&i) {
+                    f.clear();
+                }
+            }
+        }
+        self.show_dialog(Form::Range(form));
+    }
+
+    fn finish_range(&mut self, f: RangeForm) {
+        let mut o = self.options;
+        (o.time_limit, o.step_limit) = match f.by {
+            By::End => (0, 0),
+            By::Time => (f.time, 0),
+            By::Steps => (0, f.steps),
+        };
+        if f.print {
+            if let What::Player(k) = f.what {
+                o.visible = [false; 8];
+                o.visible[k] = true;
+            } else {
+                o.visible = [true; 8];
+            }
+            self.print_doc(&o);
+        } else {
+            self.options = o;
+            self.relayout();
+        }
+    }
+
     /// A click while a dialog is open (everything else waits).
     pub fn dialog_mouse_down(&mut self, x: f32, y: f32) -> Option<Deferred> {
         let dlg = self.dialog.as_mut()?;
@@ -150,6 +209,10 @@ impl App {
                     Form::Save(f) => self.finish_save(f),
                     Form::Players(f) => {
                         self.finish_players(f);
+                        None
+                    }
+                    Form::Range(f) => {
+                        self.finish_range(f);
                         None
                     }
                 }

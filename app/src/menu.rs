@@ -117,10 +117,16 @@ pub enum Command {
     Identify,
     /// Suggests corrections to the open line from a folder of replays.
     SuggestCorrections,
+    /// Sends the open build order to the official database as a pull request.
+    ProposeOfficial,
+    /// Signs in to GitHub (device flow).
+    GitHubSignIn,
+    /// Forgets the GitHub sign-in.
+    GitHubSignOut,
 }
 
 /// Commands with a fixed menu ID, in ID order from [`FIRST_ID`].
-const FIXED: [Command; 57] = [
+const FIXED: [Command; 60] = [
     Command::New,
     Command::Open,
     Command::Save,
@@ -178,6 +184,9 @@ const FIXED: [Command; 57] = [
     Command::EditHelp,
     Command::Identify,
     Command::SuggestCorrections,
+    Command::ProposeOfficial,
+    Command::GitHubSignIn,
+    Command::GitHubSignOut,
 ];
 const FIRST_ID: u32 = 100;
 const ZOOM_OUT_ID: u32 = 200;
@@ -312,6 +321,9 @@ impl Command {
             Command::EditHelp => t.cmd_edit_help.into(),
             Command::Identify => t.cmd_identify.into(),
             Command::SuggestCorrections => t.cmd_suggest.into(),
+            Command::ProposeOfficial => t.cmd_propose_official.into(),
+            Command::GitHubSignIn => t.cmd_github_sign_in.into(),
+            Command::GitHubSignOut => t.cmd_github_sign_out.into(),
         }
     }
 
@@ -526,6 +538,7 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
             Entry::Item { command: Command::DbAddMine, checked: false, radio: false, enabled: st.is_bo },
             Entry::Item { command: Command::DbAddToStudy, checked: false, radio: false, enabled: st.study },
             Entry::Item { command: Command::DbSuggest, checked: false, radio: false, enabled: st.is_bo },
+            Entry::Item { command: Command::ProposeOfficial, checked: false, radio: false, enabled: st.is_bo },
             Entry::Item { command: Command::ProposalExport, checked: false, radio: false, enabled: st.is_bo },
             Entry::Item { command: Command::EditHelp, checked: false, radio: false, enabled: st.is_bo },
             Entry::Item { command: Command::SuggestCorrections, checked: false, radio: false, enabled: st.is_bo },
@@ -533,6 +546,9 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
             item(Command::ProposalImport),
             item(Command::MissingHelp),
             item(Command::Identify),
+            Entry::Separator,
+            item(Command::GitHubSignIn),
+            item(Command::GitHubSignOut),
             Entry::Separator,
             item(Command::DbOpenFolder),
         ],

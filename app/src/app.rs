@@ -93,6 +93,10 @@ pub enum Deferred {
     IdentifyDialog,
     /// Ask for a replay folder and review the corrections it suggests for the open line.
     SuggestDialog,
+    /// Sign in to GitHub and send the open build order as a pull request.
+    ProposeOfficial,
+    /// Sign in to GitHub.
+    GitHubSignIn,
     /// Ask before changing an id everywhere in a database copy: root, old id, new id.
     RenameIdConfirm(PathBuf, String, String),
 }
@@ -277,6 +281,15 @@ pub fn with_app<R>(f: impl FnOnce(&mut App) -> R) -> Option<R> {
 
 fn contains(r: &D2D_RECT_F, x: f32, y: f32) -> bool {
     x >= r.left && x < r.right && y >= r.top && y < r.bottom
+}
+
+/// Opens a web address in the default browser.
+pub fn open_url(url: &str) {
+    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    unsafe {
+        ShellExecuteW(None, windows::core::w!("open"), &HSTRING::from(url), None, None, SW_SHOWNORMAL);
+    }
 }
 
 /// Shows a folder in Windows Explorer.
@@ -1061,6 +1074,12 @@ impl App {
             Command::MissingHelp => return Some(Deferred::MissingHelpDialog),
             Command::Identify => return Some(Deferred::IdentifyDialog),
             Command::SuggestCorrections => return Some(Deferred::SuggestDialog),
+            Command::ProposeOfficial => return Some(Deferred::ProposeOfficial),
+            Command::GitHubSignIn => return Some(Deferred::GitHubSignIn),
+            Command::GitHubSignOut => {
+                crate::github::forget_token();
+                self.set_notice(s::tr().github_signed_out.to_owned());
+            }
             Command::EditHelp => self.edit_help(),
             Command::StudyAddExisting => {
                 self.study_target = Some(self.study_folder_target());

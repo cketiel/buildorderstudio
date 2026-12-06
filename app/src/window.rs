@@ -520,6 +520,57 @@ fn run_deferred(hwnd: HWND, mut next: Option<Deferred>) {
                 }
                 None
             }
+            Deferred::GitHubSignIn => {
+                github_sign_in(hwnd);
+                None
+            }
+            Deferred::ProposeOfficial => {
+                let t = s::tr();
+                let Some((path, dirty)) = with_app(|app| app.bo_doc().map(|d| (d.path.clone(), d.dirty))).flatten() else { return };
+                if dirty {
+                    show_error(t.rename_save_first);
+                    return;
+                }
+                let Some(root) = crate::proposal::database_root(&path) else {
+                    show_error(t.help_needs_copy);
+                    return;
+                };
+                let official = std::fs::read_to_string(root.join("database.txt")).ok().and_then(|x| crate::database::Manifest::parse(&x).ok()).is_some_and(|m| m.id == "buildorderbase");
+                if !official {
+                    show_error(t.propose_not_official);
+                    return;
+                }
+                let mut proposal = match crate::proposal::build_order_proposal(&path, &crate::proposal::default_contributor()) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        show_error(&e);
+                        return;
+                    }
+                };
+                let Some(token) = crate::github::saved_token().or_else(|| github_sign_in(hwnd)) else { return };
+                if let Ok(login) = crate::github::login(&token) {
+                    proposal.contributor = login;
+                }
+                let (title, body) = crate::github::describe(&proposal);
+                let text = crate::i18n::fill(t.propose_confirm, &[&title, &crate::proposal::describe(&proposal, &root)]);
+                let answer = unsafe { MessageBoxW(Some(hwnd), &HSTRING::from(text), &HSTRING::from(t.propose_title), MB_OKCANCEL | MB_ICONQUESTION) };
+                if answer != IDOK {
+                    return;
+                }
+                match crate::github::propose(&token, crate::official::REPO, &proposal, &title, &body) {
+                    Ok(url) => {
+                        crate::app::open_url(&url);
+                        with_app(|app| app.set_notice(crate::i18n::fill(t.propose_sent, &[&url])));
+                    }
+                    Err(e) => {
+                        if e.contains("sign in again") {
+                            crate::github::forget_token();
+                        }
+                        show_error(&e);
+                    }
+                }
+                None
+            }
             Deferred::RenameIdConfirm(root, old, new) => {
                 let t = s::tr();
                 let text = crate::i18n::fill(t.rename_confirm, &[&old, &new]);
@@ -548,6 +599,43 @@ fn run_deferred(hwnd: HWND, mut next: Option<Deferred>) {
 
 /// Asks for a copy of the database (a folder with `database.txt`); says so
 /// when the folder chosen is not one.
+/// Signs in to GitHub: shows the code (also copied), opens the page where it
+/// is typed and waits for the approval. Returns the token, kept for next time.
+fn github_sign_in(hwnd: HWND) -> Option<String> {
+    let t = s::tr();
+    let code = match crate::github::start() {
+        Ok(c) => c,
+        Err(e) => {
+            show_error(&e);
+            return None;
+        }
+    };
+    crate::editor::set_clipboard(&code.user_code);
+    crate::app::open_url(&code.verification_uri);
+    let mut text = crate::i18n::fill(t.github_code, &[&code.user_code, &code.verification_uri]);
+    loop {
+        let answer = unsafe { MessageBoxW(Some(hwnd), &HSTRING::from(text.as_str()), &HSTRING::from(t.github_title), MB_OKCANCEL | MB_ICONINFORMATION) };
+        if answer != IDOK {
+            return None;
+        }
+        match crate::github::wait(&code, 3) {
+            crate::github::Poll::Token(token) => {
+                if let Err(e) = crate::github::save_token(&token) {
+                    show_error(&e);
+                }
+                let who = crate::github::login(&token).unwrap_or_default();
+                with_app(|app| app.set_notice(crate::i18n::fill(t.github_signed_in, &[&who])));
+                return Some(token);
+            }
+            crate::github::Poll::Pending => text = crate::i18n::fill(t.github_waiting, &[&code.user_code, &code.verification_uri]),
+            crate::github::Poll::Failed(e) => {
+                show_error(&e);
+                return None;
+            }
+        }
+    }
+}
+
 fn pick_database(hwnd: HWND) -> Option<PathBuf> {
     let start = with_app(|app| app.explorer.root().to_path_buf()).unwrap_or_default();
     let root = file_dialog(hwnd, true, &start)?;

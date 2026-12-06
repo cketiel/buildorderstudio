@@ -750,6 +750,30 @@ pub struct Catalog {
     pub sug_branch: &'static str,
     /// {0} replays of {1}.
     pub sug_evidence: &'static str,
+    /// Database menu: send the open build order to the official database.
+    pub cmd_propose_official: &'static str,
+    /// Database menu: sign in to GitHub.
+    pub cmd_github_sign_in: &'static str,
+    /// Database menu: forget the GitHub sign-in.
+    pub cmd_github_sign_out: &'static str,
+    /// Title of the GitHub sign-in.
+    pub github_title: &'static str,
+    /// {0} = code, {1} = address.
+    pub github_code: &'static str,
+    /// Still waiting. {0} = code, {1} = address.
+    pub github_waiting: &'static str,
+    /// {0} = GitHub login.
+    pub github_signed_in: &'static str,
+    /// After signing out.
+    pub github_signed_out: &'static str,
+    /// Title of the proposal to the official database.
+    pub propose_title: &'static str,
+    /// {0} = title, {1} = the files.
+    pub propose_confirm: &'static str,
+    /// {0} = pull request address.
+    pub propose_sent: &'static str,
+    /// When the copy is not of the official database.
+    pub propose_not_official: &'static str,
     /// Name of the main line next to an open variation.
     pub var_main: &'static str,
     /// Label of a variation's trigger: what is seen of the opponent.
@@ -1178,6 +1202,18 @@ mod tests {
             ("sug_swap", c.sug_swap),
             ("sug_branch", c.sug_branch),
             ("sug_evidence", c.sug_evidence),
+            ("cmd_propose_official", c.cmd_propose_official),
+            ("cmd_github_sign_in", c.cmd_github_sign_in),
+            ("cmd_github_sign_out", c.cmd_github_sign_out),
+            ("github_title", c.github_title),
+            ("github_code", c.github_code),
+            ("github_waiting", c.github_waiting),
+            ("github_signed_in", c.github_signed_in),
+            ("github_signed_out", c.github_signed_out),
+            ("propose_title", c.propose_title),
+            ("propose_confirm", c.propose_confirm),
+            ("propose_sent", c.propose_sent),
+            ("propose_not_official", c.propose_not_official),
             ("var_main", c.var_main),
             ("var_seen", c.var_seen),
             ("var_more", c.var_more),

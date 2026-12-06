@@ -216,6 +216,15 @@ pub fn default_contributor() -> String {
 /// Packs one build order of a database checkout, with its help pages in every
 /// language, into a proposal file. Returns the number of files packed.
 pub fn export_build_order(bo_path: &Path, out: &Path, name: &str) -> Result<usize, String> {
+    let p = build_order_proposal(bo_path, name)?;
+    let n = p.files.len();
+    std::fs::write(out, p.to_bytes()?).map_err(|e| e.to_string())?;
+    Ok(n)
+}
+
+/// One build order of a database checkout with its help pages in every
+/// language, as a proposal.
+pub fn build_order_proposal(bo_path: &Path, name: &str) -> Result<Proposal, String> {
     let root = database_root(bo_path).ok_or("the build order is not inside a copy of the database")?;
     let rel = bo_path.strip_prefix(&root).map_err(|e| e.to_string())?.to_string_lossy().replace('\\', "/");
     let stem = bo_path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
@@ -229,9 +238,7 @@ pub fn export_build_order(bo_path: &Path, out: &Path, name: &str) -> Result<usiz
             }
         }
     }
-    let n = p.files.len();
-    std::fs::write(out, p.to_bytes()?).map_err(|e| e.to_string())?;
-    Ok(n)
+    Ok(p)
 }
 
 /// What a proposal holds, for the confirmation before importing it.

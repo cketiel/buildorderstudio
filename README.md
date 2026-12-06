@@ -341,6 +341,7 @@ cargo test --workspace
 - [ ] Smart replay search to build a repertoire from a set of replays
 - [x] Replay identifier (`--identify`, or Database → Identify replays…)
 - [x] Correction suggestions from replays (`--suggest`, or Database → Suggest corrections from replays…)
+- [x] Proposals to the official database as GitHub pull requests, signing in from the app
 - [ ] Player search across Battle.net, ShieldBattery and Liquipedia
 - [x] Variant trees of build orders (variations with what is seen of the opponent, and **Recalculate times**)
 - [x] Database keys in the editor panel, checked as they are kept, with id suggestions as you type and the Weak vs worked out from the other build orders

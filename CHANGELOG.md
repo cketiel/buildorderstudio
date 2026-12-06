@@ -45,6 +45,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (the main line, or the open variation's column): each suggestion is shown with its evidence and
   accepted or turned down; the accepted ones are applied as one undo step. A new variation is only
   pointed out: it is made with Edit → Add variation.
+- **Database → Propose to the official database…** sends the open build order (with its help pages) to
+  Build Order Base as a pull request: Build Order Studio signs the contributor in to GitHub with a code
+  (device flow, OAuth app `Ov23liyygOvwYDj3YoDt`, scope `public_repo`), makes a fork of the database
+  in their account once, writes the files to a new branch and opens the pull request, which then opens
+  in the browser. The sign-in is kept in the Windows Credential Manager; **Sign in to GitHub…** and
+  **Sign out of GitHub** are in the same menu. HTTPS through WinHTTP and a small JSON reader of our own:
+  no new library.
 - The editor panel shows the keys of the official database (id, type, difficulty, era, aliases, what it
   beats) and checks each value with the database's rules before keeping it. The id fields suggest ids
   of the loaded databases (and of the database copy the file is in) as you type: every word typed can

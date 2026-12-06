@@ -1,5 +1,6 @@
-//! HTTPS downloads through WinHTTP, part of Windows: no extra library. Used
-//! only when the user asks for the official database (or its updates).
+//! HTTPS through WinHTTP, part of Windows: no extra library. Used only when
+//! the user asks for it: the official database (or its updates), and GitHub
+//! sign-in and proposals.
 
 use std::ffi::c_void;
 
@@ -31,6 +32,15 @@ fn handle(h: *mut c_void) -> Result<Handle, String> {
 /// Downloads an `https://` URL (following redirects) and returns its body.
 /// A status other than 200 is an error that names it.
 pub fn get(url: &str, accept: &str) -> Result<Vec<u8>, String> {
+    match request("GET", url, &format!("Accept: {accept}\r\n"), &[])? {
+        (200, body) => Ok(body),
+        (status, _) => Err(format!("HTTP {status}")),
+    }
+}
+
+/// Sends a request to an `https://` URL with extra header lines (each ending
+/// in `\r\n`) and a body, and returns the status and the response body.
+pub fn request(method: &str, url: &str, headers: &str, body: &[u8]) -> Result<(u32, Vec<u8>), String> {
     let rest = url.strip_prefix("https://").ok_or("only https:// addresses")?;
     let (host, path) = rest.split_once('/').map_or((rest, "/".to_owned()), |(h, p)| (h, format!("/{p}")));
     unsafe {
@@ -38,15 +48,16 @@ pub fn get(url: &str, accept: &str) -> Result<Vec<u8>, String> {
         let connect = handle(WinHttpConnect(session.0, &HSTRING::from(host), INTERNET_DEFAULT_HTTPS_PORT, 0))?;
         let request = handle(WinHttpOpenRequest(
             connect.0,
-            &HSTRING::from("GET"),
+            &HSTRING::from(method),
             &HSTRING::from(path),
             PCWSTR::null(),
             PCWSTR::null(),
             std::ptr::null(),
             WINHTTP_FLAG_SECURE,
         ))?;
-        let headers: Vec<u16> = format!("Accept: {accept}\r\n").encode_utf16().collect();
-        WinHttpSendRequest(request.0, Some(&headers), None, 0, 0, 0).map_err(|e| e.message())?;
+        let headers: Vec<u16> = headers.encode_utf16().collect();
+        let data = (!body.is_empty()).then_some(body.as_ptr() as *const c_void);
+        WinHttpSendRequest(request.0, Some(&headers), data, body.len() as u32, body.len() as u32, 0).map_err(|e| e.message())?;
         WinHttpReceiveResponse(request.0, std::ptr::null_mut()).map_err(|e| e.message())?;
         let mut status = 0u32;
         let mut size = 4u32;
@@ -59,9 +70,6 @@ pub fn get(url: &str, accept: &str) -> Result<Vec<u8>, String> {
             std::ptr::null_mut(),
         )
         .map_err(|e| e.message())?;
-        if status != 200 {
-            return Err(format!("HTTP {status}"));
-        }
         let mut body = Vec::new();
         let mut buf = vec![0u8; 64 * 1024];
         loop {
@@ -75,6 +83,6 @@ pub fn get(url: &str, accept: &str) -> Result<Vec<u8>, String> {
                 return Err("download too large".into());
             }
         }
-        Ok(body)
+        Ok((status, body))
     }
 }

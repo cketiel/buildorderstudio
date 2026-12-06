@@ -153,6 +153,11 @@ What the contributor needs: a free GitHub account, created once in a browser. No
 What the project needs: an OAuth app registered under the owner's account, with the device flow enabled.
 Its client id is public and goes in Build Order Studio; there is no secret to protect.
 
+**Status:** the OAuth app *Build Order Studio* is registered under cketiel (client id
+`Ov23liyygOvwYDj3YoDt`, device flow on, tokens that do not expire). Database → Propose to the official
+database… does steps 1 and 4 (`app/src/github.rs`). Still to come: step 3 (the state of each proposal)
+and re-applying changes over a newer version.
+
 If the files changed since the contributor started (someone else's proposal was merged), Build Order Studio
 finds out from the version they started from, opens the new version and re-applies their changes, asking
 only when the same step was changed by both.

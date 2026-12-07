@@ -27,8 +27,8 @@ states it yet, the requirement says *to be checked* and names how it will be set
 | Identifier | Requirement | Source |
 | --- | --- | --- |
 | ECO-CYC-001 | A worker ordered to gather moves to the resource, gathers, carries the cargo to the nearest town hall that can take it, drops it, and starts again. Each step is an order or an order state of `orders.dat`. | `orders.dat`; *to be checked* step by step |
-| ECO-CYC-002 | The time spent gathering at a field or a refinery comes from the worker's animation script and the order's timers. It is read from `iscript.bin` and `orders.dat`, never estimated. | `iscript.bin`, `orders.dat` |
-| ECO-CYC-003 | The amount carried per trip, for minerals and for gas, is *to be checked* by measurement: the change of a player's minerals on the frame a worker drops its cargo. | Measurement |
+| ECO-CYC-002 | The time spent gathering comes from the game's code, not from the data files (see *Randomness*). Measured on 25 replays, the same for SCV, Drone and Probe: the mining order lasts from 75 to 84 frames, most often 82; gathering inside a refinery or assimilator lasts 37 frames. The exact distribution of the mining time, and its link to the random waits, are *to be checked*. | Reference traces, 25 replays |
+| ECO-CYC-003 | A worker carries 8 minerals or 8 gas per trip, the same for the three races. Measured: every rise of a player's gathered minerals or gas is a multiple of 8 (several workers can drop on the same frame). Gas from an exhausted geyser is *to be checked*. | Reference traces, 25 replays |
 | ECO-CYC-004 | The cargo is added to the player's resources on the frame it is dropped at the town hall. | *To be checked* |
 | ECO-CYC-005 | Trips follow the movement and pathfinding mechanics (`movement.md`, `pathfinding.md`). The distance from each field to the town hall is therefore part of the income. | A1 |
 
@@ -53,11 +53,22 @@ states it yet, the requirement says *to be checked* and names how it will be set
 | --- | --- | --- |
 | ECO-STA-001 | Each player's starting minerals, gas, workers and town hall in a melee game are *to be checked* and recorded here. | Measurement on the corpus |
 
+## Measured order cycle
+
+On the reference traces, a worker's gathering cycle is a sequence of orders: move to the field, wait for it
+(usually 1 frame when it is free), reset collision (1 frame), mine (75 to 84 frames), return the cargo (most
+often 36, 45 or 54 frames: the trip back, which depends on the field's distance). For gas: move to the
+geyser, wait, gather for 37 frames, return (most often 36 frames). These names and durations guide the
+order states of ECO-CYC-001; each is confirmed when the simulator reproduces the traces.
+
 ## Randomness
 
 Measured in `iscript.bin` of 1.23.10.13515: the workers' `AlmostBuilt` loop, which fires the worker's
 weapon (`useweapon`), waits a random time: `waitrand 8 10` for the SCV and the Probe, `waitrand 5 8` for the
-Drone. Whether this loop sets the gathering time is *to be checked*. If it does, exact income needs the
+Drone. The weapons it fires are 0-damage copies of the workers' weapons (SCV: 14 Fusion Cutter, Probe: 63
+Particle Beam; their attack weapons are 13 and 62, with 5 damage). The gathering orders of `orders.dat`
+(79 to 91) name no animation of their own, so the game's code, not the data files, chooses the animation
+and the time a worker stays at a field. That time is therefore *to be measured* in the game. If it does, exact income needs the
 generator ([random.md](../model/random.md)).
 
 ## Place in the frame

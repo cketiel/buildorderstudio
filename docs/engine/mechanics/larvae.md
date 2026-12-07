@@ -24,6 +24,7 @@ In the current model this is inference I3 ([current-model.md](../current-model.m
 | LRV-MOR-001 | Train (`0x1F`) or unit morph (`0x23`) on a selected larva turns it into an egg of the unit named. It pays the unit's cost and takes the unit's `build_time`. | Commands; PRD-CST-001 |
 | LRV-MOR-002 | When several larvae are selected and one unit is ordered, which larva morphs, and whether more than one does, is *to be checked*. | Measurement |
 | LRV-MOR-003 | A Zergling or Scourge egg gives two units for one order and one cost. The supply of each unit is `supply_required` in half units. | *To be checked*; `units.dat` |
+| LRV-MOR-005 | A Drone just born from an egg carries a birth order for 15 frames before it can take orders. | Reference traces |
 | LRV-MOR-004 | Cancelling an egg returns its cost (share *to be checked*) and gives back the larva. | Measurement |
 | LRV-POS-001 | Larvae move around their hatchery. A larva too far from its hatchery is lost or moves back; the rule is *to be checked*. | Measurement |
 

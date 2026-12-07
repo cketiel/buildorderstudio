@@ -11,8 +11,9 @@ rule from a starting state.
 | --- | --- |
 | MDL-RND-001 | The simulation has a single pseudo-random generator, deterministic from its starting state. |
 | MDL-RND-002 | Every consumer of random numbers draws from it in the same order as the game. This order is part of the phase order ([frame.md](frame.md)). |
-| MDL-RND-003 | The generator's rule, its starting state and where that state comes from (the replay header lists no seed among the fields screp decodes) are **not documented in any open source we have found**. They are not taken from code without a licence. They are *to be determined* by measurement: comparing random outcomes in reference traces with candidate rules. |
-| MDL-RND-004 | Until MDL-RND-003 is settled, the simulator marks every result that depends on a random number as uncertain. |
+| MDL-RND-003 | The generator is a linear congruential generator: `state = state × 22695477 + 1` (32-bit, wrapping), and each draw returns `(state >> 16) & 0x7FFF`, a value from 0 to 32767. Source: neobrood (`src/random.rs`, MIT or Apache-2.0), which states that it matches the game's generator. *To be checked* against reference traces. |
+| MDL-RND-005 | The starting state of a game, and where it comes from (the replay header lists no seed among the fields screp decodes), are *to be checked*. |
+| MDL-RND-004 | Until MDL-RND-003 and MDL-RND-005 are settled, the simulator marks every result that depends on a random number as uncertain. |
 
 ## Effect on the economy and production
 

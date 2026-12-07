@@ -16,6 +16,7 @@ produced from.
 | [PyMS documentation](https://github.com/poiuyqwert/PyMS/tree/master/Help) (`Help/Files`, `Help/Programs`) | MIT | Formats of DAT, TBL, iscript, tilesets and MPQ; entry counts; the meaning of each setting; archive paths (`PyMS/Data/Listfile.txt`) |
 | [StormLib](https://github.com/ladislav-zezula/StormLib) source code (`StormLib.h`, `SBaseCommon.cpp`) | MIT | MPQ header, hash and block tables, hashing, encryption, file flags and compression methods |
 | [CascLib](https://github.com/ladislav-zezula/CascLib) source code (`CascStructs.h`, `CascFiles.cpp`, `CascIndexFiles.cpp`, `CascReadFile.cpp`, `CascRootFile_Text.cpp`) | MIT | CASC storage of StarCraft: Remastered: build info, configuration, index files, ENCODING, StarCraft's ROOT, BLTE |
+| [neobrood](https://github.com/tec27/neobrood) (`src/random.rs`) | MIT or Apache-2.0 | The game's pseudo-random generator |
 | [BWAPI](https://github.com/bwapi/bwapi) type tables (`UnitType`, `WeaponType`, `TechType`, `UpgradeType`) and `Game.h` documentation | LGPL-3.0, used as a reference for facts only | Unit, weapon, technology and upgrade values, cross-checked against the game's files; milliseconds per frame at each speed |
 | [screp](https://github.com/icza/screp) | Apache-2.0, used as a reference for facts only | Replay format, header fields (frame count, speed) and command payloads |
 

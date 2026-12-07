@@ -79,7 +79,7 @@ and to fix the cases where they fail.
 | | |
 | --- | --- |
 | Code | Up to `MAX_LARVA = 3` larvae per hatchery, a new one every `LARVA_FRAMES = 342` frames (the same in `retime.rs`). |
-| Why it needs verifying | The values are not yet checked against the game's data or measured, and the timer's behaviour when a larva is used or when the hatchery is full is not modelled in detail. |
+| Why it needs verifying | The maximum of 3 is confirmed on reference traces; the interval is not fixed but ranges from about 334 to 346 frames (LRV-GEN-001). |
 | Verified by | `LRV` requirements, measured on replays and against reference traces. |
 
 ### I4. Supply

@@ -17,8 +17,8 @@ In the current model this is inference I3 ([current-model.md](../current-model.m
 
 | Identifier | Requirement | Source |
 | --- | --- | --- |
-| LRV-GEN-001 | A Hatchery, Lair or Hive makes a new larva at a fixed interval while it has fewer than its maximum. The current model uses one every 342 frames; the interval is *to be checked* by measurement. | I3; measurement |
-| LRV-GEN-002 | The maximum number of larvae per hatchery is *to be checked*. The current model uses 3. | I3; measurement |
+| LRV-GEN-001 | A Hatchery, Lair or Hive makes a new larva while it has fewer than its maximum. Measured: the interval between two spawns of a hatchery ranges from about 334 to 346 frames, most often 336 to 343, whatever the number of larvae alive. The current model's 342 is close but not exact; the rule behind the spread (a timer and a random term, or the frame phase) is *to be checked*. | Reference traces, 2 199 intervals |
+| LRV-GEN-002 | A hatchery holds at most 3 larvae: after 2 264 measured spawns, never more than 3 were alive. | Reference traces |
 | LRV-GEN-003 | What happens to the timer when a larva is used while the hatchery is full, or when the last larva is used, is *to be checked*. | Measurement |
 | LRV-GEN-004 | A Zerg player starts with a hatchery and a number of larvae that is *to be checked* (ECO-STA-001). | Measurement |
 | LRV-MOR-001 | Train (`0x1F`) or unit morph (`0x23`) on a selected larva turns it into an egg of the unit named. It pays the unit's cost and takes the unit's `build_time`. | Commands; PRD-CST-001 |

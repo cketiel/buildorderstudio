@@ -36,7 +36,8 @@ PyMS documents the times as **ticks**, that is frames, and shows them in seconds
 | PRD-CST-003 | A technology costs `mineral_cost` minerals and `vespene_cost` gas, and takes `research_time` frames. | PyMS, techdata.dat |
 | PRD-CST-004 | A unit takes `build_time` frames to train. | PyMS, units.dat |
 | PRD-CST-005 | Costs and times are read from the installation's DAT files. The hand-written tables of the current model (`data.rs`) are checked against them and then replaced (I7). | [current-model.md](../current-model.md) |
-| PRD-CST-006 | Whether a production timer counts down by exactly one per frame, or by a different step in some cases, is *to be checked* by comparing `build_time` with measured durations. | Measurement |
+| PRD-CST-006 | A trained unit (any race) completes `build_time + 1` frames after its production starts. Measured on every trained unit of 25 replays (over 3 000 units, no exception). | Reference traces |
+| PRD-CST-007 | A Protoss building completes `build_time + 71` frames after it is placed (warp-in). A Terran building completes `build_time + 2` frames after construction starts, and a Terran add-on `build_time` frames after it starts. | Reference traces |
 
 ### Requirements to produce
 
@@ -51,8 +52,8 @@ PyMS documents the times as **ticks**, that is frames, and shows them in seconds
 | --- | --- | --- |
 | PRD-QUE-001 | A Terran or Protoss building trains one unit at a time and holds a queue of up to five orders. | Current model (I1); *to be checked* |
 | PRD-QUE-002 | An order's cost is paid when it enters the queue. An order that cannot be paid is refused and does not enter it. | Current model (I1); *to be checked* |
-| PRD-QUE-003 | Supply is checked when an order reaches the head of the queue, not when it enters. If supply is missing, the order waits at the head until supply is available. | Current model (I1, I2); *to be checked* |
-| PRD-QUE-004 | When the unit at the head finishes, the next order starts on the same frame or a fixed number of frames later. The delay is *to be checked*. | Measurement |
+| PRD-QUE-003 | The game refuses some train commands for missing supply when they are given (98 refusals measured). Whether supply is checked again when the order reaches the head of the queue is *to be checked*. | Reference traces; current model (I1, I2) |
+| PRD-QUE-004 | When the unit at the head finishes, the next queued unit starts 1 frame later (1 196 of 1 433 cases; the others had to wait for resources or supply). | Reference traces |
 | PRD-QUE-005 | Research and upgrades occupy the building: it cannot train or research anything else meanwhile. Whether it holds a queue of research is *to be checked*. | Measurement |
 
 ### Cancels and refunds

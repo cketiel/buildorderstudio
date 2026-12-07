@@ -23,7 +23,7 @@ model this is inference I4.
 | SUP-USE-001 | Supply is reserved when a unit's production starts (PRD-QUE-003), and freed when the unit dies or its production is cancelled. | I1; *to be checked* |
 | SUP-USE-002 | A unit that morphs into another (an egg, an Archon, a Lurker) uses the supply of the type it becomes. When the difference is paid is *to be checked*. | Measurement |
 | SUP-USE-003 | A player of a race can hold supply of another race (for example after taking a worker of another race). Each race's supply is counted apart. | *To be checked* |
-| SUP-STA-001 | A player's starting supply provided and used is *to be checked* and recorded here. The current model takes it from `data::start_supply_cap_x2`. | Measurement |
+| SUP-STA-001 | A player starts with 4 supply used (the 4 workers) and 10 provided for Terran (Command Center), 9 for Protoss (Nexus) and 9 for Zerg (Hatchery 1, Overlord 8). This matches `data::start_supply_cap_x2` (20, 18, 18 half units). | Reference traces, 20 games, 48 players |
 
 ## Place in the frame
 

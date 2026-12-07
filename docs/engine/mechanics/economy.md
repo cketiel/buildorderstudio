@@ -51,7 +51,7 @@ states it yet, the requirement says *to be checked* and names how it will be set
 
 | Identifier | Requirement | Source |
 | --- | --- | --- |
-| ECO-STA-001 | Each player's starting minerals, gas, workers and town hall in a melee game are *to be checked* and recorded here. | Measurement on the corpus |
+| ECO-STA-001 | In a melee game each player starts with 50 minerals, 0 gas, 4 workers (SCV, Probe or Drone, all completed, on the guard order) and one completed town hall (Command Center, Nexus or Hatchery). A Zerg player also has 1 Overlord and 3 larvae (LRV-GEN-004). In the 4 games on use-map-settings maps measured, the players started with the same units but 0 minerals: the map sets them. | Reference traces, 20 games, 48 players |
 
 ## Measured order cycle
 

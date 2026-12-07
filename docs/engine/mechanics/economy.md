@@ -55,8 +55,10 @@ states it yet, the requirement says *to be checked* and names how it will be set
 
 ## Randomness
 
-Whether the gathering animations use `waitrand` or `randcondjmp` is read from `iscript.bin`. If they do,
-exact income needs the generator ([random.md](../model/random.md)).
+Measured in `iscript.bin` of 1.23.10.13515: the workers' `AlmostBuilt` loop, which fires the worker's
+weapon (`useweapon`), waits a random time: `waitrand 8 10` for the SCV and the Probe, `waitrand 5 8` for the
+Drone. Whether this loop sets the gathering time is *to be checked*. If it does, exact income needs the
+generator ([random.md](../model/random.md)).
 
 ## Place in the frame
 

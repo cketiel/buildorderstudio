@@ -37,7 +37,7 @@ Finding a file takes six steps. Each step's output is the next step's key.
 | --- | --- |
 | FMT-CASC-010 | An index file of the current format starts with a guarded block: a `u32` block size and a `u32` hash, followed by the header (revision 7). |
 | FMT-CASC-011 | The header holds, in order: `u16` revision, `u8` bucket, `u8` flags, `u8` size bytes, `u8` offset bytes, `u8` key bytes, `u8` segment bits, and `u64` maximum data file size. |
-| FMT-CASC-012 | The entries follow in another guarded block. Each entry is the first 9 bytes of an EKey, then a 5-byte big-endian storage offset, then a 4-byte encoded size, both big-endian as CascLib's structure states. The size covers the 30-byte header, the BLTE header and every frame. |
+| FMT-CASC-012 | The entries follow in another guarded block. Each entry is the first 9 bytes of an EKey, then a 5-byte big-endian storage offset, then a 4-byte encoded size. The offset is big-endian. The size is **little-endian**, measured on 1.23.10.13515 (CascLib's structure comment says big-endian). The size covers the 30-byte header, the BLTE header and every frame. |
 | FMT-CASC-013 | Of the storage offset, the lowest *segment bits* bits are the offset within the data file and the rest is the archive number. |
 | FMT-CASC-014 | The padding between the header and the entries, and the exact field widths, are taken from the header. They are never assumed. |
 

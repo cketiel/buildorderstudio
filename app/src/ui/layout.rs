@@ -688,7 +688,7 @@ mod tests {
     fn corpus() -> Vec<BuildOrder> {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/corpus");
         let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
-        entries.filter_map(|e| std::fs::read(e.ok()?.path()).ok()).filter_map(|bytes| replay::parse(&bytes).ok()).collect()
+        entries.filter_map(|e| std::fs::read(e.ok()?.path()).ok()).filter_map(|bytes| engine::build_order::parse(&bytes).ok()).collect()
     }
 
     /// Checks the layout invariants for one replay and set of options.

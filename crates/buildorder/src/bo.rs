@@ -1433,7 +1433,7 @@ opponent-color = red
         let mut checked = 0;
         for entry in std::fs::read_dir(dir).into_iter().flatten().flatten().take(20) {
             let Ok(bytes) = std::fs::read(entry.path()) else { continue };
-            let Ok(bo) = replay::parse(&bytes) else { continue };
+            let Ok(bo) = engine::build_order::parse(&bytes) else { continue };
             for i in 0..bo.players.len() {
                 let f = BoFile::from_replay(&bo, i, "x.rep");
                 let back = BoFile::parse(&f.to_text()).unwrap();

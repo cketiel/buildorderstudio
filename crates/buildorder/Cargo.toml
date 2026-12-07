@@ -10,4 +10,5 @@ publish = false
 
 [dependencies]
 replay = { path = "../replay" }
+engine = { path = "../engine" }
 support = { path = "../support" }

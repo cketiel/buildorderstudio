@@ -380,6 +380,7 @@ cargo test --workspace
 - [ ] Replay analyzer: which build order was attempted, mistakes with their time, a precision score and an approximate rating
 - [ ] Coach mode: analyse a player's recent replays, suggest build orders and the skills to work on
 - [ ] Timeline simulation of the variant tree, with minerals, gas, supply and queues
+- [x] Game engine foundation: replays played frame by frame, with simulated gathering and exact unit tags
 - [ ] Our own game engine simulator in Rust: exact times in replays, replacing today's estimates
 
 The roadmap is a direction, not a promise: items change as the design matures.

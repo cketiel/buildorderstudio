@@ -1,0 +1,12 @@
+[package]
+name = "engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "StarCraft: Brood War game simulator, frame by frame, from a replay's commands"
+publish = false
+
+[dependencies]
+replay = { path = "../replay" }

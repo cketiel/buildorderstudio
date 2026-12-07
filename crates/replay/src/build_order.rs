@@ -204,15 +204,9 @@ pub fn build(format: Format, header: Header, command_data: &[u8]) -> BuildOrder 
         }
     }
 
-    let far = crate::scout::far_distance(header.map_width, header.map_height);
-    let mut scouting: Vec<crate::scout::Scouting> =
-        header.players.iter().map(|p| crate::scout::Scouting::new(p.race == crate::header::Race::Zerg)).collect();
     let mut iter = commands(command_data);
     for cmd in iter.by_ref() {
         let i = index[cmd.player as usize] as usize;
-        if let Some(sc) = scouting.get_mut(i) {
-            sc.feed(&cmd, far);
-        }
         let Some(action) = cmd.action() else { continue };
         let Some(st) = states.get_mut(i) else { continue };
         st.apply(cmd.frame, action, check_requirements);
@@ -222,8 +216,37 @@ pub fn build(format: Format, header: Header, command_data: &[u8]) -> BuildOrder 
     if check_requirements {
         all.iter_mut().for_each(restore_needed);
     }
-    for (pb, sc) in all.iter_mut().zip(&scouting) {
-        if let Some(frame) = sc.found {
+    let (skipped, truncated) = (iter.skipped, iter.truncated);
+    assemble(format, header, command_data, all, skipped, truncated)
+}
+
+/// Finishes a build order from each player's events: adds the scouting step and leaves out observers and
+/// slots without orders. Shared by the model above and by the game simulator.
+pub fn assemble(
+    format: Format,
+    header: Header,
+    command_data: &[u8],
+    mut all: Vec<PlayerBuild>,
+    skipped_blocks: u32,
+    truncated: bool,
+) -> BuildOrder {
+    let far = crate::scout::far_distance(header.map_width, header.map_height);
+    let mut index = [u8::MAX; 256];
+    for (i, p) in header.players.iter().enumerate() {
+        if p.id != u8::MAX {
+            index[p.id as usize] = i as u8;
+        }
+    }
+    let mut scouting: Vec<crate::scout::Scouting> =
+        header.players.iter().map(|p| crate::scout::Scouting::new(p.race == crate::header::Race::Zerg)).collect();
+    for cmd in commands(command_data) {
+        if let Some(sc) = scouting.get_mut(index[cmd.player as usize] as usize) {
+            sc.feed(&cmd, far);
+        }
+    }
+    for pb in all.iter_mut() {
+        let at = header.players.iter().position(|h| h.slot_index == pb.player.slot_index && h.id == pb.player.id);
+        if let Some(frame) = at.and_then(|i| scouting[i].found) {
             add_scout(pb, frame);
         }
     }
@@ -244,7 +267,7 @@ pub fn build(format: Format, header: Header, command_data: &[u8]) -> BuildOrder 
                 })
         })
         .collect();
-    BuildOrder { format, header, players, skipped_blocks: iter.skipped, truncated: iter.truncated }
+    BuildOrder { format, header, players, skipped_blocks, truncated }
 }
 
 /// Puts a scouting step among the events, by time, with the supply of the

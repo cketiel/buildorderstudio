@@ -18,6 +18,7 @@ checksum = "f0ffd3d69bd89910509a5d31d1f1353f38ccffdd116dd0099bbd6627f7bd8ad8"
 name = "buildorder"
 version = "0.2.0"
 dependencies = [
+ "engine",
  "replay",
  "support",
 ]
@@ -27,11 +28,19 @@ name = "buildorderstudio"
 version = "0.2.0"
 dependencies = [
  "buildorder",
+ "engine",
  "miniz_oxide",
  "replay",
  "support",
  "windows",
  "windows-numerics",
+]
+
+[[package]]
+name = "engine"
+version = "0.2.0"
+dependencies = [
+ "replay",
 ]
 
 [[package]]
@@ -76,6 +85,14 @@ version = "0.2.0"
 dependencies = [
  "explode",
  "miniz_oxide",
+]
+
+[[package]]
+name = "sc-data"
+version = "0.2.0"
+dependencies = [
+ "miniz_oxide",
+ "replay",
 ]
 
 [[package]]

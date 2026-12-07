@@ -22,6 +22,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The larvae, supply and construction mechanics.
 - The orders, animation scripts and movement.
 - Pathfinding, map, research, combat, spells, vision and transport.
+- The `engine` crate: replays are played frame by frame from their commands, with production queues,
+  larvae, construction, cancels and refunds following the documented rules. Income is simulated worker by
+  worker on the replay's map, from its mineral fields and geysers. Units are kept in the game's unit table,
+  so every command names the exact unit it was given to, and a unit is known dead when the game gives its
+  place to a new one. Each result says whether it is exact or which approximation it rests on.
+- The `sc-data` crate reads the game's own data files (CASC storage, DAT tables, TBL strings, iscript).
+- The replay reader decompresses the map and reads the unit table size of Remastered 1.21 replays.
 
 ### Changed
 
@@ -30,6 +37,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (zip, SHA-256, JSON, text merge, message templates). The application is split into `platform`, `ui`,
   `document` and `services`, and its command-line tools live in `cli.rs`. Nothing changes for users.
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes every crate and module.
+- Replays are now analysed by the engine. Build orders keep the same times in the early game; income,
+  unit tags and deaths follow the game more closely as the game goes on.
 
 ## [0.2.0] - 2026-12-06
 

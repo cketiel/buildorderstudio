@@ -394,6 +394,7 @@ cargo test --workspace
 - [ ] Analizador de replays: qué build order se intentó, los errores con su tiempo, una precisión y un ELO aproximado
 - [ ] Modo entrenador: analizar los últimos replays de un jugador, sugerir build orders y las habilidades a mejorar
 - [ ] Simulación del árbol de variantes en la línea de tiempo, con minerales, gas, suministro y colas
+- [x] Base del motor del juego: los replays se reproducen frame a frame, con la recolección simulada y las etiquetas exactas de las unidades
 - [ ] Simulador propio del motor del juego en Rust: tiempos exactos en los replays, en lugar de las estimaciones de hoy
 
 La hoja de ruta marca una dirección, no un compromiso: puede cambiar a medida que madure el diseño.

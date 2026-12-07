@@ -24,6 +24,7 @@ The two kinds are different:
 | Effect | The resources at each moment are estimated, so the decision "could the player pay for this click?" can be wrong by a few frames, and every step after it moves. |
 | Exact computation needs | Gathering as the game does it: the order system (`ORD`), the gathering animation scripts (`ANI`), worker movement between field and town hall (`MOV`), the map's mineral fields and their positions (`MAP`), and the gathering rules (`ECO`). |
 | Verified by | Minerals and gas of each player, frame by frame, against reference traces of the corpus (`VAL`). |
+| In the engine | `crates/engine/src/gather.rs` simulates each worker's trip on the replay's map: field occupancy, cargo of 8, depletion, 3 workers per refinery. Still approximate: straight-line walks, average mining time, workers spread evenly instead of following the player's clicks. Within 2 % of the reference between 1 and 2 minutes; above it later, since scouts and idle workers are not modelled. |
 
 ### A2. Time from a building's click to its start
 
@@ -33,6 +34,7 @@ The two kinds are different:
 | Why it is inexact | The real time is the walk of the chosen worker from where it is to the site, which depends on the distance and the path; a proxy or an expansion takes far longer. |
 | Exact computation needs | Which worker was ordered (`CMD`), its position, its movement and path (`MOV`, `PTH`), and the moment construction starts on arrival (`CON`). |
 | Verified by | Construction start frames against reference traces. |
+| In the engine | Still the 19-frame constant. A walk computed from the distance was tried and was less accurate: players usually send the worker ahead, so the delay barely depends on the distance until the worker's own moves are simulated. |
 
 ### A3. Deaths and the supply of long games
 
@@ -42,6 +44,7 @@ The two kinds are different:
 | Why it is inexact | Units die in combat; their supply is freed and their production stops. The longer the game, the further the supply drifts. |
 | Exact computation needs | Combat (`CMB`), spells (`SPL`), and everything that removes a unit. |
 | Verified by | Supply and unit counts against reference traces, over whole games. |
+| In the engine | Units hold places in the game's unit table (MDL-WLD-021). A unit whose exact tag a command named is known dead when a later command names its place with a newer generation; it then leaves play and frees its supply. Only deaths whose place is reused and then selected are seen, late; combat is still not simulated. |
 
 ### A4. Times of a hand-written build order (`retime.rs`)
 

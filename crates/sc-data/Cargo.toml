@@ -1,0 +1,16 @@
+[package]
+name = "sc-data"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Reads StarCraft's game files from the user's installation"
+publish = false
+
+[dependencies]
+# zlib frames of CASC's BLTE encoding (already used by the replay reader).
+miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
+
+[dev-dependencies]
+replay = { path = "../replay" }

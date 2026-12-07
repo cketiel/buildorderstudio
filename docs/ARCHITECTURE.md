@@ -95,7 +95,7 @@ bytes ─► container ─► header ─► commands ─► build_order ─► B
 | Module | Responsibility |
 | --- | --- |
 | `lib.rs` | `parse()`, the single entry point, and the typed `Error`. The reader never panics on bad input. |
-| `container.rs` | Detects the format (`reRS` DCL, `reRS` zlib, `seRS`), reads the compressed chunks and returns the sections. The map (CHK) is skipped without decompressing it. |
+| `container.rs` | Detects the format (`reRS` DCL, `reRS` zlib, `seRS`), reads the compressed chunks and returns the sections: header, commands, map (CHK), long names and, from the 1.21 extensions, the unit table size (`LMTS`: an identifier, a size and a 28-byte section whose fourth `u32` is the unit limit). |
 | `decompress.rs` | `decompress_zlib` and `decompress_dcl`, the only contact with the decompression crates. |
 | `header.rs` | The 633-byte header: engine, frames, date, title, map, speed, game type and the 12 player slots. Long Remastered names come from the extended name table. |
 | `text.rs` | Text decoding: UTF-8, CP949 (Korean) and CP1252, with StarCraft colour codes removed. |

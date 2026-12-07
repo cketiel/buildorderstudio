@@ -34,10 +34,22 @@ pub struct Sections {
     pub commands: Vec<u8>,
     /// Remastered long player names table ([`NAMES_SIZE`] bytes), if present.
     pub names: Option<Vec<u8>>,
+    /// The map (CHK data).
+    pub map: Vec<u8>,
+    /// Size of the unit table: 1,700, or what a Remastered `LMTS` extension sets (up to 3,400).
+    pub unit_limit: u32,
 }
 
 /// Size of the decompressed game header.
 pub const HEADER_SIZE: usize = 633;
+/// Units in the game's unit table when no `LMTS` extension raises it.
+pub const DEFAULT_UNIT_LIMIT: u32 = 1700;
+/// Remastered 1.21 extensions after the long names table: identifier and decompressed size. An extension is
+/// its identifier (`u32`), a size (`u32`) and a section.
+const EXTENSIONS: [(&[u8; 4], usize); 5] = [(b"SKIN", 0x15e0), (b"LMTS", 0x1c), (b"BFIX", 0x08), (b"CCLR", 0xc0), (b"GCFG", 0x19)];
+/// Offset of the unit limit in an `LMTS` extension (after the image, sprite and lone sprite limits).
+const LMTS_UNITS: usize = 12;
+
 /// Size of the Remastered long names table (12 slots of 96 bytes).
 pub const NAMES_SIZE: usize = 1152;
 /// Maximum decompressed size of a single chunk.
@@ -117,17 +129,6 @@ impl<'a> Reader<'a> {
         at(4) == Some(1) && at(8) == Some(4)
     }
 
-    /// Skips a section without decompressing it (used for the CHK map data).
-    fn skip_section(&mut self) -> Result<()> {
-        let _checksum = self.u32()?;
-        let count = self.u32()?;
-        for _ in 0..count {
-            let len = self.u32()?;
-            self.bytes(len)?;
-        }
-        Ok(())
-    }
-
     /// Reads the 4-byte size section (`u32`) that precedes another section.
     fn size_section(&mut self, codec: Format) -> Result<usize> {
         let b = self.section(4, codec)?;
@@ -162,8 +163,8 @@ pub fn read_sections(data: &[u8]) -> Result<Sections> {
     let header = r.section(HEADER_SIZE, format)?;
     let commands_size = r.size_section(format)?;
     let commands = r.section(commands_size, format)?;
-    let _chk_size = r.size_section(format)?;
-    r.skip_section()?;
+    let chk_size = r.size_section(format)?;
+    let map = r.section(chk_size, format)?;
 
     // Remastered appends a long names table after the map. In 1.21+ it sits
     // before the extensions offset; in 1.18–1.20 it is whatever follows, if
@@ -177,5 +178,23 @@ pub fn read_sections(data: &[u8]) -> Result<Sections> {
         Format::Scr118 => r.section(NAMES_SIZE, format).ok(),
     };
 
-    Ok(Sections { format, header, commands, names })
+    let mut unit_limit = DEFAULT_UNIT_LIMIT;
+    if format == Format::Scr121 {
+        if let Some(off) = ext_offset {
+            r.pos = r.pos.max(off);
+        }
+        // Extensions are optional: a damaged one ends the reading without failing the replay.
+        while let (Ok(id), Ok(raw)) = (r.bytes(4).map(|b| [b[0], b[1], b[2], b[3]]), r.u32()) {
+            let ext = match EXTENSIONS.iter().find(|(name, _)| **name == id) {
+                Some(&(_, size)) => r.section(size, format),
+                None => r.bytes(raw).map(|b| b.to_vec()),
+            };
+            let Ok(ext) = ext else { break };
+            if &id == b"LMTS" && ext.len() >= LMTS_UNITS + 4 {
+                unit_limit = u32::from_le_bytes([ext[12], ext[13], ext[14], ext[15]]);
+            }
+        }
+    }
+
+    Ok(Sections { format, header, commands, names, map, unit_limit })
 }

@@ -429,7 +429,7 @@ impl App {
             let r = if kind == Kind::BuildOrder {
                 read_bo(&bytes).map(|f| (f.to_build_order(), Some(f)))
             } else {
-                replay::parse(&bytes).map(|bo| (bo, None)).map_err(|e| s::parse_error(&e))
+                engine::build_order::parse(&bytes).map(|bo| (bo, None)).map_err(|e| s::parse_error(&e))
             };
             elapsed = t.elapsed().as_secs_f64() * 1000.0;
             r
@@ -652,7 +652,10 @@ impl App {
                 Err(message) => Details::Error { name, message },
             },
             Kind::Replay => {
-                match std::fs::read(path).map_err(|e| s::read_error(&e)).and_then(|b| replay::parse(&b).map_err(|e| s::parse_error(&e))) {
+                match std::fs::read(path)
+                    .map_err(|e| s::read_error(&e))
+                    .and_then(|b| engine::build_order::parse(&b).map_err(|e| s::parse_error(&e)))
+                {
                     Ok(bo) => {
                         let matchup = bo.players.iter().map(|p| p.player.race.letter().to_string()).collect::<Vec<_>>().join("v");
                         Details::File {

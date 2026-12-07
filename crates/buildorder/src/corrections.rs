@@ -209,7 +209,7 @@ pub fn for_line(folder: &Path, db: &Database, build: &str, line: &str, min: f64)
     let mut played = Vec::new();
     for r in rows.iter().filter(|r| r.found.iter().any(|m| m.line == line)) {
         let Ok(bytes) = std::fs::read(&r.path) else { continue };
-        let Ok(rep) = replay::parse(&bytes) else { continue };
+        let Ok(rep) = engine::build_order::parse(&bytes) else { continue };
         let own = BoFile::from_replay(&rep, r.index, "");
         played.push(Played { label: format!("{} ({})", r.replay, r.player), orders: identify::orders(&own.steps, identify::WINDOW) });
     }

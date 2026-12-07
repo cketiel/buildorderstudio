@@ -277,7 +277,7 @@ pub fn identify(folder: &Path, db: &Database, build: Option<&str>, min: f64) -> 
         hashes.push(hash.clone());
         let name = path.strip_prefix(folder).unwrap_or(path).display().to_string();
         let mut parsed = None;
-        let mut parse = || parsed.get_or_insert_with(|| replay::parse(&bytes).ok()).clone();
+        let mut parse = || parsed.get_or_insert_with(|| engine::build_order::parse(&bytes).ok()).clone();
         if !ix.players.contains_key(&hash) {
             let Some(bo) = parse() else { continue };
             let list = (0..bo.players.len()).map(|i| {

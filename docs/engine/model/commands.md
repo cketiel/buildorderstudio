@@ -23,10 +23,9 @@ The payload layouts follow screp ([sources.md](../sources.md)).
 
 | Identifier | Requirement |
 | --- | --- |
-| CMD-REF-001 | A command names a unit by a 16-bit **unit tag**. The lowest 11 bits are the unit's index in the game's unit table. The upper 4 bits are a recycle counter, which tells apart units that reuse the same index. |
+| CMD-REF-001 | A command names a unit by a **unit tag** built from the unit's index in the unit table (MDL-WLD-020) and its slot's generation, the number of units that slot has held. With a 1,700-unit table the tag is index + 1 in bits 0–10 and the generation modulo 32 in bits 11–15, in 2-byte and 4-byte tags alike. With a larger table (an `LMTS` extension, [ARCHITECTURE.md](../../ARCHITECTURE.md)) the 4-byte tag is index + 1 in bits 0–12 and the generation from bit 13 up. | Reference traces: 43 659 of 43 785 selected tags of melee games name a unit alive at that frame |
 | CMD-REF-002 | The tag `0xFFFF` means no unit. |
-| CMD-REF-003 | From version 1.21, the selection, right-click, targeted-order and unload commands have their own opcodes (`0x60` to `0x65`). Each unit tag in them is followed by 2 more bytes, which screp records as always 0. The simulator rejects a non-zero value until its meaning is known. |
-| CMD-REF-004 | The meaning of bit 11 of a unit tag, between the index and the recycle counter, is *to be checked*. |
+| CMD-REF-003 | From version 1.21, the selection, right-click, targeted-order and unload commands have their own opcodes (`0x60` to `0x65`), whose unit tags take 4 bytes (CMD-REF-001). |
 
 ## Commands that change the game
 

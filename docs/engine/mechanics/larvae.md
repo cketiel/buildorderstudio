@@ -17,9 +17,9 @@ In the current model this is inference I3 ([current-model.md](../current-model.m
 
 | Identifier | Requirement | Source |
 | --- | --- | --- |
-| LRV-GEN-001 | A Hatchery, Lair or Hive makes a new larva while it has fewer than its maximum. Measured: the interval between two spawns of a hatchery ranges from about 334 to 346 frames, most often 336 to 343, whatever the number of larvae alive. The current model's 342 is close but not exact; the rule behind the spread (a timer and a random term, or the frame phase) is *to be checked*. | Reference traces, 2 199 intervals |
+| LRV-GEN-001 | A Hatchery, Lair or Hive checks its larvae once per order cycle of the unit, that is, on the frames where the unit's order timer is 0 (every 9 frames). If 3 of its larvae are present, nothing happens and the larva timer stays where it is. Otherwise the larva timer goes down by 1, or, when it is already 0, a larva is spawned: the timer is set to 37 after a spawn, or to 3 if no larva could be placed. So two spawns are 38 cycles apart, 342 frames when the cycle is regular. Every 150 frames the game gives each unit a new order timer, from 0 to 7 by its place in the unit list; this shifts the cycle and spreads the measured intervals from 328 to 355 frames, mostly 334 to 346. | Reference traces, 2 199 intervals |
 | LRV-GEN-002 | A hatchery holds at most 3 larvae: after 2 264 measured spawns, never more than 3 were alive. | Reference traces |
-| LRV-GEN-003 | What happens to the timer when a larva is used while the hatchery is full, or when the last larva is used, is *to be checked*. | Measurement |
+| LRV-GEN-003 | Using a larva does not reset the larva timer: while 3 larvae are present the timer is frozen, and it resumes from the same value once one is used. | Reference traces |
 | LRV-GEN-004 | A Zerg player starts with a hatchery and a number of larvae that is *to be checked* (ECO-STA-001). | Measurement |
 | LRV-MOR-001 | Train (`0x1F`) or unit morph (`0x23`) on a selected larva turns it into an egg of the unit named. It pays the unit's cost and takes the unit's `build_time`. | Commands; PRD-CST-001 |
 | LRV-MOR-002 | When several larvae are selected and one unit is ordered, which larva morphs, and whether more than one does, is *to be checked*. | Measurement |

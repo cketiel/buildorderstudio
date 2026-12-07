@@ -20,7 +20,7 @@ model this is inference I4.
 | SUP-CNT-002 | A unit uses `supply_required` of its race's supply. A unit or building provides `supply_provided`. | `units.dat` |
 | SUP-CNT-003 | The supply provided counts once the provider is finished. Whether a provider under construction counts is *to be checked*. | I4; measurement |
 | SUP-CNT-004 | The supply provided is capped at a maximum. The current model uses 200 (400 half units); the value is *to be checked*. | I4; measurement |
-| SUP-USE-001 | Supply is reserved when a unit's production starts (PRD-QUE-003), and freed when the unit dies or its production is cancelled. | I1; *to be checked* |
+| SUP-USE-001 | Supply is reserved when a unit's production starts, not when it is queued (PRD-QUE-003), and freed when the unit dies or its production is cancelled. | Reference traces |
 | SUP-USE-002 | A unit that morphs into another (an egg, an Archon, a Lurker) uses the supply of the type it becomes. When the difference is paid is *to be checked*. | Measurement |
 | SUP-USE-003 | A player of a race can hold supply of another race (for example after taking a worker of another race). Each race's supply is counted apart. | *To be checked* |
 | SUP-STA-001 | A player starts with 4 supply used (the 4 workers) and 10 provided for Terran (Command Center), 9 for Protoss (Nexus) and 9 for Zerg (Hatchery 1, Overlord 8). This matches `data::start_supply_cap_x2` (20, 18, 18 half units). | Reference traces, 20 games, 48 players |

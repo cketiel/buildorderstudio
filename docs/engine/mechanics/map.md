@@ -24,7 +24,7 @@ creep, and the doodads placed on the map. Pathfinding, construction and vision r
 | MAP-TIL-004 | PyMS reports that the game recomputes some `.cv5` flags from `.vf4`. Which flags, and how, is *to be checked* and recorded here. | PyMS |
 | MAP-DOD-001 | Doodads of `THG2` and the doodad groups of the terrain mark tiles as occupied or unwalkable through `dddata.bin`. *To be checked*. | PyMS |
 | MAP-CRP-001 | Creep spreads from Zerg buildings and recedes when they die, at rates that are *to be checked*. Creep decides where Zerg can build. | Measurement |
-| MAP-STA-001 | In a melee game, each player's starting units (ECO-STA-001) are placed at their start location. Where each unit goes is *to be checked*. | Reference traces |
+| MAP-STA-001 | In a melee game the town hall is centred on the start location, moved so that its corner falls on the tile grid; any unit under it is removed first. The 4 workers are made at the start location and each one goes to the nearest free place: on open ground, a row of 4 at 56 pixels below the town hall's centre, 24 pixels apart (x −48, −24, 0, +24), around a Hatchery the larvae take that place and the Drones stand around them, 48 pixels below and to the right. A Zerg Overlord is put 99 pixels left or right and 65 up or down from the start location, toward the centre of the map. A Hatchery has creep around it from the start. | Reference traces, 48 players |
 | MAP-RES-001 | Mineral fields and geysers are the map's `UNIT` records of those types, with the amount of the record (ECO-DEP-001). | CHK |
 
 ## Validation

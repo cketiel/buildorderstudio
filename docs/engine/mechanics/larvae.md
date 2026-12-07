@@ -22,8 +22,8 @@ In the current model this is inference I3 ([current-model.md](../current-model.m
 | LRV-GEN-003 | Using a larva does not reset the larva timer: while 3 larvae are present the timer is frozen, and it resumes from the same value once one is used. | Reference traces |
 | LRV-GEN-004 | A Zerg player starts with a completed Hatchery, 3 larvae and 1 Overlord (ECO-STA-001). | Reference traces, 20 games, 48 players |
 | LRV-MOR-001 | Train (`0x1F`) or unit morph (`0x23`) on a selected larva turns it into an egg of the unit named. It pays the unit's cost and takes the unit's `build_time`. | Commands; PRD-CST-001 |
-| LRV-MOR-002 | When several larvae are selected and one unit is ordered, which larva morphs, and whether more than one does, is *to be checked*. | Measurement |
-| LRV-MOR-003 | A Zergling or Scourge egg gives two units for one order and one cost. The supply of each unit is `supply_required` in half units. | *To be checked*; `units.dat` |
+| LRV-MOR-002 | One train command can morph several selected larvae on the same frame, one unit each: 1 358 commands morphed 1 larva 837 times, 2 larvae 306 times, 3 larvae 204 times, and up to 11. Which larvae are chosen when not all can be paid is *to be checked*. | Reference traces |
+| LRV-MOR-003 | A Zergling or Scourge egg gives two units for one order and one cost: the egg becomes one unit and a second is made on the same frame. The egg reserves the supply of both (1 for two Zerglings). | Reference traces, about 550 eggs |
 | LRV-MOR-005 | A Drone just born from an egg carries a birth order for 15 frames before it can take orders. | Reference traces |
 | LRV-MOR-004 | Cancelling an egg returns the full cost of the unit it was making, and the egg turns back into a larva. | Not seen in the corpus; *to be checked* |
 | LRV-POS-001 | A larva that is off creep and not moving to its hatchery dies. Otherwise it wanders near its hatchery, choosing its step with a random number (MDL-RND-007). | Not seen in the corpus; *to be checked* |

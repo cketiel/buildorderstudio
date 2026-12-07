@@ -33,8 +33,8 @@ buildings are included. This mechanic replaces approximation A2 and inference I6
 | CON-RCE-001 | The ordered worker walks to the site with its movement and path (`movement.md`, `pathfinding.md`). Construction starts when it arrives, not when the command is given. | A2 |
 | CON-RCE-002 | A Terran SCV stays and builds for the building's `build_time` plus 2 frames: its construction order lasted 602, 452, 1202 frames for buildings of 600, 450 and 1200. It cannot gather meanwhile. Where the 2 frames fall is *to be checked*. | Reference traces |
 | CON-RCE-003 | A Protoss Probe starts a warp-in and is free right away. The building finishes after its `build_time` by itself. | *To be checked* |
-| CON-RCE-004 | A Zerg Drone becomes the building. The player loses the Drone and its supply. | *To be checked* |
-| CON-RCE-005 | When the cost is paid (on the command, or when construction starts) is *to be checked*, race by race. | Measurement |
+| CON-RCE-004 | A Zerg Drone becomes the building. The player loses the Drone and its supply on the frame the building starts (1 frame later for an Extractor). | Reference traces, 254 buildings |
+| CON-RCE-005 | For the three races the cost is paid when construction starts, when the worker reaches the place, not when the Build command is given. A Build command that is replaced before the worker arrives costs nothing. | Reference traces, 45 building types |
 
 ### Add-ons and morphing buildings
 

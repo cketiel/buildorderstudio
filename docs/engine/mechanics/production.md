@@ -70,7 +70,7 @@ PyMS documents the times as **ticks**, that is frames, and shows them in seconds
 | Identifier | Requirement | Source |
 | --- | --- | --- |
 | PRD-MOR-001 | Unit morph (`0x23`) and building morph (`0x35`) turn the selected unit into the type named, paying that type's cost and taking its `build_time`. | Commands; *to be checked* |
-| PRD-MOR-002 | Whether a morph pays the full cost of the new type or the difference with the old one is *to be checked*, type by type. | Measurement |
+| PRD-MOR-002 | A building morph (Lair, Hive, Greater Spire, Sunken Colony, Spore Colony) pays the cost listed for the new type in `units.dat` when it starts; that listed cost is the whole price of the step. | Reference traces, 121 morphs |
 
 ## Place in the frame
 

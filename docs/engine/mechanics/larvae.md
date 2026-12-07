@@ -25,8 +25,8 @@ In the current model this is inference I3 ([current-model.md](../current-model.m
 | LRV-MOR-002 | When several larvae are selected and one unit is ordered, which larva morphs, and whether more than one does, is *to be checked*. | Measurement |
 | LRV-MOR-003 | A Zergling or Scourge egg gives two units for one order and one cost. The supply of each unit is `supply_required` in half units. | *To be checked*; `units.dat` |
 | LRV-MOR-005 | A Drone just born from an egg carries a birth order for 15 frames before it can take orders. | Reference traces |
-| LRV-MOR-004 | Cancelling an egg returns the full cost of the unit it was making, and the egg turns back into a larva. | Reference traces |
-| LRV-POS-001 | A larva that is off creep and not moving to its hatchery dies. Otherwise it wanders near its hatchery, choosing its step with a random number (MDL-RND-007). | Reference traces |
+| LRV-MOR-004 | Cancelling an egg returns the full cost of the unit it was making, and the egg turns back into a larva. | Not seen in the corpus; *to be checked* |
+| LRV-POS-001 | A larva that is off creep and not moving to its hatchery dies. Otherwise it wanders near its hatchery, choosing its step with a random number (MDL-RND-007). | Not seen in the corpus; *to be checked* |
 
 ## Place in the frame
 

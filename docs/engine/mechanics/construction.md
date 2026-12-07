@@ -47,7 +47,7 @@ buildings are included. This mechanic replaces approximation A2 and inference I6
 
 | Identifier | Requirement | Source |
 | --- | --- | --- |
-| CON-CAN-001 | Cancelling a building under construction returns 75 % of its cost (PRD-CAN-003). A Zerg building gives back a Drone, with the hit points the Drone had; an Extractor makes a new Drone. | Reference traces |
+| CON-CAN-001 | Cancelling a building under construction returns 75 % of its cost (PRD-CAN-003). A Zerg building gives back a Drone, with the hit points the Drone had; an Extractor makes a new Drone. | Reference traces for the 75 %; the Zerg Drone is not seen in the corpus, *to be checked* |
 | CON-CAN-002 | Cancel build (`0x18`) and cancel add-on (`0x34`) act on the selected building. | Commands |
 
 ## Place in the frame

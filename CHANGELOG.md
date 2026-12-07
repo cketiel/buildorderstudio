@@ -20,6 +20,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The world (space, tiles, players, units) and the integer arithmetic of the simulation.
 - The production and economy mechanics: costs, times, queues, cancels, morphs and the gathering cycle.
 - The larvae, supply and construction mechanics.
+- The orders, animation scripts and movement.
 
 ### Changed
 

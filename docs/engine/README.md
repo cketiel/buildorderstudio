@@ -53,7 +53,7 @@ mechanic is specified here in full and implemented when a feature of Build Order
 | [sources.md](sources.md) | The sources of the facts in this specification |
 | [formats/](formats/) | The binary formats: [dat](formats/dat.md), [tbl](formats/tbl.md), [iscript](formats/iscript.md), [chk](formats/chk.md), [tileset](formats/tileset.md), [mpq](formats/mpq.md), [casc](formats/casc.md) |
 | [model/](model/) | The model of a game: [commands](model/commands.md), [frame](model/frame.md), [random](model/random.md), [world](model/world.md), [numbers](model/numbers.md) |
-| [mechanics/](mechanics/) | One document per mechanic: [production](mechanics/production.md), [economy](mechanics/economy.md), [larvae](mechanics/larvae.md), [supply](mechanics/supply.md), [construction](mechanics/construction.md) |
+| [mechanics/](mechanics/) | One document per mechanic: [production](mechanics/production.md), [economy](mechanics/economy.md), [larvae](mechanics/larvae.md), [supply](mechanics/supply.md), [construction](mechanics/construction.md), [orders](mechanics/orders.md), [animation](mechanics/animation.md), [movement](mechanics/movement.md) |
 
 Specifications are grouped in three folders as they are written:
 

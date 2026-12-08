@@ -47,6 +47,13 @@ const QUEUE_SLOTS: usize = 5;
 /// Time from the click to the start of a building: the walk of a nearby
 /// worker, 0.8 s by convention (`docs/PRODUCTION-QUEUES.md`).
 const BUILD_WALK_FRAMES: u32 = 19;
+/// Walk of a Probe from the main base to the natural expansion: about 8 s (it leaves at 0:38 and arrives at
+/// 0:46 in a Forge FE). Used for a building placed at least a quarter of the map away from the base.
+const NATURAL_WALK_FRAMES: u32 = 8 * 1000 / MS_PER_FRAME;
+/// How long before a far Build command a move toward its site counts as the worker sent ahead.
+const SENT_AHEAD_FRAMES: u32 = 30 * 1000 / MS_PER_FRAME;
+/// A move ends this close to the site, in pixels, to count as the worker sent there.
+const SENT_AHEAD_RADIUS: u32 = 320;
 /// Minerals (or gas) a worker gathers per frame, on average, and the frames
 /// before a worker's first trip pays (it walks to the minerals and back).
 /// Estimates calibrated on pro replays (the sixth Probe ordered at 0:14.8,
@@ -133,6 +140,8 @@ pub struct Event {
     /// When the item stopped being there: the cancel command of a cancelled
     /// order, or the new placement that shows a building was lost.
     pub end_frame: Option<u32>,
+    /// The author's note on the step, for build orders written by hand; empty in a replay.
+    pub note: String,
 }
 
 impl Event {
@@ -204,12 +213,22 @@ pub fn build(format: Format, header: Header, command_data: &[u8]) -> BuildOrder 
         }
     }
 
+    // The moves of each player's workers, to time a building placed far from the base.
+    let near = crate::scout::natural_distance(header.map_width, header.map_height);
+    let mut moves: Vec<crate::scout::Scouting> = header.players.iter().map(|p| crate::scout::Scouting::new(p.race == Race::Zerg)).collect();
     let mut iter = commands(command_data);
     for cmd in iter.by_ref() {
         let i = index[cmd.player as usize] as usize;
+        if let Some(m) = moves.get_mut(i) {
+            m.feed(&cmd, u32::MAX);
+        }
         let Some(action) = cmd.action() else { continue };
         let Some(st) = states.get_mut(i) else { continue };
-        st.apply(cmd.frame, action, check_requirements);
+        let walk = match (action, moves.get(i)) {
+            (Action::Build { x, y, .. }, Some(m)) => build_walk(m, cmd.frame, (x, y), near),
+            _ => BUILD_WALK_FRAMES,
+        };
+        st.apply(cmd.frame, action, check_requirements, walk);
     }
 
     let mut all: Vec<PlayerBuild> = states.into_iter().map(State::finish).collect();
@@ -218,6 +237,29 @@ pub fn build(format: Format, header: Header, command_data: &[u8]) -> BuildOrder 
     }
     let (skipped, truncated) = (iter.skipped, iter.truncated);
     assemble(format, header, command_data, all, skipped, truncated)
+}
+
+/// Frames from a Build command to the start of construction. Near the base, the walk of a nearby worker
+/// (0.8 s). At the natural expansion or further, the walk from the main base (about 8 s), counted from the
+/// move that sent the worker toward the site if there was one: a worker sent ahead and given the command on
+/// arrival starts at once.
+fn build_walk(m: &crate::scout::Scouting, frame: u32, tile: (u16, u16), near: u32) -> u32 {
+    let site = (tile.0 as u32 * 32 + 16, tile.1 as u32 * 32 + 16);
+    let dist = |a: (u32, u32), b: (u32, u32)| (a.0.abs_diff(b.0).pow(2) + a.1.abs_diff(b.1).pow(2)).isqrt();
+    let Some(base) = m.base().map(|(x, y)| (x as u32, y as u32)) else { return BUILD_WALK_FRAMES };
+    if dist(site, base) < near {
+        return BUILD_WALK_FRAMES;
+    }
+    let sent = m
+        .moves
+        .iter()
+        .rev()
+        .take_while(|mv| mv.0 + SENT_AHEAD_FRAMES >= frame)
+        .find(|mv| mv.0 <= frame && dist((mv.1 as u32, mv.2 as u32), site) <= SENT_AHEAD_RADIUS);
+    match sent {
+        Some(&(at, _, _)) => (at + NATURAL_WALK_FRAMES).saturating_sub(frame).max(BUILD_WALK_FRAMES),
+        None => NATURAL_WALK_FRAMES,
+    }
 }
 
 /// Finishes a build order from each player's events: adds the scouting step and leaves out observers and
@@ -246,7 +288,7 @@ pub fn assemble(
     }
     for pb in all.iter_mut() {
         let at = header.players.iter().position(|h| h.slot_index == pb.player.slot_index && h.id == pb.player.id);
-        if let Some(frame) = at.and_then(|i| scouting[i].found) {
+        for &frame in at.map(|i| scouting[i].found.as_slice()).unwrap_or_default() {
             add_scout(pb, frame);
         }
     }
@@ -296,6 +338,7 @@ fn add_scout(pb: &mut PlayerBuild, frame: u32) {
             supply_cap_x2,
             status: Status::Ok,
             end_frame: None,
+            note: String::new(),
         },
     );
 }
@@ -447,7 +490,7 @@ impl State {
     }
 
     /// Applies one decoded command to the player's state.
-    fn apply(&mut self, frame: u32, action: Action, check_requirements: bool) {
+    fn apply(&mut self, frame: u32, action: Action, check_requirements: bool, walk: u32) {
         let (item, source, pos) = match action {
             Action::Build { unit, x, y } => (Item::Building(unit), Source::Build, Some((x, y))),
             Action::Train(unit) => (Item::Unit(unit), Source::Train, None),
@@ -482,7 +525,8 @@ impl State {
                 if d.kind != want {
                     return;
                 }
-                (d.time as u32, d.race, Some(d))
+                // The production time and what follows it: a unit leaving, a warp-in (PRD-CST-006/007).
+                (data::total_time(id), d.race, Some(d))
             }
             Item::Scout => return,
             Item::Tech(id) => match data::tech(id) {
@@ -508,7 +552,7 @@ impl State {
         let cost = cost_of(item, level);
         // A building starts when the worker reaches the site (add-ons and
         // morphs are made by the building itself).
-        let start = if source == Source::Build && !is_addon(item) { frame + BUILD_WALK_FRAMES } else { frame };
+        let start = if source == Source::Build && !is_addon(item) { frame + walk } else { frame };
         let mut ev = Event {
             frame: start,
             order_frame: frame,
@@ -521,6 +565,7 @@ impl State {
             supply_cap_x2: self.supply_cap_x2(frame),
             status: Status::Ok,
             end_frame: None,
+            note: String::new(),
         };
         let mut producer = None;
         let mut paid = (0, 0);
@@ -556,7 +601,7 @@ impl State {
                                 Some(start) => {
                                     let done = done + (start - begin);
                                     let p = &mut self.producers[i];
-                                    p.free_at = done;
+                                    p.free_at = done + data::NEXT_IN_QUEUE_FRAMES;
                                     if let Some(last) = p.queue.last_mut() {
                                         *last = done;
                                     }
@@ -674,7 +719,8 @@ impl State {
             .min_by_key(|(_, p)| p.free_at)?;
         let begin = p.free_at.max(frame);
         let done = begin + time;
-        p.free_at = done;
+        // The next order starts the frame after this one completes.
+        p.free_at = done + data::NEXT_IN_QUEUE_FRAMES;
         p.queue.retain(|&d| d > frame);
         p.queue.push(done);
         Some((i, begin, done))

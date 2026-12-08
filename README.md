@@ -74,7 +74,8 @@ link each line to the professional games that played it. See the [roadmap](#road
   right clicks. No card: the worker in a dashed ring and "Scout · 1:20 (1916)" in a dashed pill, in a
   place of its own so it covers no card, joined to its moment on the axis by a dashed line. On paper
   the time takes the supply's place between dashed rules. In the editor it is the last cell of the
-  Units palette, and is moved, edited and deleted like any step. View → Show scouting.
+  Units palette, and is moved, edited and deleted like any step. View → Show scouting. A second scout
+  is marked when the first did not find the enemy; the worker sent to the natural is not a scout.
 - Queue marks name the unit ("#9 Zealot queued 2:10"), for Nexus and Gateways alike, and a building's
   click gives its frame ("click 1:18 (1882)").
 - **Lost buildings**: a building placed again on the same spot shows the first one was destroyed; it

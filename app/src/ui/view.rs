@@ -1520,6 +1520,10 @@ fn paint_tooltip(p: &Painter, g: &Gfx, doc: &BuildOrder, c: &Card, mouse: (f32, 
         lines.push(("", s::repeats(c.repeats as usize)));
     }
     lines.push((s::tr().tip_player, pb.player.name.clone()));
+    // The author's note, last.
+    if !e.note.trim().is_empty() {
+        lines.push((s::tr().editor_note, e.note.trim().to_owned()));
+    }
 
     // Size and position: next to the pointer, flipped to stay inside the window.
     let key_w = lines.iter().map(|(k, _)| g.measure(k, &f.small)).fold(0.0, f32::max);

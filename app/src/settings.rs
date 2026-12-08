@@ -47,6 +47,8 @@ pub struct Settings {
     pub sidebar_w: f32,
     /// The build order editor is shown next to a `.bo` document.
     pub editor_visible: bool,
+    /// Width of the build order editor, in logical pixels.
+    pub editor_w: f32,
     pub panel: Panel,
     /// Language chosen in the Language menu.
     pub lang: Option<Lang>,
@@ -63,6 +65,7 @@ impl Default for Settings {
             sidebar_visible: true,
             sidebar_w: SIDEBAR_W,
             editor_visible: true,
+            editor_w: crate::ui::editor::PANEL_W,
             panel: Panel::Explorer,
             lang: None,
             recent: Vec::new(),
@@ -145,6 +148,7 @@ impl Settings {
                 "replays_dir" if !value.is_empty() => st.replays_dir = Some(PathBuf::from(value)),
                 "sidebar_visible" => st.sidebar_visible = value != "0",
                 "editor_visible" => st.editor_visible = value != "0",
+                "editor_width" => st.editor_w = value.parse().unwrap_or(crate::ui::editor::PANEL_W),
                 "sidebar_width" => st.sidebar_w = value.parse().unwrap_or(SIDEBAR_W),
                 "panel" => {
                     st.panel = match value {
@@ -171,6 +175,7 @@ impl Settings {
         out += &format!("sidebar_visible={}\n", self.sidebar_visible as u8);
         out += &format!("sidebar_width={:.0}\n", self.sidebar_w);
         out += &format!("editor_visible={}\n", self.editor_visible as u8);
+        out += &format!("editor_width={:.0}\n", self.editor_w);
         out += &format!("panel={}\n", self.panel.key());
         if let Some(st) = &self.study {
             out += &format!("study={}\n", st.display());

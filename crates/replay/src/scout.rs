@@ -8,7 +8,12 @@
 //!   workers sent to the minerals at the start), or else the first building;
 //! - a scout is a right click or a move to the ground, far from the base,
 //!   given to a single selected unit that never produced anything (a town
-//!   hall's right click is its rally point), in the early game.
+//!   hall's right click is its rally point), in the early game. Far is half
+//!   the map's larger side: a worker sent to the natural expansion to build
+//!   is not a scout;
+//! - a second worker sent far later is a second scout (a Protoss sends one
+//!   around 1:30 when the first did not find the enemy at the first place it
+//!   looked). At most two are reported.
 //!
 //! In the early game the only mobile units are workers and Zerg Overlords.
 //! Overlords are left out when the replay shows them: a starting unit that
@@ -42,9 +47,17 @@ pub struct Scouting {
     /// Zerg: a unit moved in the first seconds is the Overlord, even if a
     /// group selection sent it to the minerals with the Drones.
     zerg: bool,
-    /// Frame of the first scout.
-    pub found: Option<u32>,
+    /// Frames the scouts left, at most [`MAX_SCOUTS`], and the units sent.
+    pub found: Vec<u32>,
+    scouts: Vec<u16>,
+    /// Moves to the ground given to a single unit: frame and target, in pixels.
+    pub moves: Vec<(u32, u16, u16)>,
 }
+
+/// Scouts reported per player.
+pub const MAX_SCOUTS: usize = 2;
+/// A second scout leaves before 3:00; later, units sent far are an attack.
+const SECOND_SCOUT_FRAMES: u32 = 3 * 60 * 1000 / 42;
 
 fn u16_at(b: &[u8], i: usize) -> u16 {
     u16::from_le_bytes([b[i], b[i + 1]])
@@ -59,6 +72,11 @@ fn tags(p: &[u8], stride: usize) -> Vec<u16> {
 impl Scouting {
     pub fn new(zerg: bool) -> Self {
         Scouting { zerg, ..Default::default() }
+    }
+
+    /// The player's base, in pixels, once known.
+    pub fn base(&self) -> Option<(u16, u16)> {
+        self.base
     }
 
     /// `far` is the distance, in pixels, beyond which a target counts as far.
@@ -135,11 +153,19 @@ impl Scouting {
             self.not_workers.extend(self.selection.iter().copied());
             return;
         }
-        if self.found.is_some() || !moving || frame > EARLY_FRAMES || self.selection.len() != 1 {
+        if moving && self.selection.len() == 1 && frame <= EARLY_FRAMES {
+            self.moves.push((frame, x, y));
+        }
+        let limit = if self.found.is_empty() { EARLY_FRAMES } else { SECOND_SCOUT_FRAMES };
+        if self.found.len() >= MAX_SCOUTS || !moving || frame > limit || self.selection.len() != 1 {
             return;
         }
         let Some((bx, by)) = self.base else { return };
         let unit = self.selection[0];
+        // A scout sent somewhere else is still the same scout.
+        if self.scouts.contains(&unit) {
+            return;
+        }
         // A starting unit that never mined is the Zerg's first Overlord.
         let overlord = self.starting.contains(&unit) && !self.miners.contains(&unit);
         if overlord || self.producers.contains(&unit) || (self.not_workers.contains(&unit) && (self.zerg || !self.miners.contains(&unit))) {
@@ -148,13 +174,21 @@ impl Scouting {
         let dx = x.abs_diff(bx) as u32;
         let dy = y.abs_diff(by) as u32;
         if dx * dx + dy * dy >= far * far {
-            self.found = Some(frame);
+            self.found.push(frame);
+            self.scouts.push(unit);
         }
     }
 }
 
-/// Distance in pixels beyond which a target counts as far: a quarter of the
-/// map's larger side (map sizes are in 32-pixel tiles).
+/// Distance in pixels beyond which a target counts as far: half the map's
+/// larger side (map sizes are in 32-pixel tiles). A quarter took the worker
+/// sent to build at the natural expansion for a scout.
 pub fn far_distance(map_width: u16, map_height: u16) -> u32 {
+    (map_width.max(map_height).max(64) as u32 * 32) / 2
+}
+
+/// Distance in pixels beyond which a worker has left its main base, to the
+/// natural expansion or further: a quarter of the map's larger side.
+pub fn natural_distance(map_width: u16, map_height: u16) -> u32 {
     (map_width.max(map_height).max(64) as u32 * 32) / 4
 }

@@ -151,6 +151,8 @@ pub enum Hit {
     /// The search box of the Database panel.
     Search,
     Splitter,
+    /// The splitter between the viewer and the build order editor.
+    EditorSplitter,
     Tab(usize),
     TabClose(usize),
     Start(StartItem),
@@ -204,6 +206,8 @@ pub struct Input<'a> {
     pub recent: usize,
     /// The active document shows the build order editor.
     pub editor: bool,
+    /// Width of the build order editor.
+    pub editor_w: f32,
 }
 
 /// Positions of everything outside the viewer.
@@ -219,6 +223,8 @@ pub struct Rects {
     pub details: Option<D2D_RECT_F>,
     pub detail_buttons: Vec<(DetailButton, D2D_RECT_F)>,
     pub splitter: Option<D2D_RECT_F>,
+    /// Where the editor's splitter can be grabbed.
+    pub editor_splitter: Option<D2D_RECT_F>,
     /// Each tab and its close button.
     pub tabs: Vec<(D2D_RECT_F, D2D_RECT_F)>,
     /// Document area: tabs and viewer, or the start page.
@@ -236,6 +242,14 @@ fn contains(r: &D2D_RECT_F, x: f32, y: f32) -> bool {
 }
 
 /// Largest side bar width that leaves the viewer its minimum.
+/// Narrowest build order editor.
+pub const EDITOR_MIN: f32 = 280.0;
+
+/// Widest build order editor for a document area `width` wide: the viewer keeps half its minimum.
+pub fn max_editor(width: f32) -> f32 {
+    (width - VIEWER_MIN / 2.0).max(EDITOR_MIN)
+}
+
 pub fn max_sidebar(width: f32) -> f32 {
     (width - ACTIVITY_W - VIEWER_MIN).max(SIDEBAR_MIN)
 }
@@ -317,8 +331,9 @@ pub fn layout(g: &Gfx, inp: &Input, width: f32, height: f32) -> Rects {
         }
         r.viewer = rect(doc_left, body_top + TABS_H, width, body_bottom);
         if inp.editor {
-            let left = (width - crate::ui::editor::PANEL_W).max(doc_left + VIEWER_MIN / 2.0);
+            let left = (width - inp.editor_w.clamp(EDITOR_MIN, max_editor(width - doc_left))).max(doc_left + VIEWER_MIN / 2.0);
             r.editor = Some(rect(left, body_top + TABS_H, width, body_bottom));
+            r.editor_splitter = Some(rect(left - SPLIT_GRAB / 2.0, body_top + TABS_H, left + SPLIT_GRAB / 2.0, body_bottom));
             r.viewer.right = left;
         }
     }
@@ -360,6 +375,11 @@ pub fn hit(r: &Rects, rows: usize, scroll: f32, x: f32, y: f32) -> Option<Hit> {
         && contains(&s, x, y)
     {
         return Some(Hit::Splitter);
+    }
+    if let Some(s) = r.editor_splitter
+        && contains(&s, x, y)
+    {
+        return Some(Hit::EditorSplitter);
     }
     if let Some(&(b, _)) = r.side_buttons.iter().find(|(_, b)| contains(b, x, y)) {
         return Some(Hit::SideButton(b));
@@ -449,6 +469,7 @@ pub struct State<'a> {
     pub replays_dir: &'a Path,
     pub error: Option<&'a str>,
     pub dragging_splitter: bool,
+    pub dragging_editor_splitter: bool,
     pub mouse: (f32, f32),
     pub status_left: &'a str,
     pub status_right: &'a str,
@@ -517,6 +538,13 @@ pub fn paint(p: &Painter, g: &Gfx, st: &State, width: f32, height: f32) {
             rect(x - if strong { 1.0 } else { 0.5 }, sp.top, x + if strong { 1.0 } else { 0.5 }, sp.bottom),
             rgba(if strong { ACCENT } else { BORDER }, 1.0),
         );
+    }
+    // The editor draws its own border; its splitter only lights up when grabbed or pointed at.
+    if let Some(sp) = r.editor_splitter
+        && (st.dragging_editor_splitter || lit(Hit::EditorSplitter))
+    {
+        let x = (sp.left + sp.right) / 2.0;
+        p.fill(rect(x - 1.0, sp.top, x + 1.0, sp.bottom), rgba(ACCENT, 1.0));
     }
 
     if st.tabs.is_empty() {

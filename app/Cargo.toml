@@ -10,7 +10,6 @@ publish = false
 
 [dependencies]
 replay = { path = "../crates/replay" }
-engine = { path = "../crates/engine" }
 buildorder = { path = "../crates/buildorder" }
 support = { path = "../crates/support" }
 # Decompresses the icon atlas (already a replay dependency).

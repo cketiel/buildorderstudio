@@ -37,6 +37,7 @@ pub fn parse(data: &[u8]) -> replay::Result<BuildOrder> {
                     supply_cap_x2: e.cap_x2,
                     status: e.status,
                     end_frame: e.end_frame,
+                    note: String::new(),
                 })
                 .collect();
             events.sort_by_key(|e| e.frame);

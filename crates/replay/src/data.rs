@@ -307,3 +307,58 @@ pub fn start_supply_cap_x2(race: Race) -> u16 {
         _ => 18,
     }
 }
+
+// --- Timing measured on the game (docs/engine/mechanics/production.md) --------------------------------------
+
+/// A trained unit completes this many frames after its `time` (PRD-CST-006: every trained unit of 25 replays).
+pub const UNIT_FINISH_FRAMES: u32 = 1;
+/// The next order of a production queue starts this many frames after the previous one completes.
+pub const NEXT_IN_QUEUE_FRAMES: u32 = 1;
+/// A Protoss building's warp-in: it completes this many frames after its `time` (PRD-CST-007).
+pub const PROTOSS_WARP_FRAMES: u32 = 71;
+/// A Terran building completes this many frames after its `time`; an add-on, none (PRD-CST-007).
+pub const TERRAN_FINISH_FRAMES: u32 = 2;
+/// Terran add-ons.
+const ADDONS: [u16; 6] = [107, 108, 115, 117, 118, 120];
+
+/// The animation that follows an item's production time, and its length in frames.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Finish {
+    /// Nothing measured after the production time (Zerg morphs, research, add-ons).
+    None,
+    /// A trained unit leaves its building.
+    Unit,
+    /// A Protoss building warps in.
+    WarpIn,
+    /// A Terran building's construction ends.
+    Construction,
+}
+
+impl Finish {
+    pub fn frames(self) -> u32 {
+        match self {
+            Finish::None => 0,
+            Finish::Unit => UNIT_FINISH_FRAMES,
+            Finish::WarpIn => PROTOSS_WARP_FRAMES,
+            Finish::Construction => TERRAN_FINISH_FRAMES,
+        }
+    }
+}
+
+/// What follows the production time of a unit or building. A Zerg unit morphed from a Larva is not a
+/// trained unit: its egg is not measured yet.
+pub fn finish(id: u16) -> Finish {
+    let Some(d) = unit(id) else { return Finish::None };
+    match (d.kind, d.race) {
+        (Kind::Unit, Race::Zerg) => Finish::None,
+        (Kind::Unit, _) => Finish::Unit,
+        (Kind::Building, Race::Protoss) => Finish::WarpIn,
+        (Kind::Building, Race::Terran) if !ADDONS.contains(&id) => Finish::Construction,
+        _ => Finish::None,
+    }
+}
+
+/// Frames from the start of a unit or building to its completion: its `time` and what follows it.
+pub fn total_time(id: u16) -> u32 {
+    unit(id).map_or(0, |d| d.time as u32 + finish(id).frames())
+}

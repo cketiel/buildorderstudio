@@ -37,7 +37,7 @@ const TOWN_HALLS: [u16; 5] = [106, 131, 154, 132, 133];
 fn cost(item: Item, level: u8) -> (u32, u32, u16, u32) {
     match item {
         Item::Unit(id) | Item::Building(id) => {
-            data::unit(id).map_or((0, 0, 0, 0), |d| (d.minerals as u32, d.gas as u32, d.supply_x2, d.time as u32))
+            data::unit(id).map_or((0, 0, 0, 0), |d| (d.minerals as u32, d.gas as u32, d.supply_x2, data::total_time(id)))
         }
         Item::Tech(id) => data::tech(id).map_or((0, 0, 0, 0), |d| (d.cost as u32, d.cost as u32, 0, d.time as u32)),
         Item::Upgrade(id) => data::upgrade(id).map_or((0, 0, 0, 0), |d| {
@@ -341,7 +341,7 @@ impl Sim {
         }
         self.supply_x2 += delta;
         if let Some(by) = made_by {
-            self.busy.push((by, at + time));
+            self.busy.push((by, at + time + data::NEXT_IN_QUEUE_FRAMES));
         }
         if let Item::Unit(id) | Item::Building(id) = st.item {
             if id == data::worker(self.race) {
@@ -422,6 +422,7 @@ mod tests {
         let steps = [wait, step(Item::Unit(64)), step(Item::Unit(64))];
         let f = frames(&steps, Race::Protoss);
         let probe = data::unit(64).map_or(0, |d| d.time as u32);
+        let probe = probe + data::UNIT_FINISH_FRAMES + data::NEXT_IN_QUEUE_FRAMES;
         assert!(f[1] >= f[0] + probe && f[2] >= f[1] + probe, "{f:?}");
     }
 }

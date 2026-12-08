@@ -191,6 +191,8 @@ pub enum Drag {
     EditorThumb(f32, f32),
     /// The splitter: initial pointer x and side bar width.
     Splitter(f32, f32),
+    /// The editor's splitter: initial pointer x and editor width.
+    EditorSplitter(f32, f32),
     /// A step of a build order (its event), from a pointer position along the
     /// timeline; it moves once the pointer has gone a few pixels.
     Step(usize, f32),
@@ -429,7 +431,7 @@ impl App {
             let r = if kind == Kind::BuildOrder {
                 read_bo(&bytes).map(|f| (f.to_build_order(), Some(f)))
             } else {
-                engine::build_order::parse(&bytes).map(|bo| (bo, None)).map_err(|e| s::parse_error(&e))
+                replay::parse(&bytes).map(|bo| (bo, None)).map_err(|e| s::parse_error(&e))
             };
             elapsed = t.elapsed().as_secs_f64() * 1000.0;
             r
@@ -652,10 +654,7 @@ impl App {
                 Err(message) => Details::Error { name, message },
             },
             Kind::Replay => {
-                match std::fs::read(path)
-                    .map_err(|e| s::read_error(&e))
-                    .and_then(|b| engine::build_order::parse(&b).map_err(|e| s::parse_error(&e)))
-                {
+                match std::fs::read(path).map_err(|e| s::read_error(&e)).and_then(|b| replay::parse(&b).map_err(|e| s::parse_error(&e))) {
                     Ok(bo) => {
                         let matchup = bo.players.iter().map(|p| p.player.race.letter().to_string()).collect::<Vec<_>>().join("v");
                         Details::File {
@@ -801,6 +800,7 @@ impl App {
             tabs: &tabs,
             recent: self.settings.recent.len(),
             editor: self.editor_shown(),
+            editor_w: self.settings.editor_w,
         };
         self.shell = shell::layout(&self.gfx, &input, w, h);
         self.layout_dialog();
@@ -1320,6 +1320,7 @@ impl App {
             replays_dir: self.explorer.root(),
             error: self.error.as_deref(),
             dragging_splitter: matches!(self.drag, Some(Drag::Splitter(..))),
+            dragging_editor_splitter: matches!(self.drag, Some(Drag::EditorSplitter(..))),
             mouse: self.mouse,
             status_left: &left,
             status_right: &right,
@@ -1478,6 +1479,13 @@ impl App {
             Some(Drag::Splitter(x0, w0)) => {
                 let (w, _) = self.logical_size();
                 self.settings.sidebar_w = (w0 + x - x0).clamp(shell::SIDEBAR_MIN, shell::max_sidebar(w));
+                self.relayout();
+                return;
+            }
+            Some(Drag::EditorSplitter(x0, w0)) => {
+                let (w, _) = self.logical_size();
+                // Dragging left widens the editor.
+                self.settings.editor_w = (w0 - (x - x0)).clamp(shell::EDITOR_MIN, shell::max_editor(w));
                 self.relayout();
                 return;
             }
@@ -1674,6 +1682,7 @@ impl App {
                 }
             }
             Hit::Splitter => self.start_drag(Drag::Splitter(self.mouse.0, self.settings.sidebar_w)),
+            Hit::EditorSplitter => self.start_drag(Drag::EditorSplitter(self.mouse.0, self.settings.editor_w)),
             Hit::Tab(i) => self.activate(i),
             Hit::TabClose(i) => return self.request_close(i),
             Hit::Start(StartItem::NewBuildOrder) => self.open_players_dialog(false, None),
@@ -1756,7 +1765,7 @@ impl App {
             if let (Drag::Step(..), Some(drop)) = (d, self.drop.take()) {
                 self.drop_step(drop.event, drop.frame);
             }
-            if matches!(d, Drag::Splitter(..)) {
+            if matches!(d, Drag::Splitter(..) | Drag::EditorSplitter(..)) {
                 self.settings.save();
             }
             self.update_hover();

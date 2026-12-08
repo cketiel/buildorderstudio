@@ -77,7 +77,8 @@ está en la [hoja de ruta](#hoja-de-ruta).
   en una píldora discontinua, en un lugar propio para no tapar ninguna tarjeta, unido a su momento en el
   eje con una línea discontinua. En papel la hora ocupa el lugar del suministro entre reglas
   discontinuas. En el editor es la última casilla de la paleta Unidades, y se mueve, edita y borra como
-  cualquier paso. Ver → Mostrar exploración.
+  cualquier paso. Ver → Mostrar exploración. Se marca un segundo explorador cuando el primero no
+  encontró al enemigo; el obrero que va a la natural no cuenta como explorador.
 - Las marcas de cola nombran la unidad («#9 Zealot en cola 2:10»), en el Nexus y en los Gateways, y el
   clic de un edificio da su frame («clic 1:18 (1882)»).
 - **Edificios perdidos**: un edificio colocado otra vez en el mismo sitio indica que el primero fue

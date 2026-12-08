@@ -861,12 +861,29 @@ impl BoFile {
     /// This side's steps as the viewer's events of one player.
     fn player_build(&self, slot: u8, name: &str) -> PlayerBuild {
         let race = self.race();
+        let worker = data::worker(race);
+        let mut last_worker_done: Option<u32> = None;
         let events: Vec<Event> = self
             .steps
             .iter()
-            .map(|s| Event {
+            .map(|s| {
+                // A worker that starts right after the previous one was queued
+                // when half of that one's time remained.
+                let mut order_frame = s.frame;
+                if s.item == Item::Unit(worker) && race != Race::Zerg {
+                    let half = build_time(s.item, 0) / 2;
+                    if let Some(done) = last_worker_done
+                        && s.frame <= done + data::NEXT_IN_QUEUE_FRAMES + 2
+                    {
+                        order_frame = s.frame.saturating_sub(half);
+                    }
+                    last_worker_done = Some(s.frame + build_time(s.item, 0));
+                }
+                (s, order_frame)
+            })
+            .map(|(s, order_frame)| Event {
                 frame: s.frame,
-                order_frame: s.frame,
+                order_frame,
                 slot: 0,
                 done_frame: s.frame + build_time(s.item, s.level),
                 item: s.item,
@@ -876,6 +893,7 @@ impl BoFile {
                 supply_cap_x2: s.cap_x2,
                 status: s.status,
                 end_frame: s.end_frame,
+                note: s.note.clone(),
             })
             .collect();
         let player = Player {
@@ -981,7 +999,10 @@ pub fn parse_clock(text: &str) -> Option<u32> {
         }
         secs = secs * 60.0 + v;
     }
-    Some((secs * 1000.0 / replay::build_order::MS_PER_FRAME as f64).round() as u32)
+    // The first frame whose clock reads the time written: 0:15 is frame 358 (15.036 s), not 357 (14.994 s),
+    // which `clock` would show as 0:14.
+    let frames = secs * 1000.0 / replay::build_order::MS_PER_FRAME as f64;
+    Some((frames - 1e-9).ceil().max(0.0) as u32)
 }
 
 /// "m:ss" of a frame.
@@ -1167,7 +1188,7 @@ fn item_race(item: Item) -> Option<Race> {
 /// Production time of an item, in frames.
 pub fn build_time(item: Item, level: u8) -> u32 {
     (match item {
-        Item::Unit(id) | Item::Building(id) => data::unit(id).map_or(0, |d| d.time),
+        Item::Unit(id) | Item::Building(id) => return data::total_time(id),
         Item::Tech(id) => data::tech(id).map_or(0, |d| d.time),
         Item::Upgrade(id) => data::upgrade(id).map_or(0, |d| d.time_at(level)),
         Item::Scout => 0,
@@ -1433,7 +1454,7 @@ opponent-color = red
         let mut checked = 0;
         for entry in std::fs::read_dir(dir).into_iter().flatten().flatten().take(20) {
             let Ok(bytes) = std::fs::read(entry.path()) else { continue };
-            let Ok(bo) = engine::build_order::parse(&bytes) else { continue };
+            let Ok(bo) = replay::parse(&bytes) else { continue };
             for i in 0..bo.players.len() {
                 let f = BoFile::from_replay(&bo, i, "x.rep");
                 let back = BoFile::parse(&f.to_text()).unwrap();
@@ -1480,7 +1501,7 @@ opponent-color = red
 
     #[test]
     fn clocks_read_back() {
-        assert_eq!(parse_clock("0:50"), Some(1190));
+        assert_eq!(parse_clock("0:50"), Some(1191));
         assert_eq!(parse_clock(&clock(2941)), Some(2929));
         assert_eq!(parse_clock("1:05.5"), Some(1560));
         assert_eq!(parse_clock("90"), Some(2143));

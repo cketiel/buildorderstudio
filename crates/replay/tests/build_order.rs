@@ -71,6 +71,7 @@ fn krasnov_opening() {
 }
 
 /// Krasnov sends a Probe to scout at frame 1659 (1:09.7); El_Probe at 1:20.
+/// Krasnov sends a second Probe at 1:59.
 #[test]
 fn krasnov_scouts() {
     let Ok(data) = std::fs::read(format!("{CORPUS}/scr121_1v1_pvp_reference_krasnov.rep")) else { return };
@@ -79,6 +80,7 @@ fn krasnov_scouts() {
     let scouts = |p: &replay::build_order::PlayerBuild| -> Vec<u32> {
         p.events.iter().filter(|e| e.item == replay::build_order::Item::Scout).map(|e| e.frame).collect()
     };
-    assert_eq!(scouts(krasnov), vec![1659]);
-    assert!(bo.players.iter().all(|p| scouts(p).len() == 1));
+    // The first scout, then a second one at 1:59.
+    assert_eq!(scouts(krasnov), vec![1659, 2843]);
+    assert!(bo.players.iter().all(|p| (1..=2).contains(&scouts(p).len())));
 }

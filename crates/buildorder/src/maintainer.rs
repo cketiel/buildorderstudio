@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 /// Keys whose value is the id of another build order.
-const LINK_KEYS: [&str; 3] = ["counters", "counters-soft", "parent"];
+const LINK_KEYS: [&str; 4] = ["counters", "counters-soft", "main-vs", "parent"];
 
 fn bo_files(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else { return };
@@ -60,7 +60,7 @@ pub fn rename_id(root: &Path, old: &str, new: &str) -> Result<Vec<String>, Strin
                 if !in_header {
                     return line.to_owned();
                 }
-                let keys: &[&str] = if *path == source { &["id", "counters", "counters-soft", "parent"] } else { &LINK_KEYS };
+                let keys: &[&str] = if *path == source { &["id", "counters", "counters-soft", "main-vs", "parent"] } else { &LINK_KEYS };
                 match relink(line, keys, old, new) {
                     Some(l) => {
                         touched = true;

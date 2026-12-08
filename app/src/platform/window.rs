@@ -945,7 +945,8 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
             }
             WM_SETCURSOR if (lparam.0 & 0xffff) as u32 == HTCLIENT => {
                 let cursor = with_app(|app| {
-                    let splitter = matches!(app.drag, Some(crate::app::Drag::Splitter(..))) || app.shell_hover == Some(Hit::Splitter);
+                    let splitter = matches!(app.drag, Some(crate::app::Drag::Splitter(..) | crate::app::Drag::EditorSplitter(..)))
+                        || matches!(app.shell_hover, Some(Hit::Splitter | Hit::EditorSplitter));
                     let hand = matches!(app.hover, Hover::Button(_))
                         || matches!(app.shell_hover, Some(Hit::Start(_) | Hit::Recent(_) | Hit::Details(_)));
                     if splitter {

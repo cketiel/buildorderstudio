@@ -408,6 +408,7 @@ pub fn availability(race: Race, events: &[Event], item: Item, level: u8, time: u
             supply_cap_x2: 0,
             status: Status::Ok,
             end_frame: None,
+            note: String::new(),
         });
         let last = v.len() - 1;
         check(race, &v).into_iter().find(|p| p.event == last).map(|p| p.missing)
@@ -440,6 +441,7 @@ mod tests {
             supply_cap_x2: 0,
             status: Status::Ok,
             end_frame: None,
+            note: String::new(),
         }
     }
 

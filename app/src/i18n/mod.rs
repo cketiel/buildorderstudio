@@ -436,6 +436,7 @@ pub struct Catalog {
     pub editor_step_none: &'static str,
     pub editor_step_hint: &'static str,
     pub editor_time: &'static str,
+    pub editor_frame: &'static str,
     pub editor_supply: &'static str,
     pub editor_note: &'static str,
     pub editor_delete: &'static str,
@@ -447,6 +448,11 @@ pub struct Catalog {
     pub group_research: &'static str,
     /// Notice for a time that does not read.
     pub editor_bad_time: &'static str,
+    pub editor_bad_frame: &'static str,
+    pub item_time: &'static str,
+    pub anim_warp: &'static str,
+    pub anim_construct: &'static str,
+    pub anim_unit: &'static str,
     /// Viewer of a build order with no steps yet.
     pub bo_empty: &'static str,
     /// Editor banner of a .bo saved from a replay and untouched.
@@ -638,6 +644,7 @@ pub struct Catalog {
     pub key_counters: &'static str,
     /// Label of what it beats with an edge.
     pub key_counters_soft: &'static str,
+    pub key_main_vs: &'static str,
     /// Notice for a value the database rejects. {0} = key, {1} = what it accepts.
     pub editor_bad_key: &'static str,
     /// Label of what beats the build order (worked out, read-only).
@@ -1117,6 +1124,7 @@ mod tests {
             ("editor_step_none", c.editor_step_none),
             ("editor_step_hint", c.editor_step_hint),
             ("editor_time", c.editor_time),
+            ("editor_frame", c.editor_frame),
             ("editor_supply", c.editor_supply),
             ("editor_note", c.editor_note),
             ("editor_delete", c.editor_delete),
@@ -1126,6 +1134,11 @@ mod tests {
             ("group_buildings", c.group_buildings),
             ("group_research", c.group_research),
             ("editor_bad_time", c.editor_bad_time),
+            ("editor_bad_frame", c.editor_bad_frame),
+            ("item_time", c.item_time),
+            ("anim_warp", c.anim_warp),
+            ("anim_construct", c.anim_construct),
+            ("anim_unit", c.anim_unit),
             ("bo_empty", c.bo_empty),
             ("origin_replay", c.origin_replay),
             ("origin_edited", c.origin_edited),
@@ -1221,6 +1234,7 @@ mod tests {
             ("key_alias", c.key_alias),
             ("key_counters", c.key_counters),
             ("key_counters_soft", c.key_counters_soft),
+            ("key_main_vs", c.key_main_vs),
             ("editor_bad_key", c.editor_bad_key),
             ("key_weak_vs", c.key_weak_vs),
             ("weak_unknown", c.weak_unknown),

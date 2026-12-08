@@ -56,6 +56,8 @@ alias = 투해처리 뮤탈               names in other languages or communitie
 type = economic                  aggressive | economic | balanced | cheese | all-in
 counters = tvz-1-rax-fe          builds this one beats (hard), any number
 counters-soft = …
+main-vs = zvp-overpool            the opponent's build order the main line answers; the variations
+                                 answer the others
 countered-by = tvz-bbs
 source = BuildOrderBase                always Build Order Studio: every text is our own
 ```

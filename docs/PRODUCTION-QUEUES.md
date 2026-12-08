@@ -32,7 +32,7 @@ Detection in a replay: the commands carry selections (unit tags), hotkey groups 
 
 - Scouting counts only from 0:10: earlier ground moves are the first Overlord or a rally point, and those units are left out afterwards.
 - Zerg: a starting unit moved in the first 10 seconds is the Overlord, even when a group selection sent it to the minerals with the Drones. A larva morphed into anything but a Drone is left out.
-- Only the first scout per player, before 6:00. Far means a quarter of the map's larger side from the base.
+- At most two scouts per player, each a different unit: the first before 6:00, the second before 3:00 (later, units sent far are an attack). Far means half the map's larger side from the base: a worker sent to the natural expansion to build is not a scout. The second scout is the one a Protoss sends around 1:30 when the first did not find the enemy at the first place it looked.
 - It is a step of its own (`Item::Scout`, `Scouting` in `.bo` files): the editor adds, moves and deletes it like any step.
 
 Display: no card. A dashed line from the axis with the worker in a dashed circle and a dashed pill "Scout · 1:10". On paper: the time takes the supply's place between dashed rules, an arrow ⇢ replaces the dash, the name in italics.

@@ -42,7 +42,7 @@ const CELL_RESEARCH: f32 = 40.0;
 /// Height of the warnings under the step card (two lines).
 const WARN_H: f32 = 36.0;
 /// The selected step's card: its height, the big icon and the labels of its fields.
-const CARD_H: f32 = 34.0 + 3.0 * (ROW_H + 4.0) + 14.0;
+const CARD_H: f32 = 34.0 + 4.0 * (ROW_H + 4.0) + 14.0;
 const CARD_ICON: f32 = 92.0;
 const CARD_LABEL_W: f32 = 66.0;
 /// Height of the selected step's part (card, warnings, buttons).
@@ -50,7 +50,7 @@ const STEP_H: f32 = CARD_H + 8.0 + WARN_H + 40.0;
 /// Width of the panel's scroll bar.
 const SCROLL_W: f32 = 8.0;
 /// Height of the box that explains the palette item pointed at.
-const STATUS_H: f32 = 74.0;
+const STATUS_H: f32 = 104.0;
 /// Height of a suggested id under a field.
 const SUGGEST_H: f32 = 24.0;
 /// Most ids suggested at once.
@@ -66,6 +66,8 @@ pub enum Field {
     Tags,
     Notes,
     Time,
+    /// The step's frame: the exact value behind the time.
+    Frame,
     Supply,
     Note,
     /// A key of the database format, kept as written in the file
@@ -75,8 +77,21 @@ pub enum Field {
 
 /// Keys of the database format shown as fields, in order. The credits
 /// (`contributor`) are shown read-only at the end of the Properties tab.
-pub const DB_KEYS: [&str; 12] =
-    ["id", "type", "difficulty", "era", "alias", "counters", "counters-soft", "map-strong", "map-weak", "checkpoint", "scout", "reference"];
+pub const DB_KEYS: [&str; 13] = [
+    "id",
+    "type",
+    "difficulty",
+    "era",
+    "alias",
+    "counters",
+    "counters-soft",
+    "main-vs",
+    "map-strong",
+    "map-weak",
+    "checkpoint",
+    "scout",
+    "reference",
+];
 
 /// What separates several values of a key in its field: a semicolon for
 /// keys whose values are sentences (they hold commas), a comma otherwise.
@@ -163,7 +178,9 @@ pub fn key_problem(key: &str, text: &str) -> Option<String> {
             && v[4..].split('-').all(|p| !p.is_empty() && p.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()))
     };
     match key {
-        "id" | "counters" | "counters-soft" => text.split(',').map(str::trim).find(|v| !is_id(v)).map(|v| format!("{v}: zvt-2-hatch-muta")),
+        "id" | "counters" | "counters-soft" | "main-vs" => {
+            text.split(',').map(str::trim).find(|v| !is_id(v)).map(|v| format!("{v}: zvt-2-hatch-muta"))
+        }
         "checkpoint" | "scout" => {
             text.split(';').map(str::trim).filter(|v| !v.is_empty()).find(|v| !is_timed(v)).map(|v| format!("{v}: 3:30 | …"))
         }
@@ -441,6 +458,7 @@ pub fn value(f: &BoFile, side: &BoFile, step: Option<usize>, field: Field) -> St
         Field::Tags => f.tags.clone(),
         Field::Notes => f.notes.replace('\n', " "),
         Field::Time => st.map_or(String::new(), |s| bo::clock(s.frame)),
+        Field::Frame => st.map_or(String::new(), |s| s.frame.to_string()),
         Field::Supply => st.map_or(String::new(), |s| bo::supply_text(s.supply_x2, s.cap_x2)),
         Field::Note => st.map_or(String::new(), |s| s.note.clone()),
         Field::Key(k) => f.values(k).collect::<Vec<_>>().join(&format!("{} ", key_separator(k))),
@@ -618,7 +636,7 @@ fn layout_steps(
             r.step_card = Some((st.item, s::item_label(st.item, st.level), item_kind(st.item).to_owned(), card));
             let fx0 = x0 + 10.0 + CARD_ICON + 12.0 + CARD_LABEL_W;
             let mut fy = y + 40.0;
-            for field in [Field::Time, Field::Supply, Field::Note] {
+            for field in [Field::Time, Field::Frame, Field::Supply, Field::Note] {
                 r.hits.push((Hit::Field(field), rect(fx0, fy, x1 - 10.0, fy + ROW_H - 4.0)));
                 fy += ROW_H + 4.0;
             }
@@ -705,6 +723,7 @@ fn label(field: Field) -> &'static str {
         Field::Tags => t.editor_tags,
         Field::Notes => t.editor_notes,
         Field::Time => t.editor_time,
+        Field::Frame => t.editor_frame,
         Field::Supply => t.editor_supply,
         Field::Note => t.editor_note,
         Field::Key("id") => "id",
@@ -714,6 +733,7 @@ fn label(field: Field) -> &'static str {
         Field::Key("alias") => t.key_alias,
         Field::Key("counters") => t.key_counters,
         Field::Key("counters-soft") => t.key_counters_soft,
+        Field::Key("main-vs") => t.key_main_vs,
         Field::Key("map-strong") => t.key_map_strong,
         Field::Key("map-weak") => t.key_map_weak,
         Field::Key("checkpoint") => t.key_checkpoint,
@@ -731,7 +751,7 @@ fn placeholder(field: Field) -> Option<&'static str> {
         Field::Tags => t.hint_tags,
         Field::Notes => t.hint_notes,
         Field::Key("alias") => t.hint_alias,
-        Field::Key("counters") | Field::Key("counters-soft") => t.hint_counters,
+        Field::Key("counters") | Field::Key("counters-soft") | Field::Key("main-vs") => t.hint_counters,
         Field::Key("map-strong") | Field::Key("map-weak") => t.hint_maps,
         Field::Key("checkpoint") => t.hint_checkpoint,
         Field::Key("scout") => t.hint_scout,
@@ -988,6 +1008,11 @@ fn paint_status(p: &Painter, g: &Gfx, r: &Rects, b: D2D_RECT_F, hover: Option<Hi
     };
     let Some(&(_, a)) = r.ctx.avail.iter().find(|(i, _)| *i == item) else { return };
     let (why, how) = s::availability(&s::item_label(item, 0), a, &bo::clock(r.ctx.at));
+    let how = format!(
+        "{how}
+{}",
+        time_line(item)
+    );
     let color = match a {
         Availability::Ready => r.ctx.tint,
         Availability::Wait { .. } => WARNING,
@@ -996,6 +1021,31 @@ fn paint_status(p: &Painter, g: &Gfx, r: &Rects, b: D2D_RECT_F, hover: Option<Hi
     p.fill_round(rect(b.left, b.top, b.left + 3.0, b.bottom), 1.5, rgba(color, 0.9));
     crate::ui::shell::paint_wrapped_in(p, g, &why, rect(inner.left, inner.top, inner.right, inner.top + 38.0), &fonts.small, TEXT);
     crate::ui::shell::paint_wrapped_in(p, g, &how, rect(inner.left, inner.top + 38.0, inner.right, inner.bottom), &fonts.small, MUTED);
+}
+
+/// How long an item takes and the animation added at its end, if any.
+fn time_line(item: Item) -> String {
+    let t = s::tr();
+    let base = match item {
+        Item::Unit(id) | Item::Building(id) => replay::data::unit(id).map_or(0, |d| d.time as u32),
+        _ => bo::build_time(item, 0),
+    };
+    let mut line = t.item_time.replace("{s}", &format!("{:.1}", base as f64 * 0.042)).replace("{f}", &base.to_string());
+    if let Item::Unit(id) | Item::Building(id) = item {
+        use replay::data::Finish;
+        let fin = replay::data::finish(id);
+        let text = match fin {
+            Finish::WarpIn => Some(t.anim_warp),
+            Finish::Construction => Some(t.anim_construct),
+            Finish::Unit => Some(t.anim_unit),
+            Finish::None => None,
+        };
+        if let Some(text) = text {
+            line.push_str(" · ");
+            line.push_str(&text.replace("{f}", &fin.frames().to_string()));
+        }
+    }
+    line
 }
 
 /// Draws a text field: its label, its box, and the text with the caret and
@@ -1013,7 +1063,7 @@ fn paint_field(
     hovered: bool,
 ) {
     let fonts = &g.fonts;
-    let lw = if matches!(field, Field::Time | Field::Supply | Field::Note) { CARD_LABEL_W } else { LABEL_W };
+    let lw = if matches!(field, Field::Time | Field::Frame | Field::Supply | Field::Note) { CARD_LABEL_W } else { LABEL_W };
     p.text(label(field), &fonts.small, rect(b.left - lw, b.top + 4.0, b.left - 6.0, b.bottom), rgba(MUTED, 1.0));
     let editing = ed.focus == Some(field);
     let choice = matches!(field, Field::Key(k) if key_choices(k).is_some());
@@ -1096,7 +1146,7 @@ impl Editor {
             self.pick = self.suggestions.iter().position(|(v, _)| *v == self.text.trim()).unwrap_or(0);
             return;
         }
-        if !matches!(k, "id" | "counters" | "counters-soft") {
+        if !matches!(k, "id" | "counters" | "counters-soft" | "main-vs") {
             return;
         }
         let typed: Vec<&str> = self.text.split(',').map(str::trim).collect();
@@ -1233,11 +1283,11 @@ impl Editor {
 
 /// The field after another one, in the panel's order (Tab).
 pub fn next_field(field: Field, has_step: bool) -> Option<Field> {
-    let order = if matches!(field, Field::Time | Field::Supply | Field::Note) {
+    let order = if matches!(field, Field::Time | Field::Frame | Field::Supply | Field::Note) {
         if !has_step {
             return None;
         }
-        vec![Field::Time, Field::Supply, Field::Note]
+        vec![Field::Time, Field::Frame, Field::Supply, Field::Note]
     } else {
         let mut order = vec![Field::Title, Field::Matchup, Field::Tags, Field::Notes];
         order.extend(DB_KEYS.map(Field::Key));
@@ -1327,7 +1377,8 @@ mod tests {
         assert_eq!(next_field(Field::Notes, false), Some(Field::Key("id")));
         // Tab stays in its tab: the properties end at the last key, the step's fields at the note.
         assert_eq!(next_field(Field::Key("reference"), true), None);
-        assert_eq!(next_field(Field::Time, true), Some(Field::Supply));
+        assert_eq!(next_field(Field::Time, true), Some(Field::Frame));
+        assert_eq!(next_field(Field::Frame, true), Some(Field::Supply));
         assert_eq!(next_field(Field::Note, true), None);
     }
 

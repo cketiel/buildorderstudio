@@ -661,6 +661,27 @@ impl App {
     pub fn commit_field(&mut self) -> bool {
         let Some(field) = self.editor.focus else { return true };
         let text = self.editor.text.trim().to_owned();
+        if field == Field::Frame {
+            let Some(frame) = text.parse::<u32>().ok() else {
+                self.editor.invalid = true;
+                self.set_notice(s::tr().editor_bad_frame.to_owned());
+                return false;
+            };
+            self.editor.end();
+            // The time field follows: it is worked out from the frame.
+            let unchanged = self
+                .bo_doc()
+                .and_then(|d| Some((edited_side(d)?, d.selected?)))
+                .is_some_and(|(f, i)| f.steps.get(i).is_some_and(|st| st.frame == frame));
+            if !unchanged {
+                self.edit_side(true, |f, sel| {
+                    if let Some(i) = sel.filter(|&i| i < f.steps.len()) {
+                        *sel = Some(f.move_step(i, frame));
+                    }
+                });
+            }
+            return true;
+        }
         if field == Field::Time {
             let Some(frame) = bo::parse_clock(&text) else {
                 self.editor.invalid = true;
@@ -749,7 +770,7 @@ impl App {
                 let values: Vec<&str> = values.into_iter().filter(|v| !v.is_empty()).collect();
                 f.set_values(k, &values);
             }
-            Field::Time | Field::Supply | Field::Note => {}
+            Field::Time | Field::Frame | Field::Supply | Field::Note => {}
         });
         true
     }
@@ -764,7 +785,7 @@ impl App {
             self.editor.update_suggestions("");
             self.layout_editor();
         }
-        if matches!(field, Field::Key("id" | "counters" | "counters-soft")) {
+        if matches!(field, Field::Key("id" | "counters" | "counters-soft" | "main-vs")) {
             self.load_db_copy();
             self.editor.candidates = self
                 .library

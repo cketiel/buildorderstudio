@@ -9,6 +9,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Steps editor: each step's time and frame can both be edited; changing one updates the other.
+- The step tooltip ends with the step's note.
+- The editor panel's divider can be dragged to change its width.
+- Scouting: a second scout is detected when the first did not find the enemy (within 3:00), and a
+  scout must go at least half of the map away, so the worker sent to the natural is not one.
+- Worker timing: units complete 1 frame after their time, the next order of a queue starts 1 frame
+  later, Protoss buildings add the 71-frame warp-in and Terran ones 2 frames; a queued worker enters
+  the queue when half of the previous one's time remains; the worker sent to the natural walks 8 s.
+- The palette's availability box shows each item's build time and its end animation.
+- The `main-vs` key names the build the main line is played against.
+
 - The game engine specification in [docs/engine](docs/engine/README.md): its principles, glossary, the
   catalogue of the game's data files, how requirements are written and traced, validation and sources.
 - Why the simulator is needed, the infrastructure it stands on, and the limits of the current model:
@@ -39,6 +50,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes every crate and module.
 - Replays are now analysed by the engine. Build orders keep the same times in the early game; income,
   unit tags and deaths follow the game more closely as the game goes on.
+
+### Fixed
+
+- Typing 0:15 in the steps editor no longer turns into 0:14.
 
 ## [0.2.0] - 2026-12-06
 

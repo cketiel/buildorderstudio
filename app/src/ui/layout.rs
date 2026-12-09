@@ -453,6 +453,12 @@ pub fn ordinals(doc: &BuildOrder) -> Vec<Vec<u16>> {
             pb.events
                 .iter()
                 .map(|e| match key(e.item) {
+                    // Scouts are numbered in order, even a single one.
+                    _ if e.item == Item::Scout => {
+                        let n = seen.entry(u16::MAX).or_insert(0);
+                        *n += 1;
+                        *n
+                    }
                     Some(id) if matches!(e.status, Status::Ok | Status::Lost) => {
                         let n = seen.entry(id).or_insert_with(|| initial(id));
                         *n += 1;
@@ -513,6 +519,8 @@ fn build_common(doc: &BuildOrder, o: &Options, players: &[usize], width: f32, he
     let horizontal = o.orientation == Orientation::Horizontal;
     let sides: Vec<(usize, Side)> = match players {
         [a] => vec![(*a, Side::Second)],
+        // A line shown for reference (the opponent's) goes on the left.
+        [a, b] if doc.players[*b].reference => vec![(*b, Side::First), (*a, Side::Second)],
         [a, b] => vec![(*a, Side::First), (*b, Side::Second)],
         _ => Vec::new(),
     };

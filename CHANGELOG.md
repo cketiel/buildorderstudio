@@ -7,8 +7,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-08
+
 ### Added
 
+- Player colours: the game's 16 colours, chosen from the colour dot of each player in the Steps tab.
+  The Steps tab lists every player of the view, the read-only opponent line included.
+- Race icons take the player's colour everywhere and name the race when pointed at.
+- Printing from the File menu; printing the main line offers its variations too, and only the
+  chosen players are printed. The printed page shows the app's icon by its name.
+- Dialog titles and buttons carry their icon; new About and Keyboard shortcuts windows, and the
+  unsaved-changes question is now a window of the app (Yes, No, Cancel).
+- Research and upgrade icons are yellow and a little smaller, as in the game; an upgrade's level is
+  shown on its badge (always, also level 1) instead of in its name.
+- The Steps tab uses the sprites in the player's colour.
 - Steps editor: each step's time and frame can both be edited; changing one updates the other.
 - The step tooltip ends with the step's note.
 - The editor panel's divider can be dragged to change its width.
@@ -18,8 +30,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   later, Protoss buildings add the 71-frame warp-in and Terran ones 2 frames; a queued worker enters
   the queue when half of the previous one's time remains; the worker sent to the natural walks 8 s.
 - The palette's availability box shows each item's build time and its end animation.
-- The `main-vs` key names the build the main line is played against.
-
+- The `main-vs` key names the build the main line is played against; the viewer shows that build
+  order, read from the database, on the left in red.
+- A variation's opponent can be written as the id of a database build order (`id = zvp-9-pool`);
+  it is shown on the left, in red, and cannot be edited there.
+- Variations: the shared steps are faded, a line from the axis marks where the variation's own steps
+  begin, and the player is named "Variation 1 (vs 9 Pool)". Branch badges sit between the last
+  shared step and the next one.
+- Scout cards are numbered (1, 2).
+- Unit and building cards show the game's HD sprite in the player's colour.
+- Races are shown by their worker's icon, with the race's name on hover.
+- The step tooltip's duration matches the Steps tab, with its frames.
 - The game engine specification in [docs/engine](docs/engine/README.md): its principles, glossary, the
   catalogue of the game's data files, how requirements are written and traced, validation and sources.
 - Why the simulator is needed, the infrastructure it stands on, and the limits of the current model:
@@ -43,6 +64,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Collaborator commands (proposals, GitHub sign-in, keys) and Print preview are disabled for now; the
+  Database panel no longer shows the buttons to add to the study or suggest to the official database.
+- Menu commands are disabled when they cannot apply (nothing open, or a read-only reference line).
 - The code is organised in crates with one responsibility each: `replay` (the replay reader, formerly
   `rep-core`), `buildorder` (build order files, studies, databases and replay analysis) and `support`
   (zip, SHA-256, JSON, text merge, message templates). The application is split into `platform`, `ui`,
@@ -54,6 +78,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - Typing 0:15 in the steps editor no longer turns into 0:14.
+- Printing printed the wrong player when an opponent line was shown; it now prints what was chosen.
+- Selecting a step of the opponent's line no longer shows the other race's items in the editor.
+- The right panel's divider can be dragged.
 
 ## [0.2.0] - 2026-12-06
 
@@ -304,6 +331,7 @@ First version.
 - Selecting a replay no longer opens it: it shows its details, and opens on request.
 - The toolbar buttons no longer show their shortcut letter; the menus do.
 
-[Unreleased]: https://github.com/cketiel/buildorderstudio/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/cketiel/buildorderstudio/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/cketiel/buildorderstudio/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/cketiel/buildorderstudio/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/cketiel/buildorderstudio/releases/tag/v0.1.0

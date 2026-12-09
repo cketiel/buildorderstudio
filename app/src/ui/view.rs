@@ -71,7 +71,7 @@ fn frame_of_second(s: u32) -> u32 {
 /// Colour of a player. Two players with the same in-game colour (possible in
 /// custom games) still get different ones.
 pub fn pcolor(doc: &BuildOrder, i: usize) -> u32 {
-    const ALT: [u32; 4] = [0xffa140, 0x3fd0b0, 0xb77fd6, 0xf5e663];
+    const ALT: [u32; 4] = [GAME_COLORS[4], GAME_COLORS[2], GAME_COLORS[3], GAME_COLORS[7]];
     let base = |j: usize| player_color(doc.players[j].player.color);
     let same = (0..i).filter(|&j| base(j) == base(i)).count();
     if same == 0 { base(i) } else { ALT[(i + same) % ALT.len()] }
@@ -496,7 +496,15 @@ pub fn branch_rects(l: &Layout, scroll: f32, branches: &[Branch]) -> Vec<Option<
             let (col, row, rows) = (k % PER_ROW, k / PER_ROW, total.div_ceil(PER_ROW));
             let c = &l.cards[ci];
             let pitch = BADGE + 4.0;
-            let top = c.y + g.dy + (c.h - (rows as f32 * pitch - 4.0)) / 2.0;
+            let mut top = c.y + g.dy + (c.h - (rows as f32 * pitch - 4.0)) / 2.0;
+            // The line leaves after the step before it: the badges go between
+            // that step's card and this one.
+            if !l.horizontal
+                && let Some(prev) = l.cards.iter().filter(|p| p.player == b.player && p.event < b.event).max_by_key(|p| p.event)
+                && prev.y + prev.h <= c.y
+            {
+                top = (prev.y + prev.h + c.y) / 2.0 + g.dy - (rows as f32 * pitch - 4.0) / 2.0;
+            }
             let (x, y) = (c.x + g.dx, top + row as f32 * pitch);
             let x = if c.mirrored { x - 8.0 - (col as f32 + 1.0) * pitch } else { x + c.w + 8.0 + col as f32 * pitch };
             Some(rect(x, y, x + BADGE, y + BADGE))
@@ -761,10 +769,15 @@ fn paint_header(p: &Painter, g: &Gfx, v: &ViewState, width: f32) {
                 p.circle(r.left + 15.0, (r.top + r.bottom) / 2.0, 4.5, rgba(color, alpha));
                 // Race and how many steps the view shows of the player.
                 let n = v.counts.get(pi).copied().unwrap_or(0);
-                let race = format!("{} ({n})", race_name(doc.players[pi].player.race));
-                let rw = g.measure(&race, &f.small);
-                p.text(&text, &f.bold, rect(r.left + 26.0, r.top, r.right - rw - 16.0, r.bottom), rgba(TEXT, alpha));
-                p.text(&race, &f.small_right, rect(r.right - rw - 12.0, r.top, r.right - 12.0, r.bottom), rgba(MUTED, alpha));
+                // The race as its worker's icon; its name on hover.
+                let race = doc.players[pi].player.race;
+                let count = format!("({n})");
+                let rw = g.measure(&count, &f.small);
+                let icon_x = r.right - rw - 26.0;
+                let mid = (r.top + r.bottom) / 2.0;
+                p.text(&text, &f.bold, rect(r.left + 26.0, r.top, icon_x - 14.0, r.bottom), rgba(TEXT, alpha));
+                crate::ui::shell::race_icon(p, g, race, color, (icon_x, mid), 22.0, alpha);
+                p.text(&count, &f.small_right, rect(r.right - rw - 12.0, r.top, r.right - 12.0, r.bottom), rgba(MUTED, alpha));
                 continue;
             }
         }
@@ -1161,7 +1174,7 @@ fn paint_heads(p: &Painter, f: &Fonts, doc: &BuildOrder, v: &ViewState, geo: Geo
         let pb = &doc.players[h.player];
         let color = pcolor(doc, h.player);
         let n = v.counts.get(h.player).copied().unwrap_or(0);
-        let text = format!("{}  ·  {} ({n})", pb.player.name, race_name(pb.player.race));
+        let text = format!("{}  ·  ({n})", pb.player.name);
         // In the horizontal timeline the names stay at the left edge while scrolling.
         let (x, y) = if v.layout.horizontal { (h.x, h.y + geo.dy) } else { (h.x + geo.dx, h.y + geo.dy) };
         let fmt = if h.align_right { &f.bold_right } else { &f.bold };
@@ -1206,9 +1219,21 @@ fn paint_cards(p: &Painter, g: &Gfx, doc: &BuildOrder, v: &ViewState, geo: Geo, 
         let n = v.ordinals.get(c.player).and_then(|o| o.get(c.event)).copied().unwrap_or(0);
         let (x, y) = (c.x + geo.dx, c.y + geo.dy);
         if cat == Category::Scout {
-            paint_scout(p, g, e, c, (x, y), (pcolor(doc, c.player), hovered), data::worker(pb.player.race));
+            paint_scout(p, g, (e, n), c, (x, y), (pcolor(doc, c.player), hovered), data::worker(pb.player.race));
         } else {
             paint_card(p, g, (e, cat, n), c, (x, y), (pcolor(doc, c.player), hovered));
+        }
+        // A variation: the steps it shares with its line are faded, its own
+        // steps stand out.
+        if pb.shared > 0 && cat != Category::Scout {
+            let r = rect(x, y, x + c.w, y + c.h);
+            if c.event < pb.shared {
+                if !hovered {
+                    p.fill_round(r, 8.0, rgba(BG, 0.5));
+                }
+            } else {
+                p.stroke_round(rect(x - 1.0, y - 1.0, x + c.w + 1.0, y + c.h + 1.0), 9.0, rgba(pcolor(doc, c.player), 0.95), 2.0);
+            }
         }
         if v.drop.is_some_and(|d| c.player == 0 && d.event == c.event) {
             // The step being dragged fades where it was.
@@ -1219,6 +1244,40 @@ fn paint_cards(p: &Painter, g: &Gfx, doc: &BuildOrder, v: &ViewState, geo: Geo, 
         }
         if v.options.queues {
             paint_marks(p, g, doc, v, c, (x, y));
+        }
+    }
+    paint_variation_start(p, g, doc, v.layout, geo);
+}
+
+/// Where a variation's own steps begin: a line from the axis to its first
+/// own card, with the variation's full name.
+fn paint_variation_start(p: &Painter, g: &Gfx, doc: &BuildOrder, l: &Layout, geo: Geo) {
+    for (pi, pb) in doc.players.iter().enumerate() {
+        if pb.shared == 0 || pb.reference {
+            continue;
+        }
+        let Some(c) = l.cards.iter().filter(|c| c.player == pi && c.event >= pb.shared).min_by_key(|c| c.event) else { continue };
+        let ink = rgba(pcolor(doc, pi), 1.0);
+        let text = crate::i18n::fill(s::tr().var_starts, &[&pb.player.name]);
+        let f = &g.fonts;
+        let w = g.measure(&text, &f.small) + 16.0;
+        if l.horizontal {
+            let x = c.x + geo.dx - 6.0;
+            let (y0, y1) = (l.axis + geo.dy, c.y + geo.dy + c.h + 8.0);
+            p.line(x, y0, x, y1, ink, 2.0);
+            let r = rect(x - w / 2.0, y1, x + w / 2.0, y1 + 20.0);
+            p.fill_round(r, 10.0, rgba(BG, 0.95));
+            p.stroke_round(r, 10.0, ink, 1.5);
+            centered(p, g, &text, &f.small, r, ink);
+        } else {
+            let y = c.y + geo.dy - 4.0;
+            let (x0, x1) = (l.axis + geo.dx, c.x + geo.dx + c.w + 12.0);
+            p.line(x0, y, x1, y, ink, 2.0);
+            p.circle(x0, y, 4.0, ink);
+            let r = rect(x1, y - 10.0, x1 + w, y + 10.0);
+            p.fill_round(r, 10.0, rgba(BG, 0.95));
+            p.stroke_round(r, 10.0, ink, 1.5);
+            centered(p, g, &text, &f.small, r, ink);
         }
     }
 }
@@ -1261,6 +1320,24 @@ fn paint_marks(p: &Painter, g: &Gfx, doc: &BuildOrder, v: &ViewState, c: &Card, 
     p.fill_round(r, 9.0, rgba(BG, 0.9));
     p.stroke_round(r, 9.0, rgba(BORDER, 1.0), 1.0);
     centered(p, g, &text, &f.small, r, rgba(MUTED, 1.0));
+}
+
+/// The command icons' yellow on the game's console.
+pub const RESEARCH_YELLOW: u32 = 0xfcfc38;
+
+/// A research or upgrade icon as the game shows it: yellow, inside its button.
+pub fn research_icon(p: &Painter, item: Item, r: D2D_RECT_F, alpha: f32) -> bool {
+    let k = (r.right - r.left) * 0.12;
+    p.icon_tinted(item, rect(r.left + k, r.top + k, r.right - k, r.bottom - k), RESEARCH_YELLOW, alpha)
+}
+
+/// An item's picture: a unit's or building's sprite in a player's colour,
+/// research in the console's yellow, the command icon otherwise.
+pub fn item_image(p: &Painter, item: Item, r: D2D_RECT_F, color: u32, alpha: f32) -> bool {
+    match item {
+        Item::Tech(_) | Item::Upgrade(_) => research_icon(p, item, r, alpha),
+        _ => p.sprite(item, r, color, alpha) || p.icon(item, r, alpha),
+    }
 }
 
 /// One card: background, player outline and stripe, icon with its number,
@@ -1317,7 +1394,12 @@ fn paint_card(p: &Painter, g: &Gfx, (e, cat, n): (&Event, Category, u16), c: &Ca
             ),
         );
     }
-    if !p.icon(e.item, rect(icon_x, y + 6.0, icon_x + ICON_DRAW, y + 6.0 + ICON_DRAW), alpha) {
+    let icon_r = rect(icon_x, y + 6.0, icon_x + ICON_DRAW, y + 6.0 + ICON_DRAW);
+    // An upgrade's badge is its level, always shown (not a count).
+    let n = if matches!(e.item, Item::Upgrade(_)) && e.level > 0 { e.level as u16 } else { n };
+    // The game's sprite in the player's colour; research keeps its command
+    // icon, in the console's yellow and a little smaller, as in the game.
+    if !item_image(p, e.item, icon_r, color, alpha) {
         // No icon: a tinted placeholder square.
         p.fill_round(rect(icon_x + 4.0, y + 10.0, icon_x + 28.0, y + 34.0), 6.0, rgba(card_color(e.item, cat), 0.25 * alpha));
     }
@@ -1349,14 +1431,26 @@ fn paint_card(p: &Painter, g: &Gfx, (e, cat, n): (&Event, Category, u16), c: &Ca
 
 /// A scouting step: no card. In the card's place, on the side that faces
 /// the axis, the worker in a dashed ring and a dashed pill with the moment.
-fn paint_scout(p: &Painter, g: &Gfx, e: &Event, c: &Card, (x, y): (f32, f32), (color, hovered): (u32, bool), worker: u16) {
+fn paint_scout(p: &Painter, g: &Gfx, (e, n): (&Event, u16), c: &Card, (x, y): (f32, f32), (color, hovered): (u32, bool), worker: u16) {
     let f = &g.fonts;
     let mid = y + c.h / 2.0;
     let rx = if c.mirrored { x + c.w - 18.0 } else { x + 18.0 };
     let ink = rgba(color, if hovered { 1.0 } else { 0.9 });
     p.circle(rx, mid, 16.0, rgba(BG, 1.0));
     p.dashed_ring(rx, mid, 16.0, ink, 1.5);
-    p.icon(Item::Unit(worker), rect(rx - 12.0, mid - 12.0, rx + 12.0, mid + 12.0), 1.0);
+    let wr = rect(rx - 12.0, mid - 12.0, rx + 12.0, mid + 12.0);
+    if !p.sprite(Item::Unit(worker), wr, color, 1.0) {
+        p.icon(Item::Unit(worker), wr, 1.0);
+    }
+    if n > 0 {
+        // Its number, on the ring: the first scout, the second.
+        let text = n.to_string();
+        let w = (g.measure(&text, &f.badge) + 7.0).max(15.0);
+        let b = rect(rx + 6.0, mid + 4.0, rx + 6.0 + w, mid + 18.0);
+        p.fill_round(b, 7.0, rgba(BG, 0.95));
+        p.stroke_round(b, 7.0, ink, 1.0);
+        p.text(&text, &f.badge, b, rgba(TEXT, 1.0));
+    }
     let text = format!("{}  ·  {} ({})", s::tr().scout_step, clock(e.frame), e.frame);
     let w = (g.measure(&text, &f.small) + 18.0).min(c.w - 40.0);
     let r = if c.mirrored {
@@ -1410,7 +1504,8 @@ pub fn card_width(g: &Gfx, doc: &BuildOrder, o: &Options) -> f32 {
     for pb in &doc.players {
         let worker = data::worker(pb.player.race);
         for e in pb.events.iter().filter(|e| o.shows(e, worker)) {
-            let name = if e.level > 0 { format!("{} {}", e.name(), e.level) } else { e.name().to_owned() };
+            // An upgrade's level goes on its badge, not in its name.
+            let name = e.name().to_owned();
             widest = widest.max(g.measure(&name, &f.bold)).max(g.measure(&card_detail(e), &f.small));
         }
     }
@@ -1434,7 +1529,8 @@ struct CardText<'f> {
 /// Builds the texts of a card. Shared by painting and prewarming, so both
 /// produce identical cache keys.
 fn card_text<'f>(f: &'f Fonts, e: &Event, c: &Card) -> CardText<'f> {
-    let name = if e.level > 0 { format!("{} {}", e.name(), e.level) } else { e.name().to_owned() };
+    // An upgrade's level goes on its badge, not in its name.
+    let name = e.name().to_owned();
     let detail = card_detail(e);
     let (x0, x1) = if c.mirrored { (CARD_TEXT_END, c.w - CARD_TEXT_START) } else { (CARD_TEXT_START, c.w - CARD_TEXT_END) };
     let (name_format, detail_format) = if c.mirrored { (&f.bold_right, &f.small_right) } else { (&f.bold, &f.small) };
@@ -1479,8 +1575,14 @@ fn paint_tooltip(p: &Painter, g: &Gfx, doc: &BuildOrder, c: &Card, mouse: (f32, 
     lines.push((s::tr().tip_order, s::order_time(&clock(e.frame), e.frame)));
     let carried_out = matches!(e.status, Status::Ok | Status::Lost | Status::Cancelled);
     if carried_out && e.done_frame > e.frame {
-        let secs = (frame_to_ms(e.done_frame - e.frame) / 1000) as u32;
-        lines.push((s::tr().tip_duration, s::duration(secs)));
+        // The production time, as the Steps tab gives it: without the
+        // animation at its end.
+        let finish = match e.item {
+            Item::Unit(id) | Item::Building(id) => replay::data::finish(id).frames(),
+            _ => 0,
+        };
+        let frames = (e.done_frame - e.frame).saturating_sub(finish);
+        lines.push((s::tr().tip_duration, format!("{:.1} s ({frames})", frames as f64 * 0.042)));
         // Stopped before finishing: the planned end, said as such.
         let stopped = e.status == Status::Cancelled || (e.status == Status::Lost && e.end_frame.is_some_and(|f| f < e.done_frame));
         let key = if stopped { s::tr().tip_would_finish } else { s::tr().tip_done };

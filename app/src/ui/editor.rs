@@ -232,6 +232,8 @@ pub enum Hit {
     Duplicate,
     /// A player of the file, to edit their steps (0 = own, 1 = opponent).
     Side(usize),
+    /// A player's colour swatch: opens the colour choice.
+    PlayerColor(usize),
     /// Add the opponent to a one-player build order.
     AddOpponent,
     /// A suggested id under the field being edited.
@@ -397,7 +399,7 @@ pub struct Rects {
     /// A hint under a section: text and its rectangle.
     hints: Vec<(&'static str, D2D_RECT_F)>,
     /// Where the build order comes from: text, colour and rectangle.
-    banner: Option<(&'static str, u32, D2D_RECT_F)>,
+    banner: Option<(String, u32, D2D_RECT_F)>,
     /// Warnings about the selected step: text, colour and rectangle.
     warnings: Vec<(String, u32, D2D_RECT_F)>,
     /// Height of everything, to clamp the scroll.
@@ -418,8 +420,11 @@ pub struct PaletteContext {
     /// Frame a step added now would get.
     pub at: u32,
     pub avail: Vec<(Item, Availability)>,
-    /// Players of the file: name, race and colour.
-    pub players: Vec<(String, Race, u32)>,
+    /// Players the viewer shows: name, race, colour, and whether it is a
+    /// reference line (from the database, not edited here).
+    pub players: Vec<(String, Race, u32, bool)>,
+    /// The player being edited.
+    pub side: usize,
     /// Colour of the player being edited.
     pub tint: u32,
     /// Worker of the player being edited (the scouting step's icon).
@@ -482,7 +487,46 @@ pub fn layout_replay(panel: D2D_RECT_F) -> Rects {
     r.headings.push((t.editor_replay.to_owned(), y));
     y += 26.0;
     let h = banner_h(t.editor_replay_text) + 20.0;
-    r.banner = Some((t.editor_replay_text, ACCENT, rect(x0, y, x1, y + h)));
+    r.banner = Some((t.editor_replay_text.to_owned(), ACCENT, rect(x0, y, x1, y + h)));
+    r.content_h = y + h + 10.0 - panel.top;
+    r
+}
+
+/// The players: one row each (colour swatch, name, race), and the button to
+/// add an opponent when there is only one.
+fn layout_players(r: &mut Rects, ctx: &PaletteContext, mut y: f32) -> f32 {
+    let t = s::tr();
+    let (x0, x1) = (r.panel.left + PAD, r.panel.right - PAD);
+    r.headings.push((t.editor_players.to_owned(), y));
+    y += 26.0;
+    for i in 0..ctx.players.len() {
+        // The swatch first: a hit of its own over the row.
+        r.hits.push((Hit::PlayerColor(i), rect(x0 + 6.0, y + 4.0, x0 + 30.0, y + 32.0)));
+        r.hits.push((Hit::Side(i), rect(x0, y, x1, y + 36.0)));
+        y += 42.0;
+    }
+    if ctx.players.len() < 2 {
+        r.hits.push((Hit::AddOpponent, rect(x0, y, x1, y + 30.0)));
+        y += 38.0;
+    } else {
+        r.hints.push((t.editor_players_hint, rect(x0, y - 4.0, x1, y + 16.0)));
+        y += 20.0;
+    }
+    y
+}
+
+/// Lays out the panel for a line shown for reference (from the database by
+/// its id): the players, and why it is not edited here.
+pub fn layout_locked(panel: D2D_RECT_F, id: &str, ctx: &PaletteContext) -> Rects {
+    let t = s::tr();
+    let mut r = Rects { panel, ctx: ctx.clone(), ..Default::default() };
+    let (x0, x1) = (panel.left + PAD, panel.right - PAD);
+    let mut y = layout_players(&mut r, ctx, panel.top + 12.0) + 10.0;
+    r.headings.push((t.ref_locked.to_owned(), y));
+    y += 26.0;
+    let text = crate::i18n::fill(t.ref_locked_text, &[&id]);
+    let h = banner_h(&text) + 20.0;
+    r.banner = Some((text, ACCENT, rect(x0, y, x1, y + h)));
     r.content_h = y + h + 10.0 - panel.top;
     r
 }
@@ -560,7 +604,7 @@ fn layout_properties(r: &mut Rects, f: &BoFile, ed: &Editor, mut y: f32) -> f32 
         bo::Origin::Scratch => (t.origin_scratch, MUTED),
     };
     let h = banner_h(text);
-    r.banner = Some((text, color, rect(x0, y, x1, y + h)));
+    r.banner = Some((text.to_owned(), color, rect(x0, y, x1, y + h)));
     y += h + 10.0;
     for field in [Field::Title, Field::Matchup, Field::Tags, Field::Notes] {
         field_row(r, &mut y, field);
@@ -612,19 +656,7 @@ fn layout_steps(
 ) -> f32 {
     let t = s::tr();
     let (x0, x1) = (r.panel.left + PAD, r.panel.right - PAD);
-    r.headings.push((t.editor_players.to_owned(), y));
-    y += 26.0;
-    for i in 0..ctx.players.len() {
-        r.hits.push((Hit::Side(i), rect(x0, y, x1, y + 32.0)));
-        y += 38.0;
-    }
-    if ctx.players.len() < 2 {
-        r.hits.push((Hit::AddOpponent, rect(x0, y, x1, y + 30.0)));
-        y += 38.0;
-    } else {
-        r.hints.push((t.editor_players_hint, rect(x0, y - 4.0, x1, y + 16.0)));
-        y += 20.0;
-    }
+    y = layout_players(r, ctx, y);
 
     y += 10.0;
     match step.and_then(|i| sf.steps.get(i).map(|st| (i, st))) {
@@ -800,7 +832,8 @@ pub fn paint(
     for (text, b) in &r.hints {
         crate::ui::shell::paint_wrapped(p, g, text, *b);
     }
-    if let Some((text, color, b)) = r.banner {
+    if let Some((text, color, b)) = &r.banner {
+        let (color, b) = (*color, *b);
         p.fill_round(b, 4.0, rgba(color, 0.10));
         p.fill_round(rect(b.left, b.top, b.left + 3.0, b.bottom), 1.5, rgba(color, 0.9));
         crate::ui::shell::paint_wrapped_in(p, g, text, rect(b.left + 10.0, b.top + 6.0, b.right - 6.0, b.bottom), &fonts.small, TEXT);
@@ -818,26 +851,43 @@ pub fn paint(
                 }
             }
             Hit::Side(i) => {
-                let Some((name, race, color)) = r.ctx.players.get(i) else { continue };
-                let editing = r.ctx.players.len() > 1 && r.ctx.tint == *color && side.is_some_and(|sf| sf.race() == *race);
-                let editing = editing || r.ctx.players.len() == 1;
-                p.fill_round(b, 6.0, rgba(if on { CARD_HOVER } else { CARD }, 1.0));
+                let Some((name, race, color, reference)) = r.ctx.players.get(i) else { continue };
+                let editing = i == r.ctx.side;
+                let swatch_on = hover == Some(Hit::PlayerColor(i));
+                p.fill_round(b, 6.0, rgba(if on || swatch_on { CARD_HOVER } else { CARD }, 1.0));
                 let inset = rect(b.left + 0.5, b.top + 0.5, b.right - 0.5, b.bottom - 0.5);
                 p.stroke_round(inset, 6.0, rgba(if editing { *color } else { BORDER }, if editing { 0.9 } else { 1.0 }), 1.0);
                 if editing {
                     p.fill_round(rect(b.left, b.top, b.left + 4.0, b.bottom), 2.0, rgba(*color, 1.0));
                 }
-                p.circle(b.left + 16.0, (b.top + b.bottom) / 2.0, 5.0, rgba(*color, 1.0));
-                let race_text = crate::ui::shell::race_name(*race);
-                let rw = g.measure(race_text, &fonts.small);
-                p.text(
-                    name,
-                    &fonts.bold,
-                    rect(b.left + 28.0, b.top, b.right - rw - 16.0, b.bottom),
-                    rgba(TEXT, if editing { 1.0 } else { 0.7 }),
-                );
-                p.text(race_text, &fonts.small_right, rect(b.right - rw - 10.0, b.top, b.right - 10.0, b.bottom), rgba(MUTED, 1.0));
+                // The colour swatch: a button (ring and a small pencil) that
+                // opens the colour choice.
+                let mid = (b.top + b.bottom) / 2.0;
+                let cx = b.left + 18.0;
+                p.circle(cx, mid, 9.0, rgba(*color, 1.0));
+                p.ring(cx, mid, 11.5, rgba(if swatch_on { TEXT } else { MUTED }, if swatch_on { 1.0 } else { 0.6 }), 1.0);
+                let pen = rect(cx + 3.0, mid + 2.0, cx + 15.0, mid + 14.0);
+                p.circle(cx + 8.5, mid + 8.0, 6.0, rgba(BG, 1.0));
+                p.text("\u{E70F}", &fonts.icons, pen, rgba(if swatch_on { TEXT } else { MUTED }, 1.0));
+                // Name, then a padlock for a reference line.
+                let name_r = rect(b.left + 40.0, b.top, b.right - 64.0, b.bottom);
+                p.text(name, &fonts.bold, name_r, rgba(TEXT, if editing { 1.0 } else { 0.75 }));
+                if *reference {
+                    p.text("\u{E72E}", &fonts.icons, rect(b.right - 60.0, mid - 8.0, b.right - 44.0, mid + 8.0), rgba(MUTED, 1.0));
+                }
+                // The race as its worker's icon, in the player's colour; its name on hover.
+                let at = (b.right - 22.0, mid);
+                crate::ui::shell::race_icon(p, g, *race, *color, at, 26.0, 1.0);
+                if swatch_on {
+                    let tip = s::tr().change_color;
+                    let w = g.measure(tip, &fonts.small) + 14.0;
+                    let tr = rect(cx - 10.0, b.bottom + 4.0, cx - 10.0 + w, b.bottom + 24.0);
+                    p.fill_round(tr, 4.0, rgba(PANEL, 0.98));
+                    p.stroke_round(tr, 4.0, rgba(BORDER, 1.0), 1.0);
+                    crate::ui::view::centered(p, g, tip, &fonts.small, tr, rgba(TEXT, 1.0));
+                }
             }
+            Hit::PlayerColor(_) => {}
             Hit::AddOpponent => {
                 p.fill_round(b, 6.0, rgba(if on { CARD_HOVER } else { PANEL }, 1.0));
                 p.stroke_round(
@@ -875,21 +925,21 @@ pub fn paint(
                         if item == Item::Scout {
                             p.scout_icon(r.ctx.worker, icon_r, rgba(r.ctx.tint, 1.0), 1.0);
                         } else {
-                            p.icon_tinted(item, icon_r, r.ctx.tint, 1.0);
+                            crate::ui::view::item_image(p, item, icon_r, r.ctx.tint, 1.0);
                         }
                     }
                     // Waiting for a build to finish: grey, with an hourglass.
                     Availability::Wait { .. } => {
                         p.fill_round(b, 4.0, rgba(if on { CARD_HOVER } else { PANEL }, 1.0));
                         p.stroke_round(inset, 4.0, rgba(WARNING, if on { 0.9 } else { 0.45 }), 1.0);
-                        p.icon(item, icon_r, 0.45);
+                        crate::ui::view::item_image(p, item, icon_r, r.ctx.tint, 0.45);
                         badge(p, g, b, "\u{E916}", WARNING);
                     }
                     // A requirement is missing: faint grey, with a padlock.
                     Availability::Locked(_) => {
                         p.fill_round(b, 4.0, rgba(PANEL, 1.0));
                         p.stroke_round(inset, 4.0, rgba(if on { MUTED } else { BORDER }, 1.0), 1.0);
-                        p.icon(item, icon_r, 0.22);
+                        crate::ui::view::item_image(p, item, icon_r, r.ctx.tint, 0.22);
                         badge(p, g, b, "\u{E72E}", MUTED);
                     }
                 }
@@ -980,8 +1030,8 @@ fn paint_card(p: &Painter, g: &Gfx, item: Item, name: &str, kind: &str, c: D2D_R
     let icon = rect(box_.left + 6.0, box_.top + 6.0, box_.right - 6.0, box_.bottom - 6.0);
     if item == Item::Scout {
         p.scout_icon(worker, icon, rgba(tint, 1.0), 1.0);
-    } else if !p.icon_tinted(item, icon, tint, 1.0) {
-        p.icon(item, icon, 1.0);
+    } else {
+        crate::ui::view::item_image(p, item, icon, tint, 1.0);
     }
     let rx = box_.right + 12.0;
     p.text(name, &fonts.bold, rect(rx, c.top + 8.0, c.right - 10.0, c.top + 28.0), rgba(TEXT, 1.0));

@@ -16,6 +16,8 @@ use windows::Win32::UI::Shell::{
     SIGDN_FILESYSPATH,
 };
 use windows::Win32::UI::WindowsAndMessaging::*;
+
+use crate::app::Answer;
 use windows::core::{HSTRING, PCWSTR, Result, w};
 
 use crate::app::{Deferred, NOTICE_TIMER, with_app};
@@ -810,17 +812,38 @@ fn pick_database(hwnd: HWND) -> Option<PathBuf> {
     }
 }
 
+/// The app's own unsaved-changes question; waits for the answer while the
+/// window keeps running (a modal loop over the window's messages).
+fn ask_save(name: &str) -> Answer {
+    with_app(|app| {
+        app.confirm = None;
+        app.show_dialog(crate::ui::dialog::Form::Confirm(name.to_owned()));
+    });
+    let mut msg = MSG::default();
+    loop {
+        if let Some(Some(a)) = with_app(|app| app.confirm.take()) {
+            return a;
+        }
+        unsafe {
+            if !GetMessageW(&mut msg, None, 0, 0).as_bool() {
+                PostQuitMessage(msg.wParam.0 as i32);
+                return Answer::Cancel;
+            }
+            let _ = TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+}
+
 /// Asks whether to save a changed build order, then closes its tab.
 /// Returns false if the user cancelled (or saving failed).
 fn confirm_close(hwnd: HWND, i: usize) -> bool {
     let Some(name) = with_app(|app| app.docs.get(i).map(|d| d.file_name.clone())).flatten() else { return true };
-    let answer = unsafe {
-        MessageBoxW(Some(hwnd), &HSTRING::from(s::save_changes(&name)), &HSTRING::from(s::APP_NAME), MB_YESNOCANCEL | MB_ICONWARNING)
-    };
-    if answer == IDCANCEL {
+    let answer = ask_save(&name);
+    if answer == Answer::Cancel {
         return false;
     }
-    if answer == IDYES {
+    if answer == Answer::Yes {
         with_app(|app| app.activate(i));
         let target = with_app(|app| {
             let d = app.docs.get(i)?;

@@ -41,7 +41,7 @@ pub fn parse(data: &[u8]) -> replay::Result<BuildOrder> {
                 })
                 .collect();
             events.sort_by_key(|e| e.frame);
-            PlayerBuild { player: p.clone(), events, left_frame: owner.and_then(|o| game.left_frame(o)) }
+            PlayerBuild { player: p.clone(), events, left_frame: owner.and_then(|o| game.left_frame(o)), shared: 0, reference: false }
         })
         .collect();
     let (skipped, truncated) = (iter.skipped, iter.truncated);

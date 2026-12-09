@@ -26,5 +26,6 @@ pub mod menu;
 pub mod panels;
 pub mod print;
 pub mod shell;
+pub mod sprites;
 pub mod theme;
 pub mod view;

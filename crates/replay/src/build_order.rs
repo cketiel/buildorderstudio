@@ -174,6 +174,11 @@ pub struct PlayerBuild {
     pub events: Vec<Event>,
     /// Frame the player left the game at, if recorded.
     pub left_frame: Option<u32>,
+    /// Events before this index are the steps a variation shares with the
+    /// line it leaves (0: none).
+    pub shared: usize,
+    /// A line shown for reference (the opponent's, from the database): not edited.
+    pub reference: bool,
 }
 
 /// Build order of a whole replay.
@@ -466,7 +471,7 @@ impl State {
         // Steps in the order production started (a stable sort keeps the
         // order of the clicks for the same moment).
         self.events.sort_by_key(|e| e.frame);
-        PlayerBuild { player: self.player, events: self.events, left_frame: self.left_frame }
+        PlayerBuild { player: self.player, events: self.events, left_frame: self.left_frame, shared: 0, reference: false }
     }
 
     /// Supply available at `frame`, adding the providers that have finished.

@@ -386,7 +386,7 @@ impl Command {
 
     /// The command only reserves its place for now.
     pub fn is_planned(self) -> bool {
-        matches!(self, Command::Print | Command::PrintPreview)
+        matches!(self, Command::PrintPreview | Command::MyProposals)
     }
 }
 
@@ -468,6 +468,8 @@ pub struct State {
     pub two_players: bool,
     /// A variation is open next to the main line.
     pub variation: bool,
+    /// The player being edited can be changed (not a reference line).
+    pub editable: bool,
 }
 
 /// An entry of a menu, before it becomes a native menu.
@@ -496,6 +498,14 @@ fn item(command: Command) -> Entry {
     Entry::Item { command, checked: false, radio: false, enabled: true }
 }
 
+fn on(command: Command, enabled: bool) -> Entry {
+    Entry::Item { command, checked: false, radio: false, enabled }
+}
+
+/// Collaborator work on the official database: off for now (the database is
+/// updated by hand first).
+const COLLAB: bool = false;
+
 fn check(command: Command, checked: bool) -> Entry {
     Entry::Item { command, checked, radio: false, enabled: true }
 }
@@ -519,8 +529,8 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
             Entry::Item { command: Command::Save, checked: false, radio: false, enabled: st.has_doc },
             Entry::Item { command: Command::SaveAs, checked: false, radio: false, enabled: st.has_doc },
             Entry::Separator,
-            item(Command::Print),
-            item(Command::PrintPreview),
+            on(Command::Print, st.has_doc),
+            on(Command::PrintPreview, false),
             Entry::Separator,
             Entry::Item { command: Command::NewWindow, checked: false, radio: false, enabled: st.has_doc },
             Entry::Item { command: Command::Close, checked: false, radio: false, enabled: st.has_doc },
@@ -530,10 +540,10 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
             Entry::Item { command: Command::Undo, checked: false, radio: false, enabled: st.can_undo },
             Entry::Item { command: Command::Redo, checked: false, radio: false, enabled: st.can_redo },
             Entry::Separator,
-            Entry::Item { command: Command::DeleteStep, checked: false, radio: false, enabled: st.has_step },
+            Entry::Item { command: Command::DeleteStep, checked: false, radio: false, enabled: st.has_step && st.editable },
             Entry::Separator,
             Entry::Item { command: Command::AddOpponent, checked: false, radio: false, enabled: st.is_bo && !st.two_players },
-            Entry::Item { command: Command::Retime, checked: false, radio: false, enabled: st.is_bo },
+            Entry::Item { command: Command::Retime, checked: false, radio: false, enabled: st.is_bo && st.editable },
             Entry::Separator,
             Entry::Item { command: Command::VarAdd, checked: false, radio: false, enabled: st.is_bo && !st.two_players },
             Entry::Item { command: Command::VarBranch, checked: false, radio: false, enabled: st.variation && st.has_step },
@@ -560,22 +570,22 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
             item(Command::DbDownload),
             Entry::Separator,
             Entry::Item { command: Command::DbAddMine, checked: false, radio: false, enabled: st.is_bo },
-            Entry::Item { command: Command::DbAddToStudy, checked: false, radio: false, enabled: st.study },
-            Entry::Item { command: Command::DbSuggest, checked: false, radio: false, enabled: st.is_bo },
-            Entry::Item { command: Command::ProposeOfficial, checked: false, radio: false, enabled: st.is_bo },
-            Entry::Item { command: Command::ProposeWithKey, checked: false, radio: false, enabled: st.is_bo },
-            Entry::Item { command: Command::ProposalExport, checked: false, radio: false, enabled: st.is_bo },
+            on(Command::DbAddToStudy, COLLAB),
+            on(Command::DbSuggest, COLLAB && st.is_bo),
+            on(Command::ProposeOfficial, COLLAB && st.is_bo),
+            on(Command::ProposeWithKey, COLLAB && st.is_bo),
+            on(Command::ProposalExport, COLLAB && st.is_bo),
             Entry::Item { command: Command::EditHelp, checked: false, radio: false, enabled: st.is_bo },
-            Entry::Item { command: Command::SuggestCorrections, checked: false, radio: false, enabled: st.is_bo },
+            on(Command::SuggestCorrections, COLLAB && st.is_bo),
             Entry::Separator,
-            item(Command::ProposalImport),
-            item(Command::MissingHelp),
+            on(Command::ProposalImport, COLLAB),
+            on(Command::MissingHelp, COLLAB),
             item(Command::Identify),
             Entry::Separator,
-            item(Command::MyProposals),
-            item(Command::GitHubSignIn),
-            item(Command::GitHubSignOut),
-            item(Command::KeyForget),
+            on(Command::MyProposals, false),
+            on(Command::GitHubSignIn, COLLAB),
+            on(Command::GitHubSignOut, COLLAB),
+            on(Command::KeyForget, COLLAB),
             Entry::Separator,
             item(Command::DbOpenFolder),
         ],
@@ -592,7 +602,7 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
             let mut limits: Vec<Entry> =
                 (0..TIME_LIMITS.len()).map(|i| radio(Command::TimeLimit(i), o.step_limit == 0 && o.time_limit == TIME_LIMITS[i])).collect();
             limits.push(Entry::Separator);
-            limits.push(item(Command::Range));
+            limits.push(on(Command::Range, st.has_doc));
             vec![
                 check(Command::Explorer, st.sidebar),
                 Entry::Item { command: Command::Editor, checked: st.editor && st.is_bo, radio: false, enabled: st.is_bo },
@@ -616,9 +626,9 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
                 check(Command::Scouting, o.scouting),
                 Entry::Sub { text: t.cmd_time_limit.into(), entries: limits },
                 Entry::Separator,
-                item(Command::ZoomIn),
-                item(Command::ZoomOut),
-                item(Command::ZoomReset),
+                on(Command::ZoomIn, st.has_doc),
+                on(Command::ZoomOut, st.has_doc),
+                on(Command::ZoomReset, st.has_doc),
             ]
         }
         Menu::Language => Lang::ALL.into_iter().map(|l| radio(Command::Language(l), i18n::active() == l)).collect(),

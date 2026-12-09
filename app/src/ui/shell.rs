@@ -96,8 +96,10 @@ pub enum SideButton {
     StudyAdd,
     StudyExport,
     DbDownload,
+    #[allow(dead_code)] // Off until the collaborators' work returns.
     DbAddToStudy,
     DbAddMine,
+    #[allow(dead_code)]
     DbSuggest,
 }
 
@@ -282,7 +284,8 @@ pub fn layout(g: &Gfx, inp: &Input, width: f32, height: f32) -> Rects {
             Panel::Explorer => &[SideButton::ChangeFolder, SideButton::Refresh, SideButton::CollapseAll, SideButton::Hide],
             Panel::Study => &[SideButton::StudyNew, SideButton::StudyOpen, SideButton::StudyAdd, SideButton::StudyExport, SideButton::Hide],
             Panel::Database => {
-                &[SideButton::DbDownload, SideButton::DbAddToStudy, SideButton::DbAddMine, SideButton::DbSuggest, SideButton::Hide]
+                // Adding to the official database waits for the collaborators' work.
+                &[SideButton::DbDownload, SideButton::DbAddMine, SideButton::Hide]
             }
         };
         let mut bx = side.right - 6.0;
@@ -832,7 +835,7 @@ fn paint_details(p: &Painter, g: &Gfx, st: &State, d: D2D_RECT_F, details: &Deta
                 let y = line(3.0 + i as f32);
                 p.circle(x0 + 4.0, y + 10.0, 4.0, rgba(*pc, 1.0));
                 p.text(pname, &f.body, rect(x0 + 14.0, y, x1 - 64.0, y + 20.0), rgba(TEXT, 1.0));
-                p.text(race_name(*race), &f.small_right, rect(x1 - 70.0, y, x1, y + 20.0), rgba(MUTED, 1.0));
+                race_icon(p, g, *race, *pc, (x1 - 10.0, y + 10.0), 22.0, 1.0);
             }
             if players.len() > 2 {
                 let more = s::more_players(players.len() - 2);
@@ -884,6 +887,66 @@ pub fn race_name(r: Race) -> &'static str {
         Race::Protoss => "Protoss",
         Race::Other(_) => "?",
     }
+}
+
+/// A race shown by its worker's icon (Probe, SCV, Drone), centred on a point.
+/// Falls back to its name when there is no icon.
+pub fn race_icon(p: &Painter, g: &Gfx, race: Race, color: u32, (cx, cy): (f32, f32), size: f32, alpha: f32) {
+    let worker = replay::build_order::Item::Unit(replay::data::worker(race));
+    let h = size / 2.0;
+    let r = rect(cx - h, cy - h, cx + h, cy + h);
+    let (ox, oy) = p.origin();
+    RACE_ICONS.with_borrow_mut(|v| v.push((rect(r.left + ox, r.top + oy, r.right + ox, r.bottom + oy), race)));
+    if matches!(race, Race::Other(_)) || !(p.sprite(worker, r, color, alpha) || p.icon(worker, r, alpha)) {
+        crate::ui::view::centered(p, g, race_name(race), &g.fonts.small, rect(cx - 30.0, cy - h, cx + 30.0, cy + h), rgba(MUTED, alpha));
+    }
+}
+
+thread_local! {
+    /// Race icons drawn this frame (window coordinates), for their tooltip.
+    static RACE_ICONS: std::cell::RefCell<Vec<(D2D_RECT_F, Race)>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// The race icon the pointer was on at the last frame.
+    static RACE_HOVER: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+}
+
+/// Forgets the race icons drawn so far (a new frame, or a dialog over them).
+pub fn clear_race_icons() {
+    RACE_ICONS.with_borrow_mut(Vec::clear);
+}
+
+fn race_icon_at((x, y): (f32, f32)) -> Option<(usize, D2D_RECT_F, Race)> {
+    RACE_ICONS.with_borrow(|v| {
+        v.iter()
+            .enumerate()
+            .rev()
+            .find(|(_, (r, _))| x >= r.left && x < r.right && y >= r.top && y < r.bottom)
+            .map(|(i, (r, race))| (i, *r, *race))
+    })
+}
+
+/// Whether the pointer moved on or off a race icon (the frame must be redrawn).
+pub fn race_hover_changed(mouse: (f32, f32)) -> bool {
+    let now = race_icon_at(mouse).map(|(i, ..)| i);
+    RACE_HOVER.replace(now) != now
+}
+
+/// Every race icon names its race when pointed at: drawn last, over all.
+pub fn paint_race_tip(p: &Painter, g: &Gfx, mouse: (f32, f32)) {
+    let hit = race_icon_at(mouse);
+    RACE_HOVER.set(hit.map(|(i, ..)| i));
+    if let Some((_, r, race)) = hit {
+        race_tip(p, g, race, ((r.left + r.right) / 2.0, r.bottom + 4.0));
+    }
+}
+
+/// The race's name in a small tooltip under a point.
+pub fn race_tip(p: &Painter, g: &Gfx, race: Race, (cx, top): (f32, f32)) {
+    let text = race_name(race);
+    let w = g.measure(text, &g.fonts.small) + 14.0;
+    let r = rect(cx - w / 2.0, top, cx + w / 2.0, top + 20.0);
+    p.fill_round(r, 4.0, rgba(PANEL, 0.98));
+    p.stroke_round(r, 4.0, rgba(BORDER, 1.0), 1.0);
+    crate::ui::view::centered(p, g, text, &g.fonts.small, r, rgba(TEXT, 1.0));
 }
 
 /// Document tabs.

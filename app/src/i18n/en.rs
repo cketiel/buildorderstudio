@@ -123,14 +123,6 @@ pub static CATALOG: Catalog = Catalog {
         \n\
         +  −  0    Zoom in, out, reset (also Ctrl+wheel)\n\
         Arrows, Page Up/Down, Home, End    Scroll",
-    about_text: "{0} {1}\n\
-        \n\
-        Build order viewer for StarCraft: Brood War and Remastered replays.\n\
-        \n\
-        Created by Roger Rodriguez Navarro\n\
-        cketielbr@gmail.com\n\
-\n\
-        MIT license · github.com/cketiel/buildorderstudio",
 
     filters: "Filters",
     open_title: "Open a replay or a build order",
@@ -345,6 +337,22 @@ Times are estimated: a replay records clicks, not the game. Minerals are worked 
     form_name: "Name",
     form_race: "Race",
     form_color: "Colour",
+    confirm_title: "Unsaved changes",
+    btn_yes: "Yes",
+    btn_no: "No",
+    shortcuts_groups: "General|View|Zoom and scrolling",
+    about_desc: "Build order viewer and editor for StarCraft: Brood War and Remastered.",
+    about_version: "Version {0}",
+    about_by: "Created by {0}",
+    about_license: "MIT license",
+    about_repo: "Source code",
+    about_contact: "Contact",
+    btn_close: "Close",
+    print_lines: "LINES",
+    print_main_line: "Main line only",
+    print_all_lines: "Every variation",
+    change_color: "Change colour",
+    color_title: "Colour of {0}",
     editor_players: "PLAYERS",
     editor_players_hint: "Click a player to edit their steps.",
     editor_add_opponent: "+ Add opponent…",
@@ -509,6 +517,10 @@ Times are estimated: a replay records clicks, not the game. Minerals are worked 
     tip_ordered: "Ordered",
     cmd_queues: "Show &queues and clicks",
     var_main: "Main line",
+    var_word: "Variation",
+    var_starts: "{0} starts here",
+    ref_locked: "Reference build order",
+    ref_locked_text: "This build order comes from the database by its id ({0}). It is shown here, not edited: open the original build order to change it.",
     var_seen: "Seen",
     var_more: "{0} steps · click to open beside the main line",
     avail_ready: "{0} is available at {1}.",

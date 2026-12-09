@@ -145,7 +145,10 @@ opponent-color = red
     that line's from there on.
   - `trigger` says what the player sees of the opponent that calls for this line: an optional time,
     then `|` and the text.
-  - `[variation-opponent <id>]` holds what the opponent does in that line, written like the steps.
+  - `[variation-opponent <id>]` holds what the opponent does in that line: `id = zvp-9-pool`, the id
+    of a build order of the database, or steps written like the others. With an id the viewer reads
+    that build order, so it is written once; it is shown on the left, in red, and is not edited here.
+  - The main line's `main-vs` key names the opponent's build order shown on its left the same way.
   - In the viewer, numbered badges mark where each variation branches off. Hovering one shows its
     first steps; clicking opens it beside the main line, aligned in time, and **‹ Main line** closes it.
 

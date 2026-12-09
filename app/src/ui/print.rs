@@ -279,6 +279,8 @@ pub fn page(title: &str, subtitle: &str, sections: &[Section]) -> String {
     for (k, (_, b64)) in icons.iter().enumerate() {
         let _ = writeln!(css_icons, ".i{k}{{background-image:url(data:image/png;base64,{b64})}}");
     }
+    // The app's icon beside its name, top right of the first page.
+    let logo = support::json::base64(include_bytes!("../../../assets/app-icon-preview.png"));
     format!(
         r##"<!doctype html>
 <html lang="{lang}">
@@ -298,7 +300,8 @@ body {{ font: 13px/1.2 "Segoe UI", Arial, sans-serif; color: #000; background: #
 header {{ height: 14mm; display: flex; align-items: baseline; gap: 10px; border-bottom: 2px solid #000; padding-top: 2mm; }}
 header h1 {{ font-size: 20px; margin: 0; white-space: nowrap; }}
 header .sub {{ color: #333; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }}
-header .app {{ margin-left: auto; font-size: 11px; color: #555; white-space: nowrap; }}
+header .app {{ margin-left: auto; display: flex; align-items: center; gap: 6px; padding: 3px 8px 3px 4px; border: 1px solid #ccc; border-radius: 6px; font-size: 10.5px; font-weight: 600; letter-spacing: .02em; color: #333; white-space: nowrap; }}
+header .app img {{ width: 18px; height: 18px; display: block; }}
 .sec {{ height: 9mm; display: flex; align-items: flex-end; gap: 10px; padding-bottom: 1mm; }}
 .sec h2 {{ font-size: 14px; margin: 0; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }}
 .sec .note {{ color: #333; font-style: italic; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }}
@@ -347,6 +350,13 @@ function build() {{
   const W = pw - 2 * MARGIN, H = ph - 2 * MARGIN;
   const out = document.getElementById("pages");
   out.replaceChildren();
+  function brand() {{
+    const b = el("span", "app");
+    const img = document.createElement("img");
+    img.src = "data:image/png;base64,{logo}"; img.alt = "";
+    b.append(img, document.createTextNode("Build Order Studio"));
+    return b;
+  }}
   let page, left;
   function newPage(first) {{
     page = el("div", "page");
@@ -356,7 +366,7 @@ function build() {{
     left = H;
     if (first) {{
       const h = el("header");
-      h.append(text("h1", "", T.title), text("span", "sub", T.sub), text("span", "app", "Build Order Studio"));
+      h.append(text("h1", "", T.title), text("span", "sub", T.sub), brand());
       inner.append(h); left -= HEAD;
     }}
     return inner;

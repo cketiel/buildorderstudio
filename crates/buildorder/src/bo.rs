@@ -126,6 +126,9 @@ pub struct Variation {
     pub trigger: String,
     /// The opponent's steps that lead to it (what is seen), if written.
     pub opponent_steps: Vec<Step>,
+    /// The opponent's line as a build order of the database, by its id
+    /// (`zvp-9-pool`), written instead of its steps. It is shown, not edited.
+    pub opponent_id: String,
     pub steps: Vec<Step>,
 }
 
@@ -371,7 +374,9 @@ impl BoFile {
                 out += &format!("trigger = {}\n", escape(&v.trigger));
             }
             write_steps(&mut out, &v.steps);
-            if !v.opponent_steps.is_empty() {
+            if !v.opponent_id.is_empty() {
+                out += &format!("\n[variation-opponent {}]\nid = {}\n", v.id, v.opponent_id);
+            } else if !v.opponent_steps.is_empty() {
                 out += &format!("\n[variation-opponent {}]\n", v.id);
                 write_steps(&mut out, &v.opponent_steps);
             }
@@ -526,12 +531,18 @@ impl BoFile {
                         None => (false, &s["variation ".len()..]),
                     };
                     let Some(v) = f.variations.iter_mut().find(|v| v.id == id) else { continue };
-                    if !opp
-                        && let Some((k, val)) = line.split_once('=')
-                        && k.trim() == "trigger"
-                    {
-                        v.trigger = unescape(val.trim());
-                        continue;
+                    if let Some((k, val)) = line.split_once('=') {
+                        match (opp, k.trim()) {
+                            (false, "trigger") => {
+                                v.trigger = unescape(val.trim());
+                                continue;
+                            }
+                            (true, "id") => {
+                                v.opponent_id = val.trim().to_owned();
+                                continue;
+                            }
+                            _ => {}
+                        }
                     }
                     let st = parse_step(line, i + 1)?;
                     if opp { v.opponent_steps.push(st) } else { v.steps.push(st) }
@@ -640,14 +651,7 @@ impl BoFile {
                 st.frame = f;
             }
         }
-        // The opponent's race: their header, else the matchup's second letter (ZvP: Protoss).
-        let from_matchup = match self.matchup.as_bytes().get(2).map(u8::to_ascii_uppercase) {
-            Some(b'P') => Some(Race::Protoss),
-            Some(b'T') => Some(Race::Terran),
-            Some(b'Z') => Some(Race::Zerg),
-            _ => None,
-        };
-        let other = self.opponent.as_ref().map(|o| o.race()).or(from_matchup).unwrap_or(race);
+        let other = self.opponent_race();
         // Parents come before their variations in the list, so each line is
         // built from lines already worked out.
         let mut order: Vec<usize> = (0..self.variations.len()).collect();
@@ -787,6 +791,18 @@ impl BoFile {
         }
     }
 
+    /// The opponent's race: the opponent's own, or the one the matchup names.
+    pub fn opponent_race(&self) -> Race {
+        // Their header, else the matchup's second letter (ZvP: Protoss).
+        let from_matchup = match self.matchup.as_bytes().get(2).map(u8::to_ascii_uppercase) {
+            Some(b'P') => Some(Race::Protoss),
+            Some(b'T') => Some(Race::Terran),
+            Some(b'Z') => Some(Race::Zerg),
+            _ => None,
+        };
+        self.opponent.as_ref().map(|o| o.race()).or(from_matchup).unwrap_or(self.race())
+    }
+
     /// The race: the one written, or the one of the items.
     pub fn race(&self) -> Race {
         self.race.unwrap_or_else(|| self.steps.iter().find_map(|s| item_race(s.item)).unwrap_or(Race::Other(0xff)))
@@ -819,19 +835,62 @@ impl BoFile {
 
     /// The build order as the viewer shows it with a variation open: the main
     /// line next to the variation's whole line (and nothing else).
-    pub fn to_build_order_with(&self, variation: Option<&str>) -> BuildOrder {
-        let Some(v) = variation.and_then(|id| self.variation(id)) else { return self.to_build_order() };
-        let mut main = self.clone();
-        main.opponent = None;
-        let mut side =
-            BoFile::new_player(&format!("{} {}", v.id, v.name), self.race(), self.color.map_or(1, |c| if c == 1 { 0 } else { 1 }));
+    pub fn to_build_order_with(&self, variation: Option<&str>, lookup: &dyn Fn(&str) -> Option<BoFile>, word: &str) -> BuildOrder {
+        let mine = self.color.unwrap_or(1);
+        // A reference line's colour: chosen in the file, or apart from ours.
+        let theirs = self.values("reference-color").find_map(|v| color_from_name(&v)).unwrap_or(if mine == 0 { 1 } else { 0 });
+        // The opponent's line shown on the left: read from the database by
+        // its id, or written in the file; never edited here.
+        let reference = |file: Option<BoFile>, steps: &[Step], name: &str, slot: u8| -> Option<PlayerBuild> {
+            let mut r = match file {
+                Some(f) => f,
+                None if !steps.is_empty() => BoFile { race: Some(self.opponent_race()), steps: steps.to_vec(), ..Default::default() },
+                None => return None,
+            };
+            r.opponent = None;
+            r.color = Some(theirs);
+            if r.race.is_none() {
+                r.race = Some(self.opponent_race());
+            }
+            r.recompute_supply();
+            let name = if name.is_empty() { r.title.clone() } else { name.to_owned() };
+            let mut p = r.player_build(slot, &name);
+            p.reference = true;
+            Some(p)
+        };
+        let Some(v) = variation.and_then(|id| self.variation(id)) else {
+            let mut bo = self.to_build_order();
+            if self.opponent.is_none()
+                && let Some(id) = self.values("main-vs").next()
+                && let Some(p) = reference(lookup(&id), &[], "", 1)
+            {
+                bo.header.players.push(p.player.clone());
+                bo.players.push(p);
+            }
+            return bo;
+        };
+        let mut side = BoFile::new_player(&variation_title(word, v), self.race(), mine);
         side.steps = self.line(Some(&v.id));
         side.recompute_supply();
-        main.opponent = Some(Box::new(side));
-        if main.player.is_empty() {
-            main.player = self.title.clone();
+        let them = if v.opponent_id.is_empty() { None } else { lookup(&v.opponent_id) };
+        let name = if them.is_some() { String::new() } else { v.name.trim_start_matches("vs ").to_owned() };
+        let mut left = reference(them, &v.opponent_steps, &name, 0);
+        if left.is_none() {
+            // No opponent line written: the main line, for comparison.
+            let mut main = self.clone();
+            main.variations.clear();
+            main.opponent = None;
+            left = reference(Some(main), &[], &self.title, 0);
         }
-        main.to_build_order()
+        let mut line = side.player_build(u8::from(left.is_some()), &variation_title(word, v));
+        line.shared = self.shared_steps(&v.id);
+        let mut bo = side.to_build_order();
+        bo.players = match left {
+            Some(r) => vec![r, line],
+            None => vec![line],
+        };
+        bo.header.players = bo.players.iter().map(|p| p.player.clone()).collect();
+        bo
     }
 
     /// The build order as a one-player game, for the viewer.
@@ -906,7 +965,7 @@ impl BoFile {
             name: name.to_owned(),
             color: self.color,
         };
-        PlayerBuild { player, events, left_frame: None }
+        PlayerBuild { player, events, left_frame: None, shared: 0, reference: false }
     }
 }
 
@@ -932,8 +991,25 @@ fn write_steps(out: &mut String, steps: &[Step]) {
 
 /// Player colours as the file names them, in the game's palette order (see
 /// `theme::player_color`).
-pub const COLORS: [&str; 12] =
-    ["red", "blue", "teal", "purple", "orange", "brown", "white", "yellow", "green", "pale-yellow", "tan", "azure"];
+/// The game's 16 player colours, in its order (`game/tminimap.pcx`).
+pub const COLORS: [&str; 16] = [
+    "red",
+    "blue",
+    "teal",
+    "purple",
+    "orange",
+    "brown",
+    "white",
+    "yellow",
+    "green",
+    "pale-yellow",
+    "tan",
+    "azure",
+    "pale-green",
+    "bluish-grey",
+    "light-yellow",
+    "cyan",
+];
 
 pub fn color_name(index: u32) -> &'static str {
     COLORS.get(index as usize).copied().unwrap_or("")
@@ -1135,6 +1211,11 @@ fn parse_status_tag(tag: &str) -> Option<(Status, Option<u32>)> {
         _ => return None,
     };
     Some((status, frame))
+}
+
+/// The full name of a variation: "Variation 1 (vs 9 Pool)".
+pub fn variation_title(word: &str, v: &Variation) -> String {
+    if v.name.is_empty() { format!("{word} {}", v.id) } else { format!("{word} {} ({})", v.id, v.name) }
 }
 
 /// Name of the scouting step in files ("Scout" is a Protoss unit).
@@ -1415,7 +1496,29 @@ opponent-color = red
         assert_eq!(f.branches_of(None).count(), 1);
         let back = BoFile::parse(&f.to_text()).unwrap();
         assert_eq!(back, f);
-        assert_eq!(f.to_build_order_with(Some("1.1")).players.len(), 2);
+        assert_eq!(f.to_build_order_with(Some("1.1"), &|_| None, "Variation").players.len(), 2);
+    }
+
+    #[test]
+    fn variation_opponent_by_id_round_trips() {
+        let text = "BuildOrderStudio build-order 1
+race = Protoss
+matchup = PvZ
+
+[steps]
+0:00 0 4/9 Probe
+
+[variation 1 \"vs 9 Pool\" from 1]
+0:10 238 4/9 Pylon
+
+[variation-opponent 1]
+id = zvp-9-pool
+";
+        let f = BoFile::parse(text).unwrap();
+        assert_eq!(f.variations[0].opponent_id, "zvp-9-pool");
+        assert!(f.variations[0].opponent_steps.is_empty());
+        let again = BoFile::parse(&f.to_text()).unwrap();
+        assert_eq!(again.variations[0].opponent_id, "zvp-9-pool");
     }
 
     #[test]

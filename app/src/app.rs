@@ -265,6 +265,8 @@ pub struct App {
     /// A dialog drawn over the window (saving, players), and what is under
     /// the pointer in it.
     pub dialog: Option<crate::ui::dialog::Dialog>,
+    /// The answer to the unsaved-changes question, once given.
+    pub confirm: Option<Answer>,
     pub dialog_hover: Option<crate::ui::dialog::Hit>,
     /// A build order waiting for the system's Save dialog to give its path.
     pub pending_save: Option<BoFile>,
@@ -398,6 +400,7 @@ impl App {
             search_focused: false,
             downloading: false,
             dialog: None,
+            confirm: None,
             dialog_hover: None,
             pending_save: None,
             study_target: None,
@@ -448,6 +451,14 @@ impl App {
                 self.commit_field();
                 self.docs.push(Doc::new(kind, bo, file, path.clone(), file_name, location, ordinals));
                 self.active = self.docs.len() - 1;
+                // The build order the main line is played against comes from
+                // the database; it is there, hidden until its player is shown.
+                self.refresh_doc();
+                if let Some(d) = self.docs.last_mut()
+                    && d.bo.players.get(1).is_some_and(|p| p.reference)
+                {
+                    d.visible[1] = false;
+                }
                 self.load_view_state();
                 self.focus = Focus::Viewer;
                 if self.explorer.reveal(&path) {
@@ -894,6 +905,15 @@ impl App {
             d.selected = None;
         }
         self.refresh_doc();
+        // A variation shows both its columns; the main line's reference
+        // starts hidden again.
+        self.options.visible = [true; 8];
+        if let Some(d) = self.docs.get(self.active)
+            && d.variation.is_none()
+            && d.bo.players.get(1).is_some_and(|p| p.reference)
+        {
+            self.options.visible[1] = false;
+        }
         self.relayout();
     }
 
@@ -927,12 +947,26 @@ impl App {
 
     /// Recomputes what is under the pointer and repaints if it changed.
     pub fn update_hover(&mut self) {
-        let editor_hover = if self.shell.editor.is_some() { editor::hit(&self.editor_rects, self.mouse.0, self.mouse.1) } else { None };
+        // The editor's divider comes first: it lies over the edge of both panes.
+        let on_editor_splitter = self.drag.is_none()
+            && self
+                .shell
+                .editor_splitter
+                .is_some_and(|s| self.mouse.0 >= s.left && self.mouse.0 <= s.right && self.mouse.1 >= s.top && self.mouse.1 <= s.bottom);
+        let editor_hover = if on_editor_splitter {
+            None
+        } else if self.shell.editor.is_some() {
+            editor::hit(&self.editor_rects, self.mouse.0, self.mouse.1)
+        } else {
+            None
+        };
         if editor_hover != self.editor_hover {
             self.editor_hover = editor_hover;
             self.invalidate();
         }
-        let (hover, shell_hover) = if editor_hover.is_some() {
+        let (hover, shell_hover) = if on_editor_splitter {
+            (Hover::None, Some(Hit::EditorSplitter))
+        } else if editor_hover.is_some() {
             (Hover::None, None)
         } else if self.in_viewer() {
             let (w, h) = self.viewer_size();
@@ -1171,12 +1205,13 @@ impl App {
                 self.relayout();
             }
             Command::Range => self.open_range_dialog(false),
+            Command::Print => self.open_range_dialog(true),
             Command::ZoomIn => self.apply(Action::ZoomIn, false),
             Command::ZoomOut => self.apply(Action::ZoomOut, false),
             Command::ZoomReset => self.apply(Action::ZoomReset, false),
             Command::Language(l) => self.set_language(l),
-            Command::Shortcuts => return Some(Deferred::Message(s::tr().shortcuts_title.into(), s::tr().shortcuts_text.into())),
-            Command::About => return Some(Deferred::Message(menu::plain(&s::about_command()), s::about_text())),
+            Command::Shortcuts => self.show_dialog(crate::ui::dialog::Form::Shortcuts),
+            Command::About => self.show_dialog(crate::ui::dialog::Form::About),
             _ => {}
         }
         None
@@ -1198,6 +1233,7 @@ impl App {
             study: self.library.study.is_some(),
             two_players: self.bo_doc().and_then(|d| d.file.as_ref()).is_some_and(|f| f.sides() > 1),
             variation: self.bo_doc().is_some_and(|d| d.variation.is_some()),
+            editable: !self.doc().is_some_and(crate::document::editing::locked),
         }
     }
 
@@ -1336,6 +1372,7 @@ impl App {
         let result = unsafe {
             surface.target.BeginDraw();
             surface.target.Clear(Some(&gfx::rgba(theme::BG, 1.0)));
+            shell::clear_race_icons();
             if doc.is_some() {
                 // The viewer draws in its own coordinates, clipped to its area.
                 painter.clip(viewer);
@@ -1361,8 +1398,11 @@ impl App {
                 );
             }
             if let Some(dlg) = &self.dialog {
+                // Only the dialog's own icons can be pointed at.
+                shell::clear_race_icons();
                 dlg.paint(&painter, &self.gfx, w, h, self.dialog_hover);
             }
+            shell::paint_race_tip(&painter, &self.gfx, self.mouse);
             let issued = t.elapsed().as_secs_f64() * 1000.0;
             let r = surface.target.EndDraw(None, None);
             self.frame_ms = t.elapsed().as_secs_f64() * 1000.0;
@@ -1420,6 +1460,9 @@ impl App {
 
     pub fn on_mouse_move(&mut self, x: f32, y: f32) {
         self.mouse = (x, y);
+        if shell::race_hover_changed(self.mouse) {
+            self.invalidate();
+        }
         if self.dialog.is_some() {
             return self.dialog_mouse_move(x, y);
         }
@@ -1558,7 +1601,8 @@ impl App {
                     let (player, event) = (c.player, c.event);
                     // A card of the other player of the file makes it the one edited.
                     if let Some(d) = self.docs.get_mut(self.active)
-                        && (d.variation.is_some() && player < 2 || d.file.as_ref().is_some_and(|f| player < f.sides()))
+                        && d.file.is_some()
+                        && player < d.bo.players.len()
                         && d.side != player
                     {
                         self.editor.end();
@@ -2043,7 +2087,7 @@ impl App {
     /// shows (same filters), each chosen player's, then the variations.
     /// `o` is the viewer's options with the players and the range chosen
     /// in the print dialog.
-    pub fn print_doc(&mut self, o: &Options) {
+    pub fn print_doc(&mut self, o: &Options, variations: bool) {
         use crate::ui::print::{Row, Section};
         let Some(d) = self.docs.get(self.active) else { return };
         let rows_of = |events: &[replay::build_order::Event], race: replay::header::Race, from: usize| -> Vec<Row> {
@@ -2064,20 +2108,25 @@ impl App {
                 })
                 .collect()
         };
-        let main = d.file.as_ref().map_or_else(|| d.bo.clone(), |f| f.to_build_order());
+        // What the viewer shows (a variation and its opponent, or the main
+        // line and its opponent), only the players chosen.
+        let shown = &d.bo;
         let mut sections = Vec::new();
-        for (i, p) in main.players.iter().enumerate() {
+        let mut own_chosen = false;
+        for (i, p) in shown.players.iter().enumerate() {
             if !o.visible.get(i).copied().unwrap_or(true) {
                 continue;
             }
-            let title = if main.players.len() > 1 || d.file.is_none() { p.player.name.clone() } else { s::tr().var_main.to_owned() };
+            own_chosen |= !p.reference;
+            let title = if shown.players.len() > 1 || d.file.is_none() { p.player.name.clone() } else { s::tr().var_main.to_owned() };
             let rows = rows_of(&p.events, p.player.race, 0);
             sections.push(Section { title, note: String::new(), rows });
         }
-        if let Some(f) = &d.file {
+        // The main line's variations, when asked for and its own player is chosen.
+        if let Some(f) = d.file.as_ref().filter(|_| variations && own_chosen && d.variation.is_none()) {
             for v in &f.variations {
-                let bo = f.to_build_order_with(Some(&v.id));
-                let Some(p) = bo.players.get(1) else { continue };
+                let bo = f.to_build_order_with(Some(&v.id), &|_| None, s::tr().var_word);
+                let Some(p) = bo.players.iter().find(|p| !p.reference) else { continue };
                 let from = f.shared_steps(&v.id);
                 let title = if v.name.is_empty() { v.id.clone() } else { format!("{} · {}", v.id, v.name) };
                 sections.push(Section { title, note: v.trigger.clone(), rows: rows_of(&p.events, p.player.race, from) });
@@ -2103,4 +2152,12 @@ impl App {
         }
         crate::ui::panels::open_url(&path.to_string_lossy());
     }
+}
+
+/// An answer to the unsaved-changes question.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Answer {
+    Yes,
+    No,
+    Cancel,
 }

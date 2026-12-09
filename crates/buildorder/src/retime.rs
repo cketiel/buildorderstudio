@@ -16,7 +16,7 @@ use replay::header::Race;
 use crate::bo::{self, Anchor, Step};
 
 /// Minerals a worker brings in per frame, and gas per worker on gas.
-const MINERALS_PER_FRAME: f64 = 0.045;
+const MINERALS_PER_FRAME: f64 = 0.050;
 const GAS_PER_FRAME: f64 = 0.036;
 /// Workers a base can use on minerals, and on each gas building.
 const MINERS_PER_BASE: u32 = 18;
@@ -26,6 +26,18 @@ const LARVA_FRAMES: u32 = 342;
 const MAX_LARVAE: u32 = 3;
 /// Longest wait for one step before giving up on it.
 const MAX_WAIT: u32 = 40_000;
+/// Frames from a worker's birth to its first minerals at the Nexus: the walk
+/// to the patch, the mining and the way back (fitted to the 6th Probe at 0:15).
+const FIRST_TRIP_FRAMES: u32 = 100;
+/// The walk of the worker that builds: next to the main (0.8 s) or to the
+/// natural (8 s, from the main to the natural on a two-player map).
+const WALK_NEAR_FRAMES: u32 = 19;
+const WALK_NATURAL_FRAMES: u32 = 8 * 1000 / 42;
+/// A worker sent to the natural leaves up to 2 s before the previous step,
+/// so it is there when the minerals are.
+/// A scout leaves this long after the step before it.
+const SCOUT_AFTER_FRAMES: u32 = 1000 / 42;
+const LEAVE_EARLY_FRAMES: u32 = 2 * 1000 / 42;
 
 const HATCHERY: u16 = 131;
 const LAIR: u16 = 132;
@@ -177,7 +189,10 @@ struct Sim {
     frame: u32,
     minerals: f64,
     gas: f64,
-    workers: u32,
+    /// Frames from which each worker brings minerals.
+    workers: Vec<u32>,
+    /// Workers away building: (from, until).
+    away: Vec<(u32, u32)>,
     supply_x2: i32,
     /// Supply providers: (done frame, supply in half units).
     providers: Vec<(u32, u16)>,
@@ -200,7 +215,8 @@ impl Sim {
             frame: 0,
             minerals: 50.0,
             gas: 0.0,
-            workers: 4,
+            workers: vec![FIRST_TRIP_FRAMES; 4],
+            away: Vec::new(),
             supply_x2: 8,
             providers: Vec::new(),
             halls: vec![0],
@@ -257,8 +273,11 @@ impl Sim {
     fn tick(&mut self) {
         let bases = self.halls.iter().filter(|&&d| d <= self.frame).count().max(1) as u32;
         let ready_gas = self.gas_buildings.iter().filter(|&&d| d <= self.frame).count() as u32;
-        let on_gas = (ready_gas * ON_GAS).min(self.workers.saturating_sub(1));
-        let mining = (self.workers - on_gas).min(MINERS_PER_BASE * bases);
+        let now = self.frame;
+        let away = self.away.iter().filter(|&&(a, b)| a <= now && now < b).count() as u32;
+        let workers = (self.workers.iter().filter(|&&w| w <= now).count() as u32).saturating_sub(away);
+        let on_gas = (ready_gas * ON_GAS).min(workers.saturating_sub(1));
+        let mining = (workers - on_gas).min(MINERS_PER_BASE * bases);
         self.minerals += mining as f64 * MINERALS_PER_FRAME;
         self.gas += on_gas as f64 * GAS_PER_FRAME;
         self.frame += 1;
@@ -318,9 +337,22 @@ impl Sim {
         };
         let larva = needs_larva(st.item, self.race);
         let delta = bo::supply_delta(st.item, self.race);
+        // A Protoss or Terran worker walks to the site: it leaves after the
+        // previous step and stops mining on the way.
+        let walk = match st.item {
+            Item::Building(id) if matches!(data::finish(id), data::Finish::WarpIn | data::Finish::Construction) => {
+                if st.note.to_lowercase().contains("natural") { WALK_NATURAL_FRAMES } else { WALK_NEAR_FRAMES }
+            }
+            _ => 0,
+        };
+        // A worker that just placed a building goes on to scout a second later.
+        let walk = if st.item == Item::Scout { SCOUT_AFTER_FRAMES } else { walk };
+        let early = if walk == WALK_NATURAL_FRAMES { LEAVE_EARLY_FRAMES } else { 0 };
+        let earliest = self.placed.last().map_or(0, |p| p.2).saturating_sub(early) + walk;
         let mut waited = 0;
         loop {
-            let ok = self.anchor_met(st.anchor)
+            let ok = self.frame >= earliest
+                && self.anchor_met(st.anchor)
                 && self.requirements_met(&needs)
                 && self.producer_free(made_by)
                 && self.minerals >= m as f64
@@ -334,6 +366,13 @@ impl Sim {
             waited += 1;
         }
         let at = self.frame;
+        if walk > 0 && st.item != Item::Scout {
+            // Minerals it did not bring while walking there, and its way back
+            // (a Terran worker stays until the building is done).
+            self.minerals -= walk as f64 * MINERALS_PER_FRAME;
+            let back = if self.race == Race::Terran { time + walk } else { walk };
+            self.away.push((at, at + back));
+        }
         self.minerals -= m as f64;
         self.gas -= g as f64;
         if larva {
@@ -345,11 +384,11 @@ impl Sim {
         }
         if let Item::Unit(id) | Item::Building(id) = st.item {
             if id == data::worker(self.race) {
-                self.workers += 1;
+                self.workers.push(at + time + FIRST_TRIP_FRAMES);
             }
             // A Drone becomes the building it makes.
-            if self.race == Race::Zerg && delta < 0 {
-                self.workers = self.workers.saturating_sub(1);
+            if self.race == Race::Zerg && delta < 0 && !self.workers.is_empty() {
+                self.workers.remove(0);
             }
             if let Some(d) = data::unit(id)
                 && d.provides_x2 > 0

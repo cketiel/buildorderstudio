@@ -65,9 +65,27 @@ pub struct Snapshot {
 /// or, with a variation open and its column chosen, the variation's whole line.
 pub fn edited_side(d: &Doc) -> Option<std::borrow::Cow<'_, BoFile>> {
     let f = d.file.as_ref()?;
+    if locked(d) {
+        return None;
+    }
     match (&d.variation, d.side) {
         (Some(id), 1) => f.variation_view(id).map(std::borrow::Cow::Owned),
         _ => Some(std::borrow::Cow::Borrowed(f.side(d.side))),
+    }
+}
+
+/// The column chosen is a line shown for reference: it is not edited here.
+pub fn locked(d: &Doc) -> bool {
+    d.bo.players.get(d.side).is_some_and(|p| p.reference)
+}
+
+/// The id of the reference line in a document's view: the opponent of the
+/// variation open, or the build order the main line is played against.
+pub fn reference_id(d: &Doc) -> String {
+    let Some(f) = &d.file else { return String::new() };
+    match d.variation.as_deref().and_then(|id| f.variation(id)) {
+        Some(v) => v.opponent_id.clone(),
+        None => f.values("main-vs").next().unwrap_or_default(),
     }
 }
 
@@ -299,6 +317,9 @@ impl App {
             }
         }
         self.editor_rects = match (self.shell.editor, self.docs.get(self.active)) {
+            (Some(r), Some(d)) if d.file.is_some() && locked(d) => {
+                editor::layout_locked(r, &reference_id(d), &Self::palette_context(d, self.editor.group))
+            }
             (Some(r), Some(d)) if d.file.is_some() => {
                 let f = d.file.as_ref().expect("checked");
                 let warnings = Self::step_warnings(d);
@@ -321,7 +342,7 @@ impl App {
     /// item can be ordered then, the players and their colours.
     fn palette_context(d: &Doc, group: editor::Group) -> editor::PaletteContext {
         let f = d.file.as_ref().expect("bo doc");
-        let view = edited_side(d).expect("bo doc");
+        let view = edited_side(d).unwrap_or(std::borrow::Cow::Borrowed(f));
         let sf: &BoFile = &view;
         let at = Self::insert_frame(sf, d.selected);
         let events = d.bo.players.get(d.side).map_or(&[][..], |p| p.events.as_slice());
@@ -333,17 +354,22 @@ impl App {
                 (item, replay::tech::availability(race, events, item, level, bo::build_time(item, level), at))
             })
             .collect();
-        let players = (0..f.sides())
-            .map(|i| {
-                let p = f.side(i);
-                let name = if p.player.trim().is_empty() { bo::generic_player(p.race()) } else { p.player.clone() };
-                (name, p.race(), crate::ui::view::pcolor(&d.bo, i))
-            })
-            .collect();
+        // The players the viewer shows, the reference line included.
+        let players =
+            d.bo.players
+                .iter()
+                .enumerate()
+                .map(|(i, p)| {
+                    let name = if p.player.name.trim().is_empty() { bo::generic_player(p.player.race) } else { p.player.name.clone() };
+                    (name, p.player.race, crate::ui::view::pcolor(&d.bo, i), p.reference)
+                })
+                .collect();
+        let _ = f;
         editor::PaletteContext {
             at,
             avail,
             players,
+            side: d.side,
             tint: crate::ui::view::pcolor(&d.bo, d.side.min(d.bo.players.len().saturating_sub(1))),
             worker: replay::data::worker(race),
         }
@@ -380,6 +406,21 @@ impl App {
     /// that breaks the tech tree (a Gateway before any Pylon is finished) is
     /// not made. Returns whether the change was made.
     pub fn edit(&mut self, structure: bool, change: impl FnOnce(&mut BoFile, &mut Option<usize>)) -> bool {
+        if self.doc().is_some_and(locked) {
+            self.set_notice(s::tr().ref_locked.into());
+            self.invalidate();
+            return false;
+        }
+        self.edit_unlocked(structure, change)
+    }
+
+    /// A change to the file's header (a colour), allowed with a reference
+    /// line chosen: it does not touch that line's steps.
+    pub fn edit_whole(&mut self, change: impl FnOnce(&mut BoFile)) -> bool {
+        self.edit_unlocked(false, |f, _| change(f))
+    }
+
+    fn edit_unlocked(&mut self, structure: bool, change: impl FnOnce(&mut BoFile, &mut Option<usize>)) -> bool {
         let Some(d) = self.docs.get_mut(self.active) else { return false };
         let Some(file) = d.file.as_mut() else { return false };
         let before = Snapshot { file: file.clone(), selected: d.selected };
@@ -442,15 +483,17 @@ impl App {
 
     /// Rebuilds what the viewer shows of the active build order.
     pub fn refresh_doc(&mut self) {
+        let (lib, copy) = (&self.library, &self.editor.db_copy);
+        let lookup = |id: &str| lib.dbs.iter().chain(copy.iter()).find_map(|db| db.get(id)).map(|e| e.bo.clone());
         let Some(d) = self.docs.get_mut(self.active) else { return };
         let Some(file) = &d.file else { return };
         if d.variation.as_deref().is_some_and(|id| file.variation(id).is_none()) {
             d.variation = None;
         }
-        d.bo = file.to_build_order_with(d.variation.as_deref());
+        d.bo = file.to_build_order_with(d.variation.as_deref(), &lookup, s::tr().var_word);
         d.ordinals = layout::ordinals(&d.bo);
         d.heading = Some(crate::app::bo_heading(file, &d.bo, &d.file_name));
-        if d.side >= file.sides() && d.variation.is_none() {
+        if d.side >= d.bo.players.len().max(1) {
             d.side = 0;
         }
         let len = edited_side(d).map_or(0, |v| v.steps.len());
@@ -838,6 +881,7 @@ impl App {
                 self.relayout();
             }
             Hit::AddOpponent => self.open_players_dialog(true, None),
+            Hit::PlayerColor(i) => self.open_color_dialog(i),
             Hit::Delete => self.delete_step(),
             Hit::Duplicate => self.duplicate_step(),
             Hit::Tab(tab) => {

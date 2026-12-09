@@ -129,11 +129,6 @@ pub fn source(s: Source) -> &'static str {
     }
 }
 
-/// Time an item takes, as `m:ss`. Language-neutral.
-pub fn duration(seconds: u32) -> String {
-    minutes(seconds)
-}
-
 /// Exact moment of an order on the axis: game time and frame. Language-neutral.
 pub fn exact_time(clock: &str, frame: u32) -> (String, String) {
     (clock.to_owned(), format!("({frame})"))
@@ -149,11 +144,6 @@ pub fn about_command() -> String {
 /// Notice for a command that is not ready yet.
 pub fn not_available(command: &str) -> String {
     fill(tr().not_available, &[&command])
-}
-
-/// Text of the About box.
-pub fn about_text() -> String {
-    fill(tr().about_text, &[&APP_NAME, &env!("CARGO_PKG_VERSION")])
 }
 
 // --- Explorer -----------------------------------------------------------------

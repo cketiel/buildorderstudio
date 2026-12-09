@@ -110,9 +110,9 @@ link each line to the professional games that played it. See the [roadmap](#road
   it, and says it was edited from its first change; one written by hand says so too.
 - **Print**: a black-and-white page that puts the supply first, the target most players can keep,
   with each item's icon, its hotkey (`Pylon (BP)`) and the pro's time as a reference, in as many columns as it needs (up to three), filling the A4 or Letter page.
-  It prints the steps the viewer shows and then the variations, and opens in the browser to print or
-  save as PDF. You choose whose build order (one player of a replay, or all) and how far: up to a
-  time or the first steps. The hotkeys come from the game's own string table ([docs/HOTKEYS.md](docs/HOTKEYS.md)).
+  It prints what the viewer shows and opens in the browser to print or save as PDF. You choose whose
+  build order (one player, the opponent or both), how far (up to a time or the first steps) and, from
+  the main line, whether to add its variations; inside a variation, only that variation is printed. The hotkeys come from the game's own string table ([docs/HOTKEYS.md](docs/HOTKEYS.md)).
 - **How far to show**: up to any time (`m:ss`) or the first steps of each player, one or the other so
   they never contradict each other. Each player's chip shows how many steps are on screen.
 - **Studies**: a repertoire of build orders for your race, with a folder per matchup (real folders on
@@ -122,11 +122,14 @@ link each line to the professional games that played it. See the [roadmap](#road
   ([buildorderbase](https://github.com/cketiel/buildorderbase)) and your own, grouped by race and
   matchup, with search by name, alias or matchup and the counters of each build order. The official
   one is downloaded and updated only when you ask (its checksum is verified); your additions are marked
-  as not official, and **Suggest for the official database** opens its form on GitHub filled in.
-- **Menus** for files, editing, studies, databases, view, language and help. Printing has its place in
-  the menus and will follow.
+  as not official. Proposing build orders to the official database is paused for now.
+- **Menus** for files, editing, studies, databases, view, language and help; a command that cannot
+  apply is greyed out.
+- **The game's look**: unit and building cards show the game's HD sprite in the player's colour,
+  research is drawn in the console's yellow with its level on the badge, and each player can take any
+  of the game's 16 colours (the colour dot in the Steps tab). Races are shown by their worker's icon.
 - **Remembers** the language, the replays folder, the side bar and the recent files between sessions.
-- **A single executable** of about 1 MB: no installer, no runtime and no DLLs of its own.
+- **A single executable** of about 3 MB, the sprites included: no installer, no runtime and no DLLs of its own.
 - **Fast**: a replay on screen in under 100 ms, parsed in about half a millisecond, and smooth
   scrolling on every replay tested. See [docs/METRICS.md](docs/METRICS.md).
 - **Multilingual**: English and Spanish, with more languages on the way.

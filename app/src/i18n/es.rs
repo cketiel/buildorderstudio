@@ -123,14 +123,6 @@ pub static CATALOG: Catalog = Catalog {
         \n\
         +  −  0    Acercar, alejar, restablecer (también Ctrl+rueda)\n\
         Flechas, Re Pág/Av Pág, Inicio, Fin    Desplazarse",
-    about_text: "{0} {1}\n\
-        \n\
-        Visor de build orders para replays de StarCraft: Brood War y Remastered.\n\
-        \n\
-        Creado por Roger Rodriguez Navarro\n\
-        cketielbr@gmail.com\n\
-\n\
-        Licencia MIT · github.com/cketiel/buildorderstudio",
 
     filters: "Filtros",
     open_title: "Abrir un replay o un build order",
@@ -345,6 +337,22 @@ Los tiempos son estimados: un replay registra clics, no la partida. Los minerale
     form_name: "Nombre",
     form_race: "Raza",
     form_color: "Color",
+    confirm_title: "Cambios sin guardar",
+    btn_yes: "Sí",
+    btn_no: "No",
+    shortcuts_groups: "General|Vista|Zoom y desplazamiento",
+    about_desc: "Visor y editor de build orders para StarCraft: Brood War y Remastered.",
+    about_version: "Versión {0}",
+    about_by: "Creado por {0}",
+    about_license: "Licencia MIT",
+    about_repo: "Código fuente",
+    about_contact: "Contacto",
+    btn_close: "Cerrar",
+    print_lines: "LÍNEAS",
+    print_main_line: "Solo la línea principal",
+    print_all_lines: "Todas las variantes",
+    change_color: "Cambiar color",
+    color_title: "Color de {0}",
     editor_players: "JUGADORES",
     editor_players_hint: "Haz clic en un jugador para editar sus pasos.",
     editor_add_opponent: "+ Añadir oponente…",
@@ -509,6 +517,10 @@ Los tiempos son estimados: un replay registra clics, no la partida. Los minerale
     tip_ordered: "Encargado",
     cmd_queues: "Mostrar &colas y clics",
     var_main: "Línea principal",
+    var_word: "Variante",
+    var_starts: "Aquí empieza {0}",
+    ref_locked: "Build order de referencia",
+    ref_locked_text: "Este build order viene de la base de datos por su id ({0}). Aquí solo se muestra: para cambiarlo, abre el build order original.",
     var_seen: "Se ve",
     var_more: "{0} pasos · clic para abrirla junto a la línea principal",
     avail_ready: "{0} está disponible a las {1}.",

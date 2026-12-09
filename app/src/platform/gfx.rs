@@ -66,6 +66,8 @@ pub struct Surface {
     /// Copies of the atlas tinted with a player's colour, made when first
     /// needed (the palette of the editor).
     tinted: std::cell::RefCell<Vec<(u32, ID2D1Bitmap1)>>,
+    /// Unit and building sprites in a player's colour, made when first drawn.
+    sprites: std::cell::RefCell<std::collections::HashMap<(u16, u32), Option<ID2D1Bitmap1>>>,
 }
 
 /// Direct3D device created on a worker thread at the very start of the
@@ -336,8 +338,16 @@ impl Gfx {
                     .CreateBitmap(D2D_SIZE_U { width: a.width, height: a.height }, Some(a.bgra.as_ptr() as *const _), a.width * 4, &props)
                     .ok()
             });
-            let mut surface =
-                Surface { target, swap_chain, brush, icons, icons_scaled: None, scale: self.dpi / 96.0, tinted: Default::default() };
+            let mut surface = Surface {
+                target,
+                swap_chain,
+                brush,
+                icons,
+                icons_scaled: None,
+                scale: self.dpi / 96.0,
+                tinted: Default::default(),
+                sprites: Default::default(),
+            };
             surface.icons_scaled = scale_icons(&surface);
             bind_back_buffer(&surface)?;
             self.surface = Some(surface);
@@ -533,6 +543,13 @@ impl Painter<'_> {
         }
     }
 
+    /// Where the origin is now, in window coordinates.
+    pub fn origin(&self) -> (f32, f32) {
+        let mut m = windows_numerics::Matrix3x2::default();
+        unsafe { self.s.target.GetTransform(&mut m) };
+        (m.M31, m.M32)
+    }
+
     /// Moves the origin of everything drawn next to (`dx`, `dy`).
     pub fn translate(&self, dx: f32, dy: f32) {
         unsafe { self.s.target.SetTransform(&windows_numerics::Matrix3x2::translation(dx, dy)) };
@@ -632,6 +649,93 @@ impl Painter<'_> {
         }
     }
 
+    /// Draws a unit's or building's sprite in a player's colour, fitted and
+    /// centred in `r`; returns `false` if it has none.
+    pub fn sprite(&self, item: replay::build_order::Item, r: D2D_RECT_F, color: u32, opacity: f32) -> bool {
+        let (replay::build_order::Item::Unit(id) | replay::build_order::Item::Building(id)) = item else { return false };
+        let Some(sp) = crate::ui::sprites::get(id) else { return false };
+        let mut cache = self.s.sprites.borrow_mut();
+        let bitmap = cache.entry((id, color)).or_insert_with(|| {
+            let px = sp.bgra(color);
+            let props = D2D1_BITMAP_PROPERTIES1 {
+                pixelFormat: D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED },
+                dpiX: 96.0,
+                dpiY: 96.0,
+                ..Default::default()
+            };
+            unsafe {
+                self.s
+                    .target
+                    .CreateBitmap(D2D_SIZE_U { width: sp.width, height: sp.height }, Some(px.as_ptr() as *const _), sp.width * 4, &props)
+                    .ok()
+            }
+        });
+        let Some(bitmap) = bitmap else { return false };
+        let (bw, bh) = (r.right - r.left, r.bottom - r.top);
+        let k = (bw / sp.width as f32).min(bh / sp.height as f32);
+        let (w, h) = (sp.width as f32 * k, sp.height as f32 * k);
+        let (x, y) = (r.left + (bw - w) / 2.0, r.top + (bh - h) / 2.0);
+        unsafe {
+            self.s.target.DrawBitmap(
+                &*bitmap,
+                Some(&rect(x, y, x + w, y + h)),
+                opacity,
+                D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC,
+                Some(&rect(0.0, 0.0, sp.width as f32, sp.height as f32)),
+                None,
+            );
+        }
+        true
+    }
+
+    /// Draws an alpha mask (`size` × `size`) in a colour, fitted in `r`.
+    pub fn mask(&self, alpha: &[u8], size: u32, r: D2D_RECT_F, color: u32) {
+        let mut cache = self.s.sprites.borrow_mut();
+        let bitmap = cache.entry((u16::MAX - 1, color)).or_insert_with(|| {
+            let (cr, cg, cb) = ((color >> 16) & 255, (color >> 8) & 255, color & 255);
+            let px: Vec<u8> = alpha
+                .iter()
+                .flat_map(|&a| {
+                    let a = a as u32;
+                    [(cb * a / 255) as u8, (cg * a / 255) as u8, (cr * a / 255) as u8, a as u8]
+                })
+                .collect();
+            let props = D2D1_BITMAP_PROPERTIES1 {
+                pixelFormat: D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED },
+                dpiX: 96.0,
+                dpiY: 96.0,
+                ..Default::default()
+            };
+            unsafe {
+                self.s.target.CreateBitmap(D2D_SIZE_U { width: size, height: size }, Some(px.as_ptr() as *const _), size * 4, &props).ok()
+            }
+        });
+        if let Some(b) = bitmap {
+            unsafe { self.s.target.DrawBitmap(&*b, Some(&r), 1.0, D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC, None, None) };
+        }
+    }
+
+    /// Draws the app's own icon (from the executable's resources) in `r`.
+    pub fn app_icon(&self, r: D2D_RECT_F) {
+        const SIZE: u32 = 64;
+        let mut cache = self.s.sprites.borrow_mut();
+        let bitmap = cache.entry((u16::MAX, SIZE)).or_insert_with(|| {
+            let px = app_icon_bgra(SIZE)?;
+            let props = D2D1_BITMAP_PROPERTIES1 {
+                pixelFormat: D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED },
+                dpiX: 96.0,
+                dpiY: 96.0,
+                ..Default::default()
+            };
+            unsafe {
+                self.s.target.CreateBitmap(D2D_SIZE_U { width: SIZE, height: SIZE }, Some(px.as_ptr() as *const _), SIZE * 4, &props).ok()
+            }
+        });
+        if let Some(b) = bitmap {
+            unsafe { self.s.target.DrawBitmap(&*b, Some(&r), 1.0, D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC, None, None) };
+        }
+    }
+
     pub fn icon(&self, item: replay::build_order::Item, r: D2D_RECT_F, opacity: f32) -> bool {
         let Some(slot) = crate::ui::icons::slot(item) else { return false };
         // Fast path: 1:1 copy from the scaled atlas, aligned to physical pixels.
@@ -662,5 +766,49 @@ impl Painter<'_> {
             self.s.target.DrawBitmap(bitmap, Some(&r), opacity, D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC, Some(&rect(l, t, rr, b)), None);
         }
         true
+    }
+}
+
+/// The app's icon (resource 1) at `size` pixels, premultiplied BGRA.
+fn app_icon_bgra(size: u32) -> Option<Vec<u8>> {
+    use windows::Win32::Graphics::Gdi::{BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, DeleteObject, GetDC, GetDIBits, ReleaseDC};
+    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, HICON, ICONINFO, IMAGE_ICON, LR_DEFAULTCOLOR, LoadImageW};
+    unsafe {
+        let instance = GetModuleHandleW(None).ok()?;
+        let h =
+            LoadImageW(Some(instance.into()), windows::core::PCWSTR(1 as _), IMAGE_ICON, size as i32, size as i32, LR_DEFAULTCOLOR).ok()?;
+        let icon = HICON(h.0);
+        let mut info = ICONINFO::default();
+        GetIconInfo(icon, &mut info).ok()?;
+        let mut bmi = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: size as i32,
+                biHeight: -(size as i32),
+                biPlanes: 1,
+                biBitCount: 32,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut px = vec![0u8; (size * size * 4) as usize];
+        let dc = GetDC(None);
+        let lines = GetDIBits(dc, info.hbmColor, 0, size, Some(px.as_mut_ptr() as *mut _), &mut bmi, DIB_RGB_COLORS);
+        ReleaseDC(None, dc);
+        let _ = DeleteObject(info.hbmColor.into());
+        let _ = DeleteObject(info.hbmMask.into());
+        let _ = DestroyIcon(icon);
+        if lines == 0 {
+            return None;
+        }
+        // Straight alpha to premultiplied.
+        for c in px.as_chunks_mut::<4>().0 {
+            let a = c[3] as u32;
+            for v in &mut c[..3] {
+                *v = (*v as u32 * a / 255) as u8;
+            }
+        }
+        Some(px)
     }
 }

@@ -46,23 +46,30 @@ pub fn card_color(item: Item, cat: Category) -> u32 {
     }
 }
 
-/// In-game player colour (palette index), brightened for a dark background.
+/// The game's 16 player colours, exactly as `game/tminimap.pcx` holds them
+/// (the same as the first shade of each player in `game/tunit.pcx`).
+pub const GAME_COLORS: [u32; 16] = [
+    0xf40404, // red
+    0x0c48cc, // blue
+    0x2cb494, // teal
+    0x88409c, // purple
+    0xf88c14, // orange
+    0x703014, // brown
+    0xcce0d0, // white
+    0xfcfc38, // yellow
+    0x088008, // green
+    0xfcfc7c, // pale yellow
+    0xecc4b0, // tan
+    0x4068d4, // azure
+    0x74a47c, // pale green
+    0x9090b8, // bluish grey
+    0xfcfc7c, // light yellow (the same as pale yellow in the game's files)
+    0x00e4fc, // cyan
+];
+
+/// A player's colour (palette index): the game's own.
 pub fn player_color(index: Option<u32>) -> u32 {
-    match index.unwrap_or(u32::MAX) {
-        0 => 0xff5a5a,  // red
-        1 => 0x5b8cff,  // blue
-        2 => 0x3fd0b0,  // teal
-        3 => 0xb77fd6,  // purple
-        4 => 0xffa140,  // orange
-        5 => 0xc08a5c,  // brown
-        6 => 0xe8eef0,  // white
-        7 => 0xf5e663,  // yellow
-        8 => 0x58c25a,  // green
-        9 => 0xf0ee9a,  // pale yellow
-        10 => 0xeec9b5, // tan
-        11 => 0x6f9cff, // azure
-        _ => ACCENT,
-    }
+    index.and_then(|i| GAME_COLORS.get(i as usize).copied()).unwrap_or(ACCENT)
 }
 
 /// Converts `0xRRGGBB` to a Win32 `COLORREF` value (`0x00BBGGRR`).

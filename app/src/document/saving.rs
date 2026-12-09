@@ -8,10 +8,10 @@ use std::path::{Path, PathBuf};
 
 use replay::header::Race;
 
-use crate::app::{App, Deferred, Doc, Focus};
+use crate::app::{Answer, App, Deferred, Doc, Focus};
 use crate::settings::{self, Panel};
 use crate::strings as s;
-use crate::ui::dialog::{By, Dest, Dialog, Form, Outcome, PlayerSpec, PlayersForm, RangeForm, SaveForm, What};
+use crate::ui::dialog::{By, ColorForm, Dest, Dialog, Form, Outcome, PlayerSpec, PlayersForm, RangeForm, SaveForm, What};
 use crate::ui::explorer::Kind;
 use buildorder::bo::{self, BoFile};
 
@@ -24,7 +24,7 @@ impl App {
         }
     }
 
-    fn show_dialog(&mut self, form: Form) {
+    pub fn show_dialog(&mut self, form: Form) {
         self.commit_field();
         self.search_focused = false;
         self.dialog = Some(Dialog::new(form));
@@ -108,6 +108,49 @@ impl App {
         self.show_dialog(Form::Players(form));
     }
 
+    /// Opens the dialog to choose a player's colour.
+    pub fn open_color_dialog(&mut self, i: usize) {
+        let Some(d) = self.doc() else { return };
+        let Some(pb) = d.bo.players.get(i) else { return };
+        let name = if pb.player.name.trim().is_empty() { bo::generic_player(pb.player.race) } else { pb.player.name.clone() };
+        let form = ColorForm { player: i, name, race: pb.player.race, color: pb.player.color.unwrap_or(0) };
+        self.show_dialog(Form::Color(form));
+    }
+
+    /// Gives a player of the viewer a colour of the game. In a build order it
+    /// is kept in the file (a reference line's in `reference-color`); a
+    /// replay's only changes on screen.
+    pub fn set_player_color(&mut self, i: usize, color: u32) {
+        let Some(d) = self.docs.get(self.active) else { return };
+        let Some(pb) = d.bo.players.get(i) else { return };
+        if d.file.is_none() {
+            if let Some(d) = self.docs.get_mut(self.active) {
+                d.bo.players[i].player.color = Some(color);
+                if let Some(h) = d.bo.header.players.get_mut(i) {
+                    h.color = Some(color);
+                }
+            }
+            self.relayout();
+            self.invalidate();
+            return;
+        }
+        let reference = pb.reference;
+        let variation = d.variation.is_some();
+        // The file's own colours, not a variation's view of them.
+        let changed = self.edit_whole(|file| {
+            if reference {
+                file.set_values("reference-color", &[bo::color_name(color)]);
+            } else if variation {
+                file.color = Some(color);
+            } else {
+                file.side_mut(i).color = Some(color);
+            }
+        });
+        if changed {
+            self.layout_editor();
+        }
+    }
+
     /// Opens the dialog to choose how far the view goes (up to a time or the
     /// first steps) or, for `print`, also whose build order is printed.
     pub fn open_range_dialog(&mut self, print: bool) {
@@ -135,7 +178,9 @@ impl App {
         };
         // Only the chosen players count when the dialog is for the viewer.
         let what = if print { what } else { What::Both };
-        let mut form = RangeForm { print, players, what, by, time, steps, frames };
+        // The main line of a file with variations: whether to print them.
+        let variations = (print && d.variation.is_none() && d.file.as_ref().is_some_and(|f| !f.variations.is_empty())).then_some(true);
+        let mut form = RangeForm { print, players, what, variations, by, time, steps, frames };
         if !print {
             for (i, f) in form.frames.iter_mut().enumerate() {
                 if !visible.contains(&i) {
@@ -160,7 +205,7 @@ impl App {
             } else {
                 o.visible = [true; 8];
             }
-            self.print_doc(&o);
+            self.print_doc(&o, f.variations.unwrap_or(false));
         } else {
             self.options = o;
             self.relayout();
@@ -197,8 +242,11 @@ impl App {
     fn dialog_outcome(&mut self, outcome: Outcome) -> Option<Deferred> {
         match outcome {
             Outcome::None => None,
-            Outcome::Cancel => {
-                self.dialog = None;
+            Outcome::Cancel | Outcome::No => {
+                let dlg = self.dialog.take()?;
+                if matches!(dlg.form, Form::Confirm(_)) {
+                    self.confirm = Some(if outcome == Outcome::No { Answer::No } else { Answer::Cancel });
+                }
                 self.invalidate();
                 None
             }
@@ -213,6 +261,15 @@ impl App {
                     }
                     Form::Range(f) => {
                         self.finish_range(f);
+                        None
+                    }
+                    Form::Color(f) => {
+                        self.set_player_color(f.player, f.color);
+                        None
+                    }
+                    Form::About | Form::Shortcuts => None,
+                    Form::Confirm(_) => {
+                        self.confirm = Some(Answer::Yes);
                         None
                     }
                 }

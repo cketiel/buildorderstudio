@@ -117,9 +117,10 @@ está en la [hoja de ruta](#hoja-de-ruta).
   dice.
 - **Imprimir**: una hoja en blanco y negro que pone primero el suministro, la referencia que la
   mayoría puede cumplir, con el icono de cada elemento, su tecla (`Pylon (BP)`) y el tiempo del
-  profesional como referencia, en las columnas que necesite (hasta tres), llenando la hoja A4 o Carta. Imprime los pasos que muestra el visor y después las
-  variantes, y se abre en el navegador para imprimir o guardar como PDF. Eliges de quién es el build
-  order (un jugador del replay o todos) y hasta dónde: hasta un tiempo o los primeros pasos. Las
+  profesional como referencia, en las columnas que necesite (hasta tres), llenando la hoja A4 o Carta. Imprime lo que muestra el visor y se abre en el navegador
+  para imprimir o guardar como PDF. Eliges de quién es el build order (un jugador, el oponente o los
+  dos), hasta dónde (hasta un tiempo o los primeros pasos) y, desde la línea principal, si añadir sus
+  variantes; dentro de una variante solo se imprime esa variante. Las
   teclas salen de la tabla de textos del propio juego ([docs/HOTKEYS.md](docs/HOTKEYS.md)).
 - **Hasta dónde mostrar**: hasta cualquier tiempo (`m:ss`) o los primeros pasos de cada jugador, una
   cosa o la otra para que nunca se contradigan. La ficha de cada jugador dice cuántos pasos se ven.
@@ -131,13 +132,16 @@ está en la [hoja de ruta](#hoja-de-ruta).
   ([buildorderbase](https://github.com/cketiel/buildorderbase)) y la tuya, agrupadas por raza y
   enfrentamiento, con búsqueda por nombre, alias o enfrentamiento y los counters de cada build order. La
   oficial se descarga y se actualiza solo cuando lo pides (se comprueba su suma SHA-256); lo que añades
-  se marca como no oficial, y **Sugerir para la base de datos oficial** abre su formulario en GitHub ya
-  relleno.
-- **Menús** de archivo, edición, estudio, base de datos, vista, idioma y ayuda. Imprimir ya tiene su
-  sitio en los menús y llegará más adelante.
+  se marca como no oficial. Proponer build orders a la base oficial está en pausa por ahora.
+- **Menús** de archivo, edición, estudio, base de datos, vista, idioma y ayuda; lo que no se puede
+  hacer en ese momento aparece deshabilitado.
+- **El aspecto del juego**: las tarjetas de unidades y edificios muestran el sprite HD del juego con el
+  color del jugador, las investigaciones se dibujan en el amarillo de la consola con su nivel en la
+  pastilla, y cada jugador puede tomar cualquiera de los 16 colores del juego (la bolita de color en la
+  pestaña Pasos). Las razas se muestran con el icono de su trabajador.
 - **Recuerda** el idioma, la carpeta de replays, la barra lateral y los archivos recientes entre
   sesiones.
-- **Un solo ejecutable** de alrededor de 1 MB: sin instalador, sin runtime y sin DLL propias.
+- **Un solo ejecutable** de alrededor de 3 MB, sprites incluidos: sin instalador, sin runtime y sin DLL propias.
 - **Rápido**: muestra un replay en menos de 100 ms, lo lee en alrededor de medio milisegundo y se
   desplaza con fluidez en todos los replays probados. Las cifras están en
   [docs/METRICS.md](docs/METRICS.md) (en inglés).

@@ -20,6 +20,7 @@
 ## Contenido
 
 - [Qué es](#qué-es)
+- [Manual](docs/MANUAL.es.md)
 - [Características](#características)
 - [Primeros pasos](#primeros-pasos)
 - [Uso](#uso)
@@ -35,17 +36,28 @@
 
 ## Qué es
 
-Build Order Studio abre un replay de StarCraft (`.rep`) y dibuja sobre una línea de tiempo lo que construyó
-cada jugador. Está pensado sobre todo para comparar los dos lados de un 1v1: cuándo se levantó cada
-edificio, qué unidades salieron primero y cuándo empezó cada mejora.
+**Build Order Studio es una herramienta especializada en los build orders de StarCraft: Brood War y
+StarCraft: Remastered.** Reúne en una sola aplicación todo lo que un jugador necesita para estudiarlos:
+abrirlos, crearlos, editarlos, guardarlos e imprimirlos.
 
-Es una aplicación nativa de Windows escrita en Rust. El lector de replays, la extracción del build order
-y la interfaz son código propio de este repositorio.
+Trabaja con dos tipos de archivo:
 
-Hoy Build Order Studio es un visor de replays. El objetivo es un banco de trabajo completo para los build orders,
-como las bases de aperturas que usan los ajedrecistas: guardar y editar build orders, organizarlos en
-estudios por raza y relacionar cada línea con las partidas profesionales que la jugaron. Lo que viene
-está en la [hoja de ruta](#hoja-de-ruta).
+- **Replays (`.rep`)**: las grabaciones de las partidas. Build Order Studio lee de cada replay el build
+  order de cada jugador y lo dibuja sobre una línea de tiempo, para ver con precisión qué se construyó
+  y cuándo.
+- **Build orders (`.bo`)**: el formato propio de la aplicación. Un `.bo` se crea desde cero o a partir
+  de un replay, y se edita paso a paso, con variantes para responder a lo que haga el rival.
+
+Los build orders se pueden usar de uno en uno o reunir en **estudios**: repertorios organizados por raza
+y enfrentamiento, como el repertorio de aperturas de un ajedrecista. Y la **base de datos oficial**,
+[Build Order Base](https://github.com/cketiel/buildorderbase), pone a tu alcance los build orders
+conocidos, con sus alias, sus counters y una página de ayuda que explica cómo jugarlos.
+
+Sirve para aprender un build order nuevo, comparar tu partida con la de un profesional, preparar un
+repertorio para cada enfrentamiento y llevar a la partida una hoja impresa con los pasos.
+
+Es una aplicación nativa de Windows, escrita en Rust: un solo ejecutable, sin instalación. El
+[manual](docs/MANUAL.es.md) explica cada parte de la aplicación paso a paso.
 
 ## Características
 

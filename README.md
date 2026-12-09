@@ -20,6 +20,7 @@
 ## Contents
 
 - [About](#about)
+- [Manual](docs/MANUAL.md)
 - [Features](#features)
 - [Getting started](#getting-started)
 - [Usage](#usage)
@@ -35,16 +36,27 @@
 
 ## About
 
-Build Order Studio opens a StarCraft replay (`.rep`) and draws what each player built on a timeline. It is
-designed above all to compare both sides of a 1v1: when each building went down, which units came out
-first and when each upgrade started.
+**Build Order Studio is a tool built for StarCraft: Brood War and StarCraft: Remastered build orders.**
+It brings everything a player needs to study them into one application: open, create, edit, save and
+print them.
 
-It is a native Windows application written in Rust. The replay reader, the build order extraction and
-the interface are all original code in this repository.
+It works with two kinds of file:
 
-Today Build Order Studio is a replay viewer. The goal is a complete workbench for build orders, the way chess
-players use an opening database: save and edit build orders, organise them into studies by race, and
-link each line to the professional games that played it. See the [roadmap](#roadmap).
+- **Replays (`.rep`)**: the recordings of games. Build Order Studio reads each player's build order from
+  a replay and draws it on a timeline, so you can see exactly what was built and when.
+- **Build orders (`.bo`)**: the application's own format. A `.bo` is written from scratch or taken from
+  a replay, and edited step by step, with variations to answer what the opponent does.
+
+Build orders can be used one at a time or gathered into **studies**: repertoires organised by race and
+matchup, like a chess player's opening repertoire. And the **official database**,
+[Build Order Base](https://github.com/cketiel/buildorderbase), puts the known build orders within reach,
+with their aliases, their counters and a help page on how to play them.
+
+Use it to learn a new build order, compare your game with a pro's, prepare a repertoire for each
+matchup and take a printed sheet of the steps to your game.
+
+It is a native Windows application written in Rust: a single executable, no installer. The
+[manual](docs/MANUAL.md) explains every part of the application step by step.
 
 ## Features
 

@@ -125,6 +125,8 @@ Cada tarjeta muestra:
 - Una **pastilla con un número** sobre la imagen: qué número es (el segundo Gateway, el tercer
   Zealot). En las mejoras es el **nivel** y se muestra siempre, también el 1.
 - El **nombre**, el **momento** y el **suministro**.
+- Al lado de la tarjeta, en gris pequeño, el **número de paso** (`#7`). Cuenta las tarjetas que se ven: si
+  ocultas los obreros, los números cambian. Los discos de colores más afuera son las variantes.
 - Una pequeña forma de color según el tipo: anillo = trabajador, punto = unidad, cuadrado = edificio,
   cuadrado hueco = tecnología, chevrón = mejora.
 
@@ -221,6 +223,31 @@ Haz clic en un jugador para editar sus pasos.
 | **Nota** | Un texto libre: lo que el jugador debe saber en ese paso. |
 
 **Borrar** (`Supr`) quita el paso y **Duplicar** lo repite. `Esc` quita la selección.
+
+**Atrasar un paso** corre, lo mismo, todos los pasos que dependen de él: las unidades de un edificio, lo
+que lo necesita terminado, la siguiente unidad del mismo edificio, y lo que depende de esos a su vez. La
+barra de abajo dice qué se corrió (`Zealot 3:27 (+200 frames, 8,4 s)`). **Adelantar un paso** lo mueve
+solo a él.
+
+**Las reglas del juego.** Debajo del paso, un recuadro rojo avisa si incumple una, y por cuántos frames:
+
+- Sus **requisitos** no están terminados (un Dragoon antes de su Cybernetics Core; un edificio Protoss
+  cuenta los 71 frames de su warp-in).
+- **Ningún edificio de su tipo está terminado y libre.** Vale cualquiera: el primero que quede libre. Un
+  edificio hace una cosa a la vez, y el siguiente pedido empieza un frame después de acabar el anterior
+  (un Probe tarda 301 frames, así que el siguiente puede empezar 302 frames después).
+- **No hay larvas**, en las unidades Zerg: 3 como máximo por Hatchery, una nueva cada unos 342 frames.
+
+El recuadro da el arreglo exacto: cuántos frames adelantar el **paso anterior que lo limita** (lo que
+depende de él se corre solo), o desde qué frame se permite este paso. El paso que lo limita muestra el
+mismo problema desde su lado. Nunca se rechaza nada: el build order se guarda tal cual.
+
+Debajo de los jugadores, un recuadro dice si el build order **cumple las reglas del juego** (verde) o
+nombra los pasos que no las cumplen (ámbar).
+
+**Frames ⇄ segundos.** Al final de la pestaña, escribe frames (`200`), segundos (`8,4s`) o un tiempo
+(`1:30`) para ver la otra unidad. Un frame son 42 ms: un segundo son unos 23,8 frames, un minuto (60 s)
+unos 1 429.
 
 **Añadir un paso.** La paleta tiene tres pestañas: **Unidades**, **Edificios** e **Investigación**.
 Cada casilla dice si se puede pedir en ese momento:

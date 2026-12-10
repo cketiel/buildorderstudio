@@ -34,9 +34,9 @@ const BUILD_REPEAT_FRAMES: u32 = 240;
 /// Extra time to cancel a building: the worker has to reach the site first.
 const BUILD_TRAVEL_FRAMES: u32 = 600;
 /// Larva spawn interval, in frames.
-const LARVA_FRAMES: u32 = 342;
+pub const LARVA_FRAMES: u32 = 342;
 /// Maximum larvae per hatchery.
-const MAX_LARVA: u32 = 3;
+pub const MAX_LARVA: u32 = 3;
 /// Supply cap (200), in half units.
 const MAX_SUPPLY_X2: u16 = 400;
 /// Terran add-ons, which have their own cancel command.
@@ -549,7 +549,7 @@ impl State {
         let mut level = 0;
         let mut time = time;
         if let Item::Upgrade(id) = item
-            && let Some(d) = data::upgrade(id).filter(|d| d.cost_factor > 0)
+            && let Some(d) = data::upgrade(id).filter(|d| d.max_level() > 1)
         {
             level = (self.levels[id as usize % 64] + 1).min(3);
             time = d.time_at(level) as u32;
@@ -576,7 +576,11 @@ impl State {
         let mut paid = (0, 0);
 
         let own_race = matches!(self.player.race, Race::Other(_)) || race == self.player.race;
-        if !own_race || (check_requirements && !self.requirement_met(item)) {
+        if own_race && check_requirements && !self.requirement_met(item, level, frame) {
+            self.prove_requirements(item, level, frame);
+            self.prove_tech(item, level, frame);
+        }
+        if !own_race || (check_requirements && !self.requirement_met(item, level, frame)) {
             ev.status = Status::Impossible;
         } else {
             let d = unit_data;
@@ -637,7 +641,19 @@ impl State {
                     }
                     Source::Research => {
                         self.researching.retain(|(_, done)| frame < *done);
-                        if self.researching.iter().any(|(it, _)| *it == item) {
+                        // The same research twice, or every building that
+                        // researches it already busy: the click did nothing.
+                        let race = self.player.race;
+                        let busy = crate::tech::producer(race, item, level).is_some_and(|p| {
+                            let free = self.finished(p, frame);
+                            let taken = self
+                                .researching
+                                .iter()
+                                .filter(|(it, _)| crate::tech::producer(race, *it, 1).is_some_and(|q| crate::tech::counts_as(q, p) || q == p))
+                                .count();
+                            taken >= free
+                        });
+                        if busy || self.researching.iter().any(|(it, _)| *it == item) {
                             ev.status = Status::Rejected;
                         }
                     }
@@ -700,13 +716,97 @@ impl State {
         }
     }
 
-    /// Tells whether the item's required building exists.
-    fn requirement_met(&self, item: Item) -> bool {
-        let requires = match item {
-            Item::Unit(id) | Item::Building(id) => data::unit(id).map_or(0, |d| d.requires),
-            _ => 0,
+    /// A command that needs something finished proves that it was made: the
+    /// game would not have offered it otherwise. The latest attempt at what
+    /// it needs that could be finished by then, turned down only by the
+    /// estimate of the economy or supply, or taken as cancelled (a cancel
+    /// meant for something else), went through after all.
+    fn prove_requirements(&mut self, item: Item, level: u8, frame: u32) {
+        let r = crate::tech::rule(item, level);
+        for &need in r.requires {
+            if self.finished(need, frame) > 0 {
+                continue;
+            }
+            // The latest attempt that could be finished by then, counting
+            // from the click (the walk to the site may have been shorter).
+            let k = (0..self.events.len()).rev().find(|&k| {
+                let e = &self.events[k];
+                matches!(e.status, Status::Ok | Status::NoResources | Status::SupplyBlocked | Status::Cancelled)
+                    && e.done_frame - e.frame + e.order_frame <= frame
+                    && matches!(e.item, Item::Building(id) | Item::Unit(id) if crate::tech::counts_as(id, need))
+            });
+            let Some(k) = k else { continue };
+            {
+                let e = &mut self.events[k];
+                if e.done_frame > frame {
+                    let shift = e.done_frame - frame;
+                    e.frame -= shift;
+                    e.done_frame -= shift;
+                }
+                if e.status == Status::Ok {
+                    continue;
+                }
+            }
+            // What the cancel took back is given again.
+            self.events[k].status = Status::Ok;
+            self.events[k].end_frame = None;
+            let (it, done) = (self.events[k].item, self.events[k].done_frame);
+            self.add_producer(it, done);
+            if let Item::Building(id) | Item::Unit(id) = it {
+                if let Some(d) = data::unit(id).filter(|d| d.provides_x2 > 0) {
+                    self.pending_supply.push((done, d.provides_x2, k));
+                }
+                if matches!(it, Item::Building(_)) {
+                    self.built[id as usize % 256] += 1;
+                }
+            }
+        }
+    }
+
+    /// [`Self::prove_requirements`] for a tech: a Lurker proves Lurker Aspect.
+    fn prove_tech(&mut self, item: Item, level: u8, frame: u32) {
+        let Some(t) = crate::tech::rule(item, level).tech else { return };
+        let done = |e: &Event| e.item == Item::Tech(t) && e.done_frame <= frame;
+        if self.events.iter().any(|e| e.status == Status::Ok && done(e)) {
+            return;
+        }
+        let k = (0..self.events.len())
+            .rev()
+            .find(|&k| matches!(self.events[k].status, Status::NoResources | Status::Cancelled | Status::Rejected) && done(&self.events[k]));
+        if let Some(k) = k {
+            self.events[k].status = Status::Ok;
+            self.events[k].end_frame = None;
+        }
+    }
+
+    /// How many of a building (or what it became) are finished at `frame`,
+    /// the town hall the player starts with included.
+    fn finished(&self, kind: u16, frame: u32) -> usize {
+        let start = usize::from(matches!((self.player.race, kind), (Race::Protoss, 154) | (Race::Terran, 106) | (Race::Zerg, 131)));
+        start
+            + self
+                .events
+                .iter()
+                .filter(|e| matches!(e.status, Status::Ok | Status::Lost) && e.done_frame <= frame)
+                .filter(|e| e.status == Status::Ok || e.end_frame.is_none_or(|end| frame < end))
+                .filter(|e| matches!(e.item, Item::Building(id) | Item::Unit(id) if crate::tech::counts_as(id, kind)))
+                .count()
+    }
+
+    /// Tells whether what the item needs is finished at `frame` (the game
+    /// refuses the command otherwise): its buildings, its tech, the
+    /// previous level of an upgrade.
+    fn requirement_met(&self, item: Item, level: u8, frame: u32) -> bool {
+        let r = crate::tech::rule(item, level);
+        let done = |it: Item, lv: u8| {
+            self.events.iter().any(|e| e.status == Status::Ok && e.item == it && (lv == 0 || e.level == lv) && e.done_frame <= frame)
         };
-        requires == 0 || self.built[requires as usize % 256] > 0
+        r.requires.iter().all(|&need| self.finished(need, frame) > 0)
+            && r.tech.is_none_or(|t| done(Item::Tech(t), 0))
+            && match item {
+                Item::Upgrade(id) if level > 1 => done(Item::Upgrade(id), level - 1),
+                _ => true,
+            }
     }
 
     /// Puts the unit in the queue of the producer that frees up first, if
@@ -1007,8 +1107,7 @@ fn cost_of(item: Item, level: u8) -> (u16, u16) {
         Item::Unit(id) | Item::Building(id) => data::unit(id).map_or((0, 0), |d| (d.minerals, d.gas)),
         Item::Tech(id) => data::tech(id).map_or((0, 0), |d| (d.cost, d.cost)),
         Item::Upgrade(id) => data::upgrade(id).map_or((0, 0), |d| {
-            let c = d.cost_at(level.max(1));
-            (c, c)
+            (d.cost_at(level.max(1)), d.gas_at(level.max(1)))
         }),
         Item::Scout => (0, 0),
     }

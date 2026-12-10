@@ -122,6 +122,8 @@ Each card shows:
 - A **numbered badge** on the image: which one it is (the second Gateway, the third Zealot). For
   upgrades it is the **level**, always shown, level 1 included.
 - The **name**, the **time** and the **supply**.
+- Beside the card, in small grey text, the **step number** (`#7`). It counts the cards shown: hide the
+  workers and the numbers follow. The coloured discs further out are the variations.
 - A small coloured shape for the kind of item: ring = worker, dot = unit, square = building, outlined
   square = technology, chevron = upgrade.
 
@@ -219,6 +221,30 @@ Click a player to edit their steps.
 | **Note** | Free text: what the player should know at that step. |
 
 **Delete** (`Del`) removes the step and **Duplicate** repeats it. `Esc` clears the selection.
+
+**Moving a step later** pushes back, by the same amount, every step that depends on it: the units of a
+building, whatever needs it finished, the next unit of the same building, and what depends on those in
+turn. The bar at the bottom lists what moved (`Zealot 3:27 (+200 frames, 8.4 s)`). **Moving a step
+earlier** moves it alone.
+
+**The game's rules.** Under the step, a red box says when it breaks one, and by how many frames:
+
+- Its **requirements** are not finished (a Dragoon before its Cybernetics Core; a Protoss building
+  counts the 71 frames of its warp-in).
+- **No building of its kind is finished and free.** Any of them counts: the first one free. A building
+  makes one thing at a time, and the next order starts one frame after the previous one ends (a Probe
+  takes 301 frames, so the next can start 302 frames later).
+- **No larva**, for Zerg units: 3 at most per Hatchery, a new one about every 342 frames.
+
+The box gives the exact fix: how many frames earlier to put the **earlier step that holds it back**
+(what depends on it follows), or the frame from which this step is allowed. The step that holds it back
+shows the same problem from its side. Nothing is ever refused: the build order is saved as it is.
+
+Under the players, a box tells whether the build order **follows the game's rules** (green) or names the
+steps that do not (amber).
+
+**Frames ⇄ seconds.** At the end of the tab, type frames (`200`), seconds (`8.4s`) or a time (`1:30`)
+to see the other units. One frame is 42 ms: a second is about 23.8 frames, a minute (60 s) about 1 429.
 
 **Add a step.** The palette has three tabs: **Units**, **Buildings** and **Research**. Each cell tells
 whether it can be ordered at that moment:

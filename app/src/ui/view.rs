@@ -506,11 +506,15 @@ pub fn branch_rects(l: &Layout, scroll: f32, branches: &[Branch]) -> Vec<Option<
                 top = (prev.y + prev.h + c.y) / 2.0 + g.dy - (rows as f32 * pitch - 4.0) / 2.0;
             }
             let (x, y) = (c.x + g.dx, top + row as f32 * pitch);
-            let x = if c.mirrored { x - 8.0 - (col as f32 + 1.0) * pitch } else { x + c.w + 8.0 + col as f32 * pitch };
+            // Past the step's number.
+            let x = if c.mirrored { x - 8.0 - STEP_NO_W - (col as f32 + 1.0) * pitch } else { x + c.w + 8.0 + STEP_NO_W + col as f32 * pitch };
             Some(rect(x, y, x + BADGE, y + BADGE))
         })
         .collect()
 }
+
+/// Room beside a card for its step number.
+const STEP_NO_W: f32 = 30.0;
 
 /// Badge under the pointer (window coordinates).
 pub fn branch_at(l: &Layout, scroll: f32, branches: &[Branch], x: f32, y: f32) -> Option<usize> {
@@ -1211,6 +1215,21 @@ fn paint_drop(p: &Painter, g: &Gfx, v: &ViewState, geo: Geo) {
 
 /// Visible cards.
 fn paint_cards(p: &Painter, g: &Gfx, doc: &BuildOrder, v: &ViewState, geo: Geo, span: (f32, f32)) {
+    // Step numbers count the cards shown: with workers hidden there are
+    // fewer steps, and the numbers follow.
+    let mut numbers: Vec<Vec<(usize, usize)>> = vec![Vec::new(); doc.players.len()];
+    for c in &v.layout.cards {
+        if let Some(n) = numbers.get_mut(c.player) {
+            n.push((c.event, 0));
+        }
+    }
+    for n in numbers.iter_mut() {
+        n.sort_unstable();
+        n.dedup_by_key(|x| x.0);
+        for (k, x) in n.iter_mut().enumerate() {
+            x.1 = k + 1;
+        }
+    }
     for (i, c) in visible_cards(v.layout, span) {
         let pb = &doc.players[c.player];
         let e = &pb.events[c.event];
@@ -1234,6 +1253,16 @@ fn paint_cards(p: &Painter, g: &Gfx, doc: &BuildOrder, v: &ViewState, geo: Geo, 
             } else {
                 p.stroke_round(rect(x - 1.0, y - 1.0, x + c.w + 1.0, y + c.h + 1.0), 9.0, rgba(pcolor(doc, c.player), 0.95), 2.0);
             }
+        }
+        // The step's number, small and plain, outside the card on the side
+        // away from the axis (the variation numbers are coloured discs, the
+        // counts sit on the icons).
+        if let Some(&(_, step)) = numbers.get(c.player).and_then(|n| n.binary_search_by_key(&c.event, |x| x.0).ok().map(|k| &n[k])) {
+            let text = format!("#{step}");
+            let w = g.measure(&text, &g.fonts.badge) + 4.0;
+            let bx = if c.mirrored { x - 6.0 - w } else { x + c.w + 6.0 };
+            let mid = y + c.h / 2.0;
+            p.text(&text, &g.fonts.badge, rect(bx, mid - 7.0, bx + w, mid + 7.0), rgba(FAINT, 1.0));
         }
         if v.drop.is_some_and(|d| c.player == 0 && d.event == c.event) {
             // The step being dragged fades where it was.
@@ -1313,9 +1342,9 @@ fn paint_marks(p: &Painter, g: &Gfx, doc: &BuildOrder, v: &ViewState, c: &Card, 
     let w = g.measure(&text, &f.small) + 12.0;
     let mid = y + c.h / 2.0;
     let r = if c.mirrored {
-        rect(x - w - 6.0, mid - 9.0, x - 6.0, mid + 9.0)
+        rect(x - w - 6.0 - STEP_NO_W, mid - 9.0, x - 6.0 - STEP_NO_W, mid + 9.0)
     } else {
-        rect(x + c.w + 6.0, mid - 9.0, x + c.w + 6.0 + w, mid + 9.0)
+        rect(x + c.w + 6.0 + STEP_NO_W, mid - 9.0, x + c.w + 6.0 + STEP_NO_W + w, mid + 9.0)
     };
     p.fill_round(r, 9.0, rgba(BG, 0.9));
     p.stroke_round(r, 9.0, rgba(BORDER, 1.0), 1.0);
@@ -1600,9 +1629,8 @@ fn paint_tooltip(p: &Painter, g: &Gfx, doc: &BuildOrder, c: &Card, mouse: (f32, 
         _ => None,
     };
     if let Some(d) = research {
-        // Research costs as much gas as minerals.
-        let cost = d.cost_at(e.level);
-        lines.push((s::tr().tip_cost, s::cost(cost, cost)));
+        let (m, g) = if matches!(e.item, Item::Upgrade(_)) { (d.cost_at(e.level), d.gas_at(e.level)) } else { (d.cost, d.cost) };
+        lines.push((s::tr().tip_cost, s::cost(m, g)));
     }
     lines.push((s::tr().tip_source, s::source(e.source).into()));
     match (e.status, e.end_frame) {

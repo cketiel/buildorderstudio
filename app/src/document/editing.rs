@@ -55,6 +55,84 @@ fn new_side_problem(before: &BoFile, after: &BoFile) -> Option<String> {
     None
 }
 
+/// Frames as seconds, one decimal ("8.4 s").
+pub fn secs(frames: u32) -> String {
+    let text = format!("{:.1} s", frames as f64 * 42.0 / 1000.0);
+    if crate::i18n::active().locale().starts_with("es") { text.replace('.', ",") } else { text }
+}
+
+/// What the game's rules say about one step of a player: it starts before
+/// its requirements are finished, before a building of its kind is free,
+/// before a larva. Told from the step and from the step that holds it back,
+/// with how many frames to move which one; the step to move is always the
+/// earlier one, so moving it pushes what follows. Never blocks anything.
+pub fn rule_texts(pb: &replay::build_order::PlayerBuild, i: usize) -> Vec<String> {
+    use replay::tech::{self, Why};
+    let t = s::tr();
+    let ev = &pb.events;
+    let fill = crate::i18n::fill;
+    let name = |k: usize| bo::item_name(ev[k].item, ev[k].level);
+    let unit = |id: u16| replay::data::unit(id).map_or("?", |d| d.name);
+    let bounds = tech::bounds(pb.player.race, ev);
+    let mut out = Vec::new();
+    for (k, b) in bounds.iter().enumerate() {
+        let Some(b) = b else { continue };
+        let early = b.early(ev[k].frame);
+        if early == 0 {
+            continue;
+        }
+        if k == i {
+            let why = match b.why {
+                Why::Needs(u) => {
+                    let warp = if replay::data::finish(u) == replay::data::Finish::WarpIn { t.why_warp } else { "" };
+                    fill(t.why_needs, &[&unit(u), &b.at, &bo::clock(b.at), &warp])
+                }
+                Why::Busy(u) => fill(t.why_busy, &[&unit(u), &b.at, &bo::clock(b.at), &b.by.map_or_else(String::new, name)]),
+                Why::Larva => fill(t.why_larva, &[&b.at, &bo::clock(b.at)]),
+                Why::Researched(id) => fill(t.why_tech, &[&replay::data::tech(id).map_or("?", |d| d.name), &b.at, &bo::clock(b.at)]),
+                Why::Level(l) => fill(t.why_level, &[&l, &b.at, &bo::clock(b.at)]),
+            };
+            let mut text = fill(t.rule_early, &[&name(i), &bo::clock(ev[i].frame), &ev[i].frame, &early, &secs(early), &why]);
+            if let Some(j) = b.by
+                && ev[j].frame >= early
+            {
+                let to = ev[j].frame - early;
+                text.push(' ');
+                text.push_str(&fill(t.rule_fix_prev, &[&name(j), &bo::clock(ev[j].frame), &early, &to, &bo::clock(to)]));
+            }
+            text.push(' ');
+            text.push_str(&fill(t.rule_fix_self, &[&b.at, &bo::clock(b.at)]));
+            out.push(text);
+        } else if b.by == Some(i) && ev[i].frame >= early {
+            let to = ev[i].frame - early;
+            out.push(fill(t.rule_holds, &[&name(k), &bo::clock(ev[k].frame), &early, &secs(early), &to, &bo::clock(to)]));
+        }
+    }
+    // What has nothing to come from at all (no Gateway ordered, …).
+    for p in tech::check(pb.player.race, ev).into_iter().filter(|p| p.event == i) {
+        if tech::ready_at(ev, p.missing).is_none() {
+            out.push(s::tech_problem(&name(i), p.missing, &bo::clock(ev[i].frame)));
+        }
+    }
+    out
+}
+
+/// Steps of a player that break the game's rules, in order.
+pub fn rule_breaks(pb: &replay::build_order::PlayerBuild) -> Vec<usize> {
+    use replay::tech;
+    let ev = &pb.events;
+    let mut v: Vec<usize> = tech::bounds(pb.player.race, ev)
+        .iter()
+        .enumerate()
+        .filter(|(k, b)| b.is_some_and(|b| b.early(ev[*k].frame) > 0))
+        .map(|(k, _)| k)
+        .collect();
+    v.extend(tech::check(pb.player.race, ev).into_iter().filter(|p| tech::ready_at(ev, p.missing).is_none()).map(|p| p.event));
+    v.sort_unstable();
+    v.dedup();
+    v
+}
+
 /// A build order as it was, for Undo and Redo.
 pub struct Snapshot {
     file: BoFile,
@@ -108,8 +186,9 @@ impl App {
         let Some(st) = f.steps.get(i) else { return Vec::new() };
         let mut out = Vec::new();
         let Some(pb) = d.bo.players.get(d.side) else { return Vec::new() };
-        for p in replay::tech::check(pb.player.race, &pb.events).into_iter().filter(|p| p.event == i) {
-            out.push((s::tech_problem(&bo::item_name(st.item, st.level), p.missing, &bo::clock(st.frame)), crate::ui::theme::DANGER));
+        let _ = st;
+        for text in rule_texts(pb, i) {
+            out.push((text, crate::ui::theme::DANGER));
         }
         if let Some(w) = f.supply_warnings().into_iter().find(|w| w.step == i) {
             out.push((s::supply_differs(&bo::supply_text(w.supply_x2, w.cap_x2)), crate::ui::theme::WARNING));
@@ -370,6 +449,9 @@ impl App {
             avail,
             players,
             side: d.side,
+            rules: d.bo.players.get(d.side).filter(|p| !p.reference).map(|p| {
+                rule_breaks(p).into_iter().map(|k| format!("{} {}", bo::item_name(p.events[k].item, p.events[k].level), bo::clock(p.events[k].frame))).collect()
+            }),
             tint: crate::ui::view::pcolor(&d.bo, d.side.min(d.bo.players.len().saturating_sub(1))),
             worker: replay::data::worker(race),
         }
@@ -425,15 +507,11 @@ impl App {
         let Some(file) = d.file.as_mut() else { return false };
         let before = Snapshot { file: file.clone(), selected: d.selected };
         change(file, &mut d.selected);
+        let mut broke = None;
         if structure {
             file.recompute_supply();
-            if let Some(why) = new_tech_problem(&before.file, file) {
-                *file = before.file;
-                d.selected = before.selected;
-                self.set_notice(s::edit_blocked(&why));
-                self.invalidate();
-                return false;
-            }
+            // Never blocked: a broken rule is told, and shown on the step.
+            broke = new_tech_problem(&before.file, file);
         }
         if *file == before.file && d.selected == before.selected {
             return false;
@@ -450,6 +528,9 @@ impl App {
             }
             d.redo.clear();
             d.dirty = true;
+        }
+        if let Some(why) = broke {
+            self.set_notice(why);
         }
         self.refresh_doc();
         self.relayout();
@@ -699,6 +780,28 @@ impl App {
         }
     }
 
+    /// Moves the selected step to a frame. Later, it pushes what depends on
+    /// it by as much (and says so); earlier, it moves alone.
+    fn move_selected(&mut self, frame: u32) {
+        let mut pushed = Vec::new();
+        self.edit_side(true, |f, sel| {
+            if let Some(i) = sel.filter(|&i| i < f.steps.len()) {
+                let (at, list) = f.move_step_pushing(i, frame);
+                *sel = Some(at);
+                pushed = list;
+            }
+        });
+        if !pushed.is_empty() {
+            let list: Vec<String> = pushed
+                .iter()
+                .take(5)
+                .map(|&(item, level, at, d)| format!("{} {} (+{d} frames, {})", bo::item_name(item, level), bo::clock(at), secs(d)))
+                .collect();
+            let more = if pushed.len() > 5 { ", …" } else { "" };
+            self.set_notice(crate::i18n::fill(s::tr().rules_pushed, &[&pushed.len(), &format!("{}{more}", list.join(", "))]));
+        }
+    }
+
     /// Keeps the text of the field being edited. Returns false when it
     /// cannot be kept (a time that does not read): the field stays open.
     pub fn commit_field(&mut self) -> bool {
@@ -717,11 +820,7 @@ impl App {
                 .and_then(|d| Some((edited_side(d)?, d.selected?)))
                 .is_some_and(|(f, i)| f.steps.get(i).is_some_and(|st| st.frame == frame));
             if !unchanged {
-                self.edit_side(true, |f, sel| {
-                    if let Some(i) = sel.filter(|&i| i < f.steps.len()) {
-                        *sel = Some(f.move_step(i, frame));
-                    }
-                });
+                self.move_selected(frame);
             }
             return true;
         }
@@ -739,11 +838,7 @@ impl App {
                 .and_then(|d| Some((edited_side(d)?, d.selected?)))
                 .is_some_and(|(f, i)| f.steps.get(i).is_some_and(|st| bo::clock(st.frame) == text));
             if !unchanged {
-                self.edit_side(true, |f, sel| {
-                    if let Some(i) = sel.filter(|&i| i < f.steps.len()) {
-                        *sel = Some(f.move_step(i, frame));
-                    }
-                });
+                self.move_selected(frame);
             }
             return true;
         }
@@ -792,6 +887,11 @@ impl App {
             return false;
         }
         self.editor.end();
+        if field == Field::Calc {
+            self.editor.calc = text;
+            self.invalidate();
+            return true;
+        }
         if field == Field::Note {
             self.edit_side(false, |f, sel| {
                 if let Some(st) = sel.and_then(|i| f.steps.get_mut(i)) {
@@ -813,7 +913,7 @@ impl App {
                 let values: Vec<&str> = values.into_iter().filter(|v| !v.is_empty()).collect();
                 f.set_values(k, &values);
             }
-            Field::Time | Field::Frame | Field::Supply | Field::Note => {}
+            Field::Time | Field::Frame | Field::Supply | Field::Note | Field::Calc => {}
         });
         true
     }
@@ -822,7 +922,7 @@ impl App {
     fn begin_field(&mut self, field: Field) {
         let Some(d) = self.bo_doc() else { return };
         let f = d.file.as_ref().expect("bo doc");
-        let text = editor::value(f, &edited_side(d).expect("bo doc"), d.selected, field);
+        let text = if field == Field::Calc { self.editor.calc.clone() } else { editor::value(f, &edited_side(d).expect("bo doc"), d.selected, field) };
         self.editor.begin(field, text);
         if matches!(field, Field::Key(k) if editor::key_choices(k).is_some()) {
             self.editor.update_suggestions("");
@@ -1084,7 +1184,7 @@ impl App {
 /// Level an item takes when added: the next one of a 3-level upgrade.
 fn next_level(f: &BoFile, item: Item) -> u8 {
     match item {
-        Item::Upgrade(id) if replay::data::upgrade(id).is_some_and(|d| d.cost_factor > 0) => {
+        Item::Upgrade(id) if replay::data::upgrade(id).is_some_and(|d| d.max_level() > 1) => {
             let done = f.steps.iter().filter(|s| s.item == item).count() as u8;
             (done + 1).min(3)
         }

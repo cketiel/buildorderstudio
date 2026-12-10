@@ -171,9 +171,9 @@ impl Scouting {
         if overlord || self.producers.contains(&unit) || (self.not_workers.contains(&unit) && (self.zerg || !self.miners.contains(&unit))) {
             return;
         }
-        let dx = x.abs_diff(bx) as u32;
-        let dy = y.abs_diff(by) as u32;
-        if dx * dx + dy * dy >= far * far {
+        let dx = x.abs_diff(bx) as u64;
+        let dy = y.abs_diff(by) as u64;
+        if dx * dx + dy * dy >= (far as u64) * (far as u64) {
             self.found.push(frame);
             self.scouts.push(unit);
         }

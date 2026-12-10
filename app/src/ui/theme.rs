@@ -32,6 +32,8 @@ pub const ACCENT: u32 = 0x58a6ff;
 pub const DANGER: u32 = 0xf85149;
 /// Warnings that do not stop anything (a supply that looks wrong).
 pub const WARNING: u32 = 0xd29922;
+/// Something that is right (a build order that follows the rules).
+pub const SUCCESS: u32 = 0x3fb950;
 /// Shadows.
 pub const SHADOW: u32 = 0x000000;
 

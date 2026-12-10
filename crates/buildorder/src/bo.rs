@@ -307,7 +307,7 @@ impl BoFile {
                     // A turned-down 3-level upgrade has no level of its own:
                     // the file names it as the first.
                     level: match e.item {
-                        Item::Upgrade(id) if e.level == 0 && data::upgrade(id).is_some_and(|d| d.cost_factor > 0) => 1,
+                        Item::Upgrade(id) if e.level == 0 && data::upgrade(id).is_some_and(|d| d.max_level() > 1) => 1,
                         _ => e.level,
                     },
                     note: String::new(),
@@ -719,6 +719,108 @@ impl BoFile {
         let mut step = self.steps.remove(i);
         step.frame = frame;
         self.insert_step(step)
+    }
+
+    /// Moves a step later and pushes back, by the same amount, what depends
+    /// on it: a unit of the building, the next unit of the same building,
+    /// whatever needs it finished, and what depends on those in turn. Each
+    /// pushed step keeps its distance to what holds it back. Moving a step
+    /// earlier pushes nothing (it is moved alone). Returns the step's new
+    /// index and the steps pushed, with how many frames, in time order.
+    pub fn move_step_pushing(&mut self, i: usize, frame: u32) -> (usize, Vec<(Item, u8, u32, u32)>) {
+        let Some(old_frame) = self.steps.get(i).map(|s| s.frame) else { return (i, Vec::new()) };
+        if frame <= old_frame {
+            return (self.move_step(i, frame), Vec::new());
+        }
+        let race = self.race();
+        let original: Vec<u32> = self.steps.iter().map(|s| s.frame).collect();
+        let before = replay::tech::bounds(race, &self.player_build(0, "").events);
+        self.steps[i].frame = frame;
+        for _ in 0..self.steps.len().max(1) {
+            let now = replay::tech::bounds(race, &self.player_build(0, "").events);
+            let mut changed = false;
+            for j in 0..self.steps.len() {
+                if j == i {
+                    continue;
+                }
+                let (Some(o), Some(n)) = (before[j], now[j]) else { continue };
+                if n.at <= o.at {
+                    continue;
+                }
+                // Same distance to what holds it back as before.
+                let target = (n.at as i64 + original[j] as i64 - o.at as i64).max(0) as u32;
+                if target > self.steps[j].frame {
+                    self.steps[j].frame = target;
+                    changed = true;
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+        let pushed: Vec<(usize, u32)> =
+            (0..self.steps.len()).filter(|&j| j != i && self.steps[j].frame != original[j]).map(|j| (j, self.steps[j].frame - original[j])).collect();
+        // Back in time order; a moved step goes after those of its frame.
+        let mut idx: Vec<usize> = (0..self.steps.len()).collect();
+        idx.sort_by_key(|&k| (self.steps[k].frame, k == i || pushed.iter().any(|p| p.0 == k), k));
+        let new_i = idx.iter().position(|&k| k == i).unwrap_or(i);
+        let mut list: Vec<(Item, u8, u32, u32)> =
+            pushed.iter().map(|&(j, d)| (self.steps[j].item, self.steps[j].level, self.steps[j].frame, d)).collect();
+        list.sort_by_key(|x| x.2);
+        let mut steps: Vec<Option<Step>> = std::mem::take(&mut self.steps).into_iter().map(Some).collect();
+        self.steps = idx.iter().filter_map(|&k| steps[k].take()).collect();
+        (new_i, list)
+    }
+
+    /// Moves every step that breaks a game rule (too early for what it needs,
+    /// a busy building, no larva) to the first frame the rules allow. Works
+    /// in time order from step `from` (earlier steps are left alone); a later
+    /// step moves only if it then breaks a rule itself, and only by what it
+    /// lacks. Returns each step moved: item, level, old frame and new frame.
+    pub fn fix_rules(&mut self, from: usize) -> Vec<(Item, u8, u32, u32)> {
+        let race = self.race();
+        let mut moved: Vec<(Item, u8, u32, u32)> = Vec::new();
+        for _ in 0..self.steps.len() * 4 + 1 {
+            let ev = self.player_build(0, "").events;
+            let bounds = replay::tech::bounds(race, &ev);
+            let Some((i, lack)) = (from..self.steps.len())
+                .filter_map(|k| bounds.get(k).copied().flatten().map(|b| (k, b.early(ev[k].frame))).filter(|x| x.1 > 0))
+                .next()
+            else {
+                break;
+            };
+            let old = self.steps[i].frame;
+            let (item, level) = (self.steps[i].item, self.steps[i].level);
+            let mut step = self.steps.remove(i);
+            step.frame = old + lack;
+            let at = from + self.steps[from..].partition_point(|s| s.frame <= step.frame);
+            self.steps.insert(at, step);
+            match moved.iter_mut().find(|m| m.0 == item && m.1 == level && m.3 == old) {
+                Some(m) => m.3 = old + lack,
+                None => moved.push((item, level, old, old + lack)),
+            }
+        }
+        self.recompute_supply();
+        moved
+    }
+
+    /// `fix_rules` on a variation's own steps, and on its opponent's steps.
+    /// Returns the moves of the line and of the opponent.
+    #[allow(clippy::type_complexity)]
+    pub fn fix_variation_rules(&mut self, id: &str) -> Option<(Vec<(Item, u8, u32, u32)>, Vec<(Item, u8, u32, u32)>)> {
+        let shared = self.shared_steps(id);
+        let mut view = self.variation_view(id)?;
+        let own = view.fix_rules(shared);
+        let line = view.steps;
+        if !self.set_variation_line(id, line) {
+            return None;
+        }
+        let other = self.opponent_race();
+        let v = self.variations.iter_mut().find(|v| v.id == id)?;
+        let mut opp = BoFile { race: Some(other), steps: v.opponent_steps.clone(), ..Default::default() };
+        let theirs = opp.fix_rules(0);
+        v.opponent_steps = opp.steps;
+        Some((own, theirs))
     }
 
     /// A file of one player with nothing in it yet.
@@ -1248,11 +1350,11 @@ pub fn item_from_name(name: &str) -> Option<(Item, u8)> {
     }
     if let Some(d) = data::UPGRADES.iter().find(|d| d.name.eq_ignore_ascii_case(name)) {
         // Only 3-level upgrades have a level; without a number it is the first.
-        return Some((Item::Upgrade(d.id), u8::from(d.cost_factor > 0)));
+        return Some((Item::Upgrade(d.id), u8::from(d.max_level() > 1)));
     }
     let (base, level) = name.rsplit_once(' ')?;
     let level: u8 = level.parse().ok().filter(|l| (1..=3).contains(l))?;
-    let d = data::UPGRADES.iter().find(|d| d.name.eq_ignore_ascii_case(base.trim()) && d.cost_factor > 0)?;
+    let d = data::UPGRADES.iter().find(|d| d.name.eq_ignore_ascii_case(base.trim()) && d.max_level() > 1)?;
     Some((Item::Upgrade(d.id), level))
 }
 
@@ -1352,6 +1454,25 @@ pub(crate) fn unescape(v: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_later_gateway_pushes_its_zealot() {
+        let gate = data::total_time(160);
+        let mut f = BoFile { race: Some(Race::Protoss), ..Default::default() };
+        f.steps = vec![
+            Step::new(1000, Item::Building(156), 0),
+            Step::new(2000, Item::Building(160), 0),
+            Step::new(2000 + gate + 50, Item::Unit(65), 0),
+            Step::new(2100, Item::Building(156), 0),
+        ];
+        let (i, pushed) = f.move_step_pushing(1, 2200);
+        assert_eq!(i, 2);
+        assert_eq!(pushed, vec![(Item::Unit(65), 0, 2200 + gate + 50, 200)]);
+        assert_eq!(f.steps.iter().map(|s| s.frame).collect::<Vec<_>>(), vec![1000, 2100, 2200, 2200 + gate + 50]);
+        // Earlier: alone.
+        let (_, pushed) = f.move_step_pushing(2, 2000);
+        assert!(pushed.is_empty());
+    }
 
     #[test]
     fn help_sections_round_trip() {
@@ -1541,10 +1662,10 @@ id = zvp-9-pool
         for d in data::TECHS {
             assert_eq!(item_from_name(d.name), Some((Item::Tech(d.id), 0)), "{}", d.name);
         }
-        for d in data::UPGRADES.iter().filter(|d| d.cost_factor == 0) {
+        for d in data::UPGRADES.iter().filter(|d| d.max_level() == 1) {
             assert_eq!(item_from_name(d.name), Some((Item::Upgrade(d.id), 0)), "{}", d.name);
         }
-        for d in data::UPGRADES.iter().filter(|d| d.cost_factor > 0) {
+        for d in data::UPGRADES.iter().filter(|d| d.max_level() > 1) {
             for level in 1..=3 {
                 assert_eq!(item_from_name(&item_name(Item::Upgrade(d.id), level)), Some((Item::Upgrade(d.id), level)), "{}", d.name);
             }

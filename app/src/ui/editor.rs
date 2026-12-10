@@ -70,6 +70,8 @@ pub enum Field {
     Frame,
     Supply,
     Note,
+    /// The frames and seconds calculator (nothing of the file).
+    Calc,
     /// A key of the database format, kept as written in the file
     /// (several values are shown separated by commas).
     Key(&'static str),
@@ -317,6 +319,8 @@ pub struct Editor {
     pub help_lines: Vec<(String, HelpLine)>,
     /// Where the help comes from, shown above it.
     pub help_source: String,
+    /// What was typed in the frames and seconds calculator.
+    pub calc: String,
 }
 
 /// How a line of the help preview is drawn.
@@ -377,6 +381,7 @@ impl Default for Editor {
             tab: Tab::Steps,
             help_lines: Vec::new(),
             help_source: String::new(),
+            calc: String::new(),
         }
     }
 }
@@ -398,6 +403,8 @@ pub struct Rects {
     pub thumb: Option<D2D_RECT_F>,
     /// A hint under a section: text and its rectangle.
     hints: Vec<(&'static str, D2D_RECT_F)>,
+    /// Whether the edited player's steps follow the game's rules.
+    rules: Option<(String, u32, D2D_RECT_F)>,
     /// Where the build order comes from: text, colour and rectangle.
     banner: Option<(String, u32, D2D_RECT_F)>,
     /// Warnings about the selected step: text, colour and rectangle.
@@ -409,6 +416,8 @@ pub struct Rects {
     ctx: PaletteContext,
     /// Box under the palette that explains the item pointed at.
     status: Option<D2D_RECT_F>,
+    /// Where the calculator's answer goes.
+    calc: Option<D2D_RECT_F>,
     /// The help preview: its lines, and where it comes from.
     help: Vec<(String, HelpLine, D2D_RECT_F)>,
     help_source: Option<(String, f32)>,
@@ -425,6 +434,9 @@ pub struct PaletteContext {
     pub players: Vec<(String, Race, u32, bool)>,
     /// The player being edited.
     pub side: usize,
+    /// Steps of the edited player that break the game's rules (item and
+    /// time); `None` for a line that is not edited here.
+    pub rules: Option<Vec<String>>,
     /// Colour of the player being edited.
     pub tint: u32,
     /// Worker of the player being edited (the scouting step's icon).
@@ -466,6 +478,7 @@ pub fn value(f: &BoFile, side: &BoFile, step: Option<usize>, field: Field) -> St
         Field::Frame => st.map_or(String::new(), |s| s.frame.to_string()),
         Field::Supply => st.map_or(String::new(), |s| bo::supply_text(s.supply_x2, s.cap_x2)),
         Field::Note => st.map_or(String::new(), |s| s.note.clone()),
+        Field::Calc => String::new(),
         Field::Key(k) => f.values(k).collect::<Vec<_>>().join(&format!("{} ", key_separator(k))),
     }
 }
@@ -511,6 +524,20 @@ fn layout_players(r: &mut Rects, ctx: &PaletteContext, mut y: f32) -> f32 {
     } else {
         r.hints.push((t.editor_players_hint, rect(x0, y - 4.0, x1, y + 16.0)));
         y += 20.0;
+    }
+    // Whether the build order follows the game's rules: told, never enforced.
+    if let Some(breaks) = &ctx.rules {
+        let (text, color) = if breaks.is_empty() {
+            (format!("\u{2713}  {}", t.rules_ok), SUCCESS)
+        } else {
+            let list: Vec<String> = breaks.iter().take(6).cloned().collect();
+            let more = if breaks.len() > 6 { ", …" } else { "" };
+            (format!("\u{26A0}  {}", crate::i18n::fill(t.rules_bad, &[&breaks.len(), &format!("{}{more}", list.join(", "))])), WARNING)
+        };
+        let lines = (text.chars().count() as f32 * 6.4 / (x1 - x0 - 20.0)).ceil().max(1.0);
+        let h = lines * 16.0 + 10.0;
+        r.rules = Some((text, color, rect(x0, y + 4.0, x1, y + 4.0 + h)));
+        y += h + 10.0;
     }
     y
 }
@@ -673,12 +700,15 @@ fn layout_steps(
                 fy += ROW_H + 4.0;
             }
             y += CARD_H + 8.0;
+            // Each warning in full, as tall as its text needs.
             let mut wy = y;
-            for (text, color) in warnings.iter().take(2) {
-                r.warnings.push((text.clone(), *color, rect(x0, wy, x1, wy + WARN_H / 2.0)));
-                wy += WARN_H / 2.0;
+            for (text, color) in warnings {
+                let lines = (text.chars().count() as f32 * 6.4 / (x1 - x0 - 20.0)).ceil().max(1.0);
+                let h = lines * 16.0 + 12.0;
+                r.warnings.push((text.clone(), *color, rect(x0, wy, x1, wy + h)));
+                wy += h + 6.0;
             }
-            y += WARN_H;
+            y = wy.max(y + WARN_H);
             let half = (x1 - x0 - 8.0) / 2.0;
             r.hits.push((Hit::Delete, rect(x0, y + 2.0, x0 + half, y + 30.0)));
             r.hits.push((Hit::Duplicate, rect(x0 + half + 8.0, y + 2.0, x1, y + 30.0)));
@@ -716,7 +746,36 @@ fn layout_steps(
     r.status = Some(rect(x0, y, x1, y + STATUS_H));
     y += STATUS_H + 8.0;
     r.hints.push((t.avail_legend, rect(x0, y, x1, y + 34.0)));
-    y + 40.0
+    y += 48.0;
+    // Frames and seconds: every rule counts frames, the clock shows seconds.
+    r.headings.push((t.calc_title.to_owned(), y));
+    y += 26.0;
+    r.hits.push((Hit::Field(Field::Calc), rect(x0, y, x1, y + ROW_H - 4.0)));
+    y += ROW_H;
+    r.calc = Some(rect(x0, y, x1, y + 40.0));
+    y + 48.0
+}
+
+/// The calculator's answer for what was typed: frames ("200"), seconds
+/// ("8.4s", "8,4 s") or a clock ("1:30"); both ways, at 42 ms a frame.
+pub fn calc_answer(text: &str) -> Option<String> {
+    let t = s::tr();
+    let text = text.trim().to_lowercase().replace(',', ".");
+    if text.is_empty() {
+        return Some(t.calc_rate.to_owned());
+    }
+    let secs: f64 = if let Some(v) = text.strip_suffix('s') {
+        v.trim().parse().ok()?
+    } else if let Some((m, sec)) = text.split_once(':') {
+        m.trim().parse::<f64>().ok()? * 60.0 + sec.trim().parse::<f64>().ok()?
+    } else {
+        let frames: u32 = text.parse().ok()?;
+        return Some(crate::i18n::fill(t.calc_frames, &[&frames, &crate::document::editing::secs(frames), &bo::clock(frames)]));
+    };
+    let frames = (secs / 0.042).round() as u32;
+    let shown = format!("{secs:.1} s");
+    let shown = if crate::i18n::active().locale().starts_with("es") { shown.replace('.', ",") } else { shown };
+    Some(crate::i18n::fill(t.calc_secs, &[&shown, &bo::clock(frames), &frames]))
 }
 
 /// What kind of thing an item is, for the step card.
@@ -758,6 +817,7 @@ fn label(field: Field) -> &'static str {
         Field::Frame => t.editor_frame,
         Field::Supply => t.editor_supply,
         Field::Note => t.editor_note,
+        Field::Calc => t.calc_label,
         Field::Key("id") => "id",
         Field::Key("type") => t.key_type,
         Field::Key("difficulty") => t.key_difficulty,
@@ -788,6 +848,7 @@ fn placeholder(field: Field) -> Option<&'static str> {
         Field::Key("checkpoint") => t.hint_checkpoint,
         Field::Key("scout") => t.hint_scout,
         Field::Key("reference") => t.hint_reference,
+        Field::Calc => t.calc_hint,
         _ => return None,
     })
 }
@@ -832,6 +893,12 @@ pub fn paint(
     for (text, b) in &r.hints {
         crate::ui::shell::paint_wrapped(p, g, text, *b);
     }
+    if let Some((text, color, b)) = &r.rules {
+        let (color, b) = (*color, *b);
+        p.fill_round(b, 4.0, rgba(color, 0.10));
+        p.fill_round(rect(b.left, b.top, b.left + 3.0, b.bottom), 1.5, rgba(color, 0.9));
+        crate::ui::shell::paint_wrapped_in(p, g, text, rect(b.left + 10.0, b.top + 5.0, b.right - 6.0, b.bottom), &fonts.small, TEXT);
+    }
     if let Some((text, color, b)) = &r.banner {
         let (color, b) = (*color, *b);
         p.fill_round(b, 4.0, rgba(color, 0.10));
@@ -839,7 +906,10 @@ pub fn paint(
         crate::ui::shell::paint_wrapped_in(p, g, text, rect(b.left + 10.0, b.top + 6.0, b.right - 6.0, b.bottom), &fonts.small, TEXT);
     }
     for (text, color, b) in &r.warnings {
-        p.text(&format!("⚠ {text}"), &fonts.small, *b, rgba(*color, 1.0));
+        let (color, b) = (*color, *b);
+        p.fill_round(b, 4.0, rgba(color, 0.10));
+        p.fill_round(rect(b.left, b.top, b.left + 3.0, b.bottom), 1.5, rgba(color, 0.9));
+        crate::ui::shell::paint_wrapped_in(p, g, text, rect(b.left + 10.0, b.top + 6.0, b.right - 6.0, b.bottom), &fonts.small, TEXT);
     }
 
     for &(h, b) in &r.hits {
@@ -1005,6 +1075,14 @@ pub fn paint(
             HelpLine::Gap => {}
         }
     }
+    if let Some(b) = r.calc {
+        let typed = if ed.focus == Some(Field::Calc) { &ed.text } else { &ed.calc };
+        let (text, color) = match calc_answer(typed) {
+            Some(a) => (a, TEXT),
+            None => (t.calc_bad.to_owned(), WARNING),
+        };
+        crate::ui::shell::paint_wrapped_in(p, g, &text, b, &fonts.small, color);
+    }
     if let Some(b) = r.status {
         paint_status(p, g, r, b, hover);
     }
@@ -1156,7 +1234,7 @@ fn paint_field(
         p.text(&ed.text, &fonts.body, rect(x, b.top + 1.0, x + 4000.0, b.bottom), rgba(TEXT, 1.0));
         p.fill(rect(x + caret_x, b.top + 6.0, x + caret_x + 1.0, b.bottom - 6.0), rgba(TEXT, 1.0));
     } else {
-        let v = value(f, side, step, field);
+        let v = if field == Field::Calc { ed.calc.clone() } else { value(f, side, step, field) };
         match placeholder(field) {
             Some(hint) if v.is_empty() => {
                 p.text(hint, &fonts.small, rect(inner.left, b.top + 1.0, inner.right + 4000.0, b.bottom), rgba(FAINT, 1.0))

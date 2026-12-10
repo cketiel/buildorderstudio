@@ -7,6 +7,25 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- Rule checks in the editor, for each step: its requirements finished (warp-in included), a building of its kind finished and free (any of them; one thing at a time, the next order a frame after the previous ends), a larva for Zerg units. Each warning says how many frames (and seconds) too early, and the exact frame to give the earlier step that holds it back, or this one.
+- `BoFile::fix_rules` and the `fix_rules` example: every step that breaks a game rule moves to its first legal frame, only by the frames it lacks (main line, opponent and variations).
+- Moving a step later pushes back, by the same amount, every step that depends on it, and the notice lists them.
+- The Steps tab says whether the build order follows the game's rules, and names the steps that do not.
+- Step numbers in the viewer, beside each card; they count the cards shown, so they follow the filters.
+- A frames ⇄ seconds calculator at the end of the Steps tab (frames, seconds or a time; 1 frame = 42 ms).
+- The game's own tables (`game_tables.rs`), generated from the installation by `sc-data/examples/extract_tables.rs`: every entry of `units.dat` (name, hit points, shields, armour, sight, size, flags, placement box, extent, costs, time, supply, weapons, scores), `upgrades.dat` (cost and time per level, race, levels) and `techdata.dat` (cost, time, energy, race).
+- A test that checks the rules against the game's flags: power for Protoss buildings, the worker of each race, two units per egg, costs and times.
+
+### Changed
+- Upgrade costs, gas and times per level, and the number of levels, come from `upgrades.dat`; two units per order comes from the flags of `units.dat`.
+- Edits are never refused for breaking a rule: the problem is told and marked on the step.
+- Replays: a command is checked against what is finished at that moment (buildings, tech, the previous upgrade level), and a research building does one research at a time. A command that needs something proves it was made: an attempt the economy estimate turned down, a cancel meant for something else, a shorter walk to the site, are corrected from it.
+
+### Fixed
+- Upgrade names with a level ("Terran Infantry Armor 2") were not recognised.
+- Scout detection could overflow on large distances.
+
 ## [0.3.0] - 2026-12-08
 
 ### Added

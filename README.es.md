@@ -79,6 +79,14 @@ Es una aplicación nativa de Windows, escrita en Rust: un solo ejecutable, sin i
 - **Duraciones** a petición, con el color del tipo de elemento: una línea discontinua mientras se
   construye y un rombo donde termina. Una orden cancelada o perdida muestra todo el tiempo previsto, una
   ✕ donde se detuvo y el resto en gris.
+- **Los datos del propio juego**: todo lo útil de `units.dat`, `upgrades.dat` y `techdata.dat` (costes,
+  tiempos, suministro, vida, escudos, armadura, tamaños, banderas como energía psi, creep o dos unidades
+  por huevo, niveles de mejora, energía) se lee de la instalación a las tablas del programa, y las reglas
+  y el lector de replays los usan.
+- **Lectura inteligente de replays**: cada orden se comprueba con lo que está terminado en ese momento;
+  una que necesita algo prueba que se hizo, y así se corrige la estimación de la economía, una
+  cancelación que era de otra cosa o un trayecto más corto. Los números de paso junto a cada tarjeta
+  siguen a los filtros.
 - **Colas de producción**: un paso se coloca cuando la producción empieza de verdad. La cola de un
   edificio admite 5 órdenes, pagadas al entrar; el suministro solo se comprueba para la que se fabrica.
   Minerales y gas se estiman a partir de los obreros. Junto a un paso, «#7 en cola 0:24» dice cuándo
@@ -115,8 +123,11 @@ Es una aplicación nativa de Windows, escrita en Rust: un solo ejecutable, sin i
   notas, las claves de la base (tipo, dificultad y época se eligen de una lista) y los créditos: autor y
   colaboradores. **Ayuda** muestra la página de ayuda. El suministro se calcula a partir de los
   pasos y también se puede escribir a mano; si no cuadra se avisa, pero nunca se impide. Arrastra una
-  tarjeta para mover su paso a otro momento. Los cambios que rompen el árbol tecnológico (una Gateway
-  antes de que haya un Pylon terminado) no se hacen. Deshacer y Rehacer, y un punto en la pestaña hasta
+  tarjeta para mover su paso a otro momento. Atrasar un paso corre lo mismo lo que depende de él; cada
+  paso se comprueba con las reglas del juego (requisitos terminados, warp-in incluido; un edificio de su
+  tipo terminado y libre; una larva) con el frame exacto que lo arreglaría, y el panel dice si todo el
+  build order las cumple. Nunca se rechaza nada. Al final de la pestaña hay una calculadora de frames ⇄
+  segundos. Deshacer y Rehacer, y un punto en la pestaña hasta
   que se guarda. **Guardar** está en la cabecera, junto al título. **Archivo → Nuevo** (`Ctrl+N`) empieza
   un build order desde cero con uno o dos jugadores (nombre, raza y color; los nombres pueden quedarse
   genéricos, como «Protoss X»), y **+ Oponente** añade el segundo jugador a un build order de uno. El

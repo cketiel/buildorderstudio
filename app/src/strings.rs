@@ -315,11 +315,6 @@ pub fn tech_problem(item: &str, missing: replay::tech::Missing, clock: &str) -> 
     }
 }
 
-/// Notice of an edit that was not made.
-pub fn edit_blocked(why: &str) -> String {
-    fill(tr().edit_blocked, &[&why])
-}
-
 /// What an item still needs, as a noun phrase ("Cybernetics Core").
 pub fn need(missing: replay::tech::Missing) -> String {
     use replay::tech::Missing;

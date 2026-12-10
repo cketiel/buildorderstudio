@@ -77,6 +77,13 @@ It is a native Windows application written in Rust: a single executable, no inst
 - **Durations** on demand, in the colour of the kind of item: a dashed line while it is being made and a
   diamond where it is done. A cancelled or lost order shows its full planned time, an ✕ where it stopped
   and the rest in grey.
+- **The game's own data**: every useful setting of `units.dat`, `upgrades.dat` and `techdata.dat`
+  (costs, times, supply, hit points, shields, armour, sizes, flags such as power, creep or two units per
+  egg, upgrade levels, energy) is read from the installation into the program's tables, and the rules
+  and the replay reader use them.
+- **Smart replay reading**: a command is checked against what is finished at that moment; one that
+  needs something proves it was made, which corrects the economy estimate, a cancel meant for something
+  else or a shorter walk to the site. Step numbers beside each card follow the filters.
 - **Production queues**: a step is placed when production really starts. A building's queue holds 5
   orders, paid on entering; supply is checked only for the one in production. Minerals and gas are
   estimated from the workers. Beside a step, "#7 queued 0:24" says when the next unit entered the
@@ -109,8 +116,11 @@ It is a native Windows application written in Rust: a single executable, no inst
   units, buildings and research; clicking an item adds it after the selected step. **Properties** holds
   the title, matchup, tags and notes, the database's keys (type, difficulty and era are chosen from a
   list) and the credits: author and contributors. **Help** previews the help page. The supply is worked out from the steps and can be typed by hand; a supply that looks wrong is
-  pointed out, never blocked. Drag a card to move its step to another moment. Edits that break the tech
-  tree (a Gateway before any Pylon is finished) are not made. Undo and Redo, and a dot on the tab until
+  pointed out, never blocked. Drag a card to move its step to another moment. Moving a step later pushes
+  back what depends on it by as much; every step is checked against the game's rules (requirements
+  finished, warp-in included; a building of its kind finished and free; a larva) with the exact frame
+  that would fix it, and the panel says whether the whole build order follows them. Nothing is ever
+  refused. A frames ⇄ seconds calculator sits at the end of the tab. Undo and Redo, and a dot on the tab until
   it is saved. **Save** sits in the header, next to the title. **File → New** (`Ctrl+N`) starts a build
   order from scratch with one or two players (name, race and colour; the names can stay generic, such as
   "Protoss X"), and **+ Opponent** adds the second player to a one-player build order. The editor edits

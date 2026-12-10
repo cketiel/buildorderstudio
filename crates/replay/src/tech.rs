@@ -373,6 +373,218 @@ pub fn check(race: Race, events: &[Event]) -> Vec<Problem> {
     problems
 }
 
+/// What holds an order back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Why {
+    /// A unit or building that must be finished.
+    Needs(u16),
+    /// A tech that must be researched.
+    Researched(u8),
+    /// The previous level of the upgrade.
+    Level(u8),
+    /// No building of this kind finished and free (each makes one thing at
+    /// a time; the next order starts the frame after the previous ends).
+    Busy(u16),
+    /// No larva at any Hatchery, Lair or Hive.
+    Larva,
+}
+
+/// The earliest frame an order can start, and what decides it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Bound {
+    /// First legal frame.
+    pub at: u32,
+    /// The event that decides it (`None`: something the player starts with).
+    pub by: Option<usize>,
+    pub why: Why,
+}
+
+impl Bound {
+    /// Frames the order starts too early (0 when it follows the rules).
+    pub fn early(&self, frame: u32) -> u32 {
+        self.at.saturating_sub(frame)
+    }
+}
+
+/// A building that makes things one at a time.
+struct Lane {
+    kind: u16,
+    ready: u32,
+    free: u32,
+    last: Option<usize>,
+    built_by: Option<usize>,
+}
+
+/// A Hatchery and its larvae.
+struct Nest {
+    ready: u32,
+    larva: u32,
+    since: u32,
+}
+
+impl Nest {
+    /// Larvae at `frame`, and from when the next one grows.
+    fn grow(&mut self, frame: u32) {
+        let max = crate::build_order::MAX_LARVA;
+        let every = crate::build_order::LARVA_FRAMES;
+        if frame < self.ready {
+            return;
+        }
+        if self.larva < max {
+            let start = self.since.max(self.ready);
+            let born = frame.saturating_sub(start) / every;
+            self.larva = (self.larva + born).min(max);
+            self.since = if self.larva == max { frame } else { start + born * every };
+        }
+    }
+
+    /// First frame from `frame` on with a larva here.
+    fn next(&self, frame: u32) -> u32 {
+        if frame < self.ready {
+            return self.ready;
+        }
+        if self.larva > 0 { frame } else { self.since.max(self.ready) + crate::build_order::LARVA_FRAMES }
+    }
+}
+
+/// For each event, the earliest frame the game's rules let it start and
+/// what decides it: its requirements finished, a building of the kind that
+/// makes it finished and free (any of them: the first one free), a larva.
+/// The rules come from what the events before it (in time) do; events that
+/// did not go through give `None`, and so does an event nothing holds back.
+pub fn bounds(race: Race, events: &[Event]) -> Vec<Option<Bound>> {
+    let ok = |e: &Event| matches!(e.status, Status::Ok | Status::Lost);
+    let mut order: Vec<usize> = (0..events.len()).filter(|&i| ok(&events[i])).collect();
+    order.sort_by_key(|&i| events[i].frame);
+    let mut lanes: Vec<Lane> =
+        start_buildings(race).iter().map(|&kind| Lane { kind, ready: 0, free: 0, last: None, built_by: None }).collect();
+    let mut nests: Vec<(Nest, Option<usize>)> = Vec::new();
+    if race == Race::Zerg {
+        nests.push((Nest { ready: 0, larva: crate::build_order::MAX_LARVA, since: 0 }, None));
+    }
+    let mut done: Vec<usize> = Vec::new();
+    let mut out = vec![None; events.len()];
+    for i in order {
+        let e = &events[i];
+        let at = e.frame;
+        let r = rule(e.item, e.level);
+        let mut best: Option<Bound> = None;
+        let mut keep = |b: Bound| {
+            if best.is_none_or(|x| b.at > x.at) {
+                best = Some(b);
+            }
+        };
+        // Requirements: the first one of each kind that finishes.
+        for &need in r.requires {
+            if start_buildings(race).contains(&need) {
+                continue;
+            }
+            let first = done
+                .iter()
+                .filter(|&&j| matches!(events[j].item, Item::Unit(id) | Item::Building(id) if counts_as(id, need)))
+                .min_by_key(|&&j| events[j].done_frame);
+            if let Some(&j) = first {
+                keep(Bound { at: events[j].done_frame, by: Some(j), why: Why::Needs(need) });
+            }
+        }
+        if let Some(t) = r.tech
+            && let Some(&j) = done.iter().filter(|&&j| events[j].item == Item::Tech(t)).min_by_key(|&&j| events[j].done_frame)
+        {
+            keep(Bound { at: events[j].done_frame, by: Some(j), why: Why::Researched(t) });
+        }
+        if let Item::Upgrade(id) = e.item
+            && e.level > 1
+            && let Some(&j) = done
+                .iter()
+                .filter(|&&j| events[j].item == Item::Upgrade(id) && events[j].level == e.level - 1)
+                .min_by_key(|&&j| events[j].done_frame)
+        {
+            keep(Bound { at: events[j].done_frame, by: Some(j), why: Why::Level(e.level - 1) });
+        }
+        // The building that makes it: the one that is free first.
+        if let Some(p) = producer(race, e.item, e.level) {
+            let start = |l: &Lane| l.ready.max(l.free);
+            // A building free at the order's moment, else the first to be.
+            let pick = (0..lanes.len())
+                .filter(|&k| counts_as(lanes[k].kind, p))
+                .min_by_key(|&k| (start(&lanes[k]) > at, start(&lanes[k])));
+            if let Some(k) = pick {
+                let l = &lanes[k];
+                if l.free > l.ready {
+                    keep(Bound { at: l.free, by: l.last, why: Why::Busy(p) });
+                } else if l.built_by.is_some() {
+                    keep(Bound { at: l.ready, by: l.built_by, why: Why::Needs(p) });
+                }
+                let l = &mut lanes[k];
+                l.free = e.done_frame + crate::data::NEXT_IN_QUEUE_FRAMES;
+                l.last = Some(i);
+            }
+        }
+        // Zerg units hatch from a larva: the Hatchery with the most, or the
+        // first to grow one.
+        if race == Race::Zerg && matches!(e.item, Item::Unit(_)) && r.from.is_none() {
+            for (n, _) in nests.iter_mut() {
+                n.grow(at);
+            }
+            let k = (0..nests.len()).min_by_key(|&k| (nests[k].0.next(at), std::cmp::Reverse(nests[k].0.larva)));
+            if let Some(k) = k {
+                let when = nests[k].0.next(at);
+                if when > at {
+                    let by = nests[k].1;
+                    keep(Bound { at: when, by, why: Why::Larva });
+                }
+                let n = &mut nests[k].0;
+                n.grow(at.max(when));
+                if n.larva == crate::build_order::MAX_LARVA {
+                    n.since = at.max(when);
+                }
+                if n.larva > 0 {
+                    n.larva -= 1;
+                } else {
+                    n.since = at.max(when);
+                }
+            }
+        }
+        out[i] = best;
+        done.push(i);
+        if let Item::Building(id) = e.item {
+            lanes.push(Lane { kind: id, ready: e.done_frame, free: e.done_frame, last: None, built_by: Some(i) });
+            if id == HATCHERY {
+                nests.push((Nest { ready: e.done_frame, larva: 1, since: e.done_frame }, Some(i)));
+            }
+        }
+    }
+    out
+}
+
+/// The building that trains a unit or researches a tech or upgrade (Zerg
+/// units come from larvae: none).
+pub fn producer(race: Race, item: Item, level: u8) -> Option<u16> {
+    if race == Race::Zerg && matches!(item, Item::Unit(_)) {
+        return None;
+    }
+    match item {
+        Item::Unit(_) | Item::Tech(_) | Item::Upgrade(_) => rule(item, level).requires.first().copied(),
+        _ => None,
+    }
+}
+
+/// The first frame what is missing is there: the earliest finish of an
+/// order that gives it (`None` when nothing gives it).
+pub fn ready_at(events: &[Event], missing: Missing) -> Option<u32> {
+    let ok = |e: &&Event| matches!(e.status, Status::Ok | Status::Lost);
+    match missing {
+        Missing::Unit(need) => events
+            .iter()
+            .filter(ok)
+            .filter(|e| matches!(e.item, Item::Unit(id) | Item::Building(id) if counts_as(id, need)))
+            .map(|e| e.done_frame)
+            .min(),
+        Missing::Tech(t) => events.iter().filter(ok).filter(|e| e.item == Item::Tech(t)).map(|e| e.done_frame).min(),
+        _ => None,
+    }
+}
+
 /// Whether an item can be ordered at a moment, given the orders before it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Availability {
@@ -443,6 +655,57 @@ mod tests {
             end_frame: None,
             note: String::new(),
         }
+    }
+
+    #[test]
+    fn the_rules_follow_the_games_own_flags() {
+        use crate::game_types::{FLAG_REQUIRES_PSI, FLAG_TWO_PER_EGG, FLAG_WORKER};
+        for d in crate::data::UNITS {
+            let s = crate::data::stats(d.id).unwrap();
+            // Every Protoss building that needs power needs a finished Pylon.
+            if s.has(FLAG_REQUIRES_PSI) {
+                assert!(unit_rule(d.id).requires.contains(&PYLON), "{} needs a Pylon", d.name);
+            }
+            if s.has(FLAG_WORKER) {
+                assert_eq!(crate::data::worker(d.race), d.id, "{} is the worker", d.name);
+            }
+            assert_eq!(s.has(FLAG_TWO_PER_EGG), matches!(d.id, 37 | 47), "{} pairs", d.name);
+            // Costs, times and supply: the game's own values.
+            assert_eq!((d.minerals as u32, d.gas as u32, d.time as u32), (s.minerals, s.gas, s.time), "{}", d.name);
+        }
+        for d in crate::data::UPGRADES {
+            let g = &crate::game_tables::UPGRADES[d.id as usize];
+            assert_eq!(d.max_level(), g.max_level.max(1), "{}", d.name);
+        }
+    }
+
+    #[test]
+    fn a_building_makes_one_thing_at_a_time() {
+        let probe = Item::Unit(64);
+        let late = |v: &[Event]| -> Vec<(usize, Bound)> {
+            bounds(Race::Protoss, v).into_iter().enumerate().filter_map(|(i, b)| b.filter(|b| b.at > v[i].frame).map(|b| (i, b))).collect()
+        };
+        // The second Probe starts before the first is done and a frame passed.
+        let steps = [ev(0, 301, probe), ev(301, 602, probe), ev(603, 904, probe)];
+        assert_eq!(late(&steps), vec![(1, Bound { at: 302, by: Some(0), why: Why::Busy(NEXUS) })]);
+        // A Dragoon while the only Gateway still trains a Zealot.
+        let steps = [
+            ev(0, 100, Item::Building(PYLON)),
+            ev(100, 1000, Item::Building(GATEWAY)),
+            ev(1000, 1601, Item::Unit(65)),
+            ev(1500, 2252, Item::Unit(66)),
+        ];
+        assert_eq!(late(&steps), vec![(3, Bound { at: 1602, by: Some(2), why: Why::Busy(GATEWAY) })]);
+        // A second Gateway, finished: no wait.
+        let mut two = steps.to_vec();
+        two.insert(2, ev(100, 1000, Item::Building(GATEWAY)));
+        assert!(late(&two).is_empty());
+        // A second Nexus not finished yet does not help: the first is busy.
+        let steps = [ev(0, 301, probe), ev(100, 2000, Item::Building(NEXUS)), ev(200, 501, probe)];
+        assert_eq!(late(&steps), vec![(2, Bound { at: 302, by: Some(0), why: Why::Busy(NEXUS) })]);
+        // A Zealot before its Gateway is done.
+        let steps = [ev(0, 100, Item::Building(PYLON)), ev(100, 1000, Item::Building(GATEWAY)), ev(900, 1500, Item::Unit(65))];
+        assert_eq!(late(&steps), vec![(2, Bound { at: 1000, by: Some(1), why: Why::Needs(GATEWAY) })]);
     }
 
     #[test]

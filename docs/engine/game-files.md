@@ -35,6 +35,17 @@ the value one past the last ID means "none".
 | `arr\portdata.dat` | 110 | Unit portraits | Not used by the simulation |
 | `arr\mapdata.dat` | 65 | The single-player campaign missions | Not used by the simulation |
 
+### What the program keeps
+
+`sc-data/examples/extract_tables.rs` writes `crates/replay/src/game_tables.rs` from the installation:
+for each of the 228 units its name (`stat_txt.tbl`), hit points, shields, armour and armour upgrade,
+sight, size, special ability flags, placement box, extent, costs, build time, supply used and provided,
+weapons, scores and Brood War flag; for each of the 61 upgrades its mineral, gas and time base and factor,
+race, number of levels and Brood War flag; for each of the 44 technologies its cost, time, energy, race
+and Brood War flag. The rules (`tech.rs`) and the replay reader use them. The `requirements` columns of
+`units.dat`, `upgrades.dat` and `techdata.dat` hold 65535 in StarCraft: Remastered: the tech tree is not
+in the data files (PRD-REQ-002).
+
 ## Strings: `rez\*.tbl`
 
 | File | What it holds | Used by |

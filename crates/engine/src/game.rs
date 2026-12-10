@@ -416,7 +416,7 @@ impl Game {
             44 | 62 => 43,
             _ => LARVA,
         };
-        let count: u8 = if matches!(kind, 37 | 47) { 2 } else { 1 };
+        let count: u8 = if data::two_per_order(kind) { 2 } else { 1 };
         let need = (d.supply_x2 * count as u16).saturating_sub(data::unit(from).map_or(0, |f| f.supply_x2));
         let mut units = self.selected(owner, 12, |u| u.kind == from && u.complete());
         if units.is_empty() && from == LARVA {

@@ -114,10 +114,9 @@ and to fix the cases where they fail.
 
 | | |
 | --- | --- |
-| Code | `data.rs` (costs, times, supply of every unit, building, technology and upgrade) and `tech.rs` (requirements), transcribed from BWAPI's type tables. |
-| Why it needs verifying | They were copied by hand from a secondary source, not read from the game's files. A technology or upgrade keeps a single cost value, used for both minerals and gas (`cost_of`). |
-| Exact computation needs | The generated tables (`sc-tables`) produced from the game's own `.dat` files. |
-| Verified by | A test that compares every value of `data.rs` with the generated tables; then `data.rs` is replaced by them. |
+| Code | `game_tables.rs`, generated from the installation's `units.dat`, `upgrades.dat`, `techdata.dat` and `stat_txt.tbl` by `sc-data/examples/extract_tables.rs` (every entry, every setting a build order can use). `data.rs` keeps the names and kinds the program shows; upgrade costs, gas, times and levels, and two units per order, are read from the generated tables. `tech.rs` holds the requirements. |
+| Status | Done for costs, times and supply: `check_tables` finds no difference with StarCraft 1.23.10 (Lair and Hive excepted on purpose: their supply is counted once, on the Hatchery they morph from), and a test checks `data.rs` and `tech.rs` against the generated tables and flags (power, worker, two units per egg). |
+| Still open | The requirements table is not in the DAT files (PRD-REQ-002); `tech.rs` stays transcribed from BWAPI and is checked against the flags it can be. |
 
 ### I8. Scouting
 

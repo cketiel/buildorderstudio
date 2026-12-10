@@ -35,7 +35,7 @@ PyMS documents the times as **ticks**, that is frames, and shows them in seconds
 | PRD-CST-002 | Level *n* of an upgrade (from 1) costs `base + (n − 1) × factor` minerals, and the same formula gives its gas and its research time. | PyMS, PyDAT Upgrades |
 | PRD-CST-003 | A technology costs `mineral_cost` minerals and `vespene_cost` gas, and takes `research_time` frames. | PyMS, techdata.dat |
 | PRD-CST-004 | A unit takes `build_time` frames to train. | PyMS, units.dat |
-| PRD-CST-005 | Costs and times are read from the installation's DAT files. The hand-written tables of the current model (`data.rs`) are checked against them and then replaced (I7). | [current-model.md](../current-model.md) |
+| PRD-CST-005 | Costs and times are read from the installation's DAT files. They are generated into `game_tables.rs` by `sc-data/examples/extract_tables.rs`, and the hand-written tables of `data.rs` match them (`check_tables`, I7). | [current-model.md](../current-model.md) |
 | PRD-CST-006 | A trained unit (any race) completes `build_time + 1` frames after its production starts. Measured on every trained unit of 25 replays (over 3 000 units, no exception). | Reference traces |
 | PRD-CST-007 | A Protoss building completes `build_time + 71` frames after it is placed (warp-in). A Terran building completes `build_time + 2` frames after construction starts, and a Terran add-on `build_time` frames after it starts. | Reference traces |
 

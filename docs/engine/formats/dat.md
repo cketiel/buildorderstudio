@@ -195,6 +195,16 @@ Costs, research time and energy cost of every technology. 44 entries, 836 bytes.
 | 10 | `researched` | u8 | 0–43 | 748 |  |
 | 11 | `broodwar_only` | u8 | 0–43 | 792 |  |
 
+### Special ability flags
+
+Bits of `special_ability_flags` used by Build Order Studio (`game_types.rs`), checked on the game's own
+entries: building 0x1 (every building), add-on 0x2 (Comsat Station), flyer 0x4 (Overlord), worker 0x8
+(SCV, Drone, Probe), two units per egg 0x400 (Zergling, Scourge), resource depot 0x1000 (Command Center,
+Hatchery, Lair, Hive, Nexus), requires creep 0x20000 (Zerg buildings but the Hatchery and Extractor),
+requires power 0x80000 (Protoss buildings but the Nexus, Pylon and Assimilator). The "produces units"
+bit 0x80000000 is not a reliable list of producers (the Bunker has it, the Starport does not) and is not
+used.
+
 ## `orders.dat`
 
 Behaviour flags and references of every order a unit can carry out. 189 entries, 4158 bytes.

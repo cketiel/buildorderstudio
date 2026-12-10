@@ -27,7 +27,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         // data.rs counts the supply of one order: a Zergling or Scourge order makes two units.
         let pair = if matches!(d.id, 37 | 47) { 2 } else { 1 };
         check(format!("{n} supply x2 (per order)"), d.supply_x2 as u32, pair * u.get(units::SUPPLY_REQUIRED, id).unwrap());
-        check(format!("{n} provides x2"), d.provides_x2 as u32, u.get(units::SUPPLY_PROVIDED, id).unwrap());
+        // Lair and Hive provide the Hatchery's supply in the game; data.rs counts it once, on the
+        // Hatchery they morph from, so a morph does not add it again.
+        if !matches!(d.id, 132 | 133) {
+            check(format!("{n} provides x2"), d.provides_x2 as u32, u.get(units::SUPPLY_PROVIDED, id).unwrap());
+        }
     }
     for d in data::TECHS {
         let id = d.id as usize;

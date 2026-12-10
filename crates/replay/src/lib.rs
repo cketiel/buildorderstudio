@@ -22,6 +22,8 @@ pub mod build_order;
 pub mod commands;
 pub mod container;
 pub mod data;
+pub mod game_tables;
+pub mod game_types;
 pub mod decompress;
 pub mod header;
 pub mod scout;

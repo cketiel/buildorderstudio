@@ -53,16 +53,47 @@ pub struct ResearchData {
 const UPGRADE_TIME_FACTOR: u16 = 480;
 
 impl ResearchData {
-    /// Mineral (and equal gas) cost of a level: 1–3, or 0 for no level.
-    pub fn cost_at(&self, level: u8) -> u16 {
-        self.cost + level.saturating_sub(1) as u16 * self.cost_factor
+    /// The game's own entry of this upgrade (`upgrades.dat`).
+    fn game(&self) -> Option<&'static crate::game_types::UpgradeStats> {
+        // Techs and upgrades share their IDs: only an entry of `UPGRADES`.
+        UPGRADES.iter().any(|u| std::ptr::eq(u, self)).then(|| crate::game_tables::UPGRADES.get(self.id as usize)).flatten()
     }
 
-    /// Research time of a level, in frames.
-    pub fn time_at(&self, level: u8) -> u16 {
-        let factor = if self.cost_factor > 0 { UPGRADE_TIME_FACTOR } else { 0 };
-        self.time + level.saturating_sub(1) as u16 * factor
+    /// Levels the upgrade has (1 for a single-level one), from `upgrades.dat`.
+    pub fn max_level(&self) -> u8 {
+        self.game().map_or(1, |g| g.max_level.max(1))
     }
+
+    /// Mineral cost of a level: 1–3, or 0 for no level (`upgrades.dat`:
+    /// base + (level − 1) × factor).
+    pub fn cost_at(&self, level: u8) -> u16 {
+        let k = level.saturating_sub(1) as u32;
+        self.game().map_or(self.cost, |g| (g.minerals.0 + k * g.minerals.1) as u16)
+    }
+
+    /// Gas cost of a level (`upgrades.dat`).
+    pub fn gas_at(&self, level: u8) -> u16 {
+        let k = level.saturating_sub(1) as u32;
+        self.game().map_or(self.cost, |g| (g.gas.0 + k * g.gas.1) as u16)
+    }
+
+    /// Research time of a level, in frames (`upgrades.dat`).
+    pub fn time_at(&self, level: u8) -> u16 {
+        let k = level.saturating_sub(1) as u32;
+        let fallback = self.time + k as u16 * if self.cost_factor > 0 { UPGRADE_TIME_FACTOR } else { 0 };
+        self.game().map_or(fallback, |g| (g.time.0 + k * g.time.1) as u16)
+    }
+}
+
+/// Whether one order of the unit makes two (Zergling, Scourge), from the
+/// flags of `units.dat`.
+pub fn two_per_order(id: u16) -> bool {
+    stats(id).is_some_and(|s| s.has(crate::game_types::FLAG_TWO_PER_EGG))
+}
+
+/// The game's own entry of a unit or building (`units.dat`).
+pub fn stats(id: u16) -> Option<&'static crate::game_types::UnitStats> {
+    crate::game_tables::UNITS.get(id as usize)
 }
 
 /// Unit entry. `s` is the supply in whole units.
@@ -222,7 +253,7 @@ pub const TECHS: &[ResearchData] = &[
 ];
 
 // Costs and times from BWAPI: bwapi/BWAPILIB/Source/UpgradeType.cpp.
-pub const UPGRADES: &[ResearchData] = &[
+pub static UPGRADES: &[ResearchData] = &[
     lv(0x00, "Terran Infantry Armor", T, 100, 75),
     lv(0x01, "Terran Vehicle Plating", T, 100, 75),
     lv(0x02, "Terran Ship Plating", T, 150, 75),

@@ -74,7 +74,8 @@ Two projects were used as **documentation**, never as code dependencies:
 
 - **[BWAPI](https://github.com/bwapi/bwapi)**: unit, building, tech and upgrade data (costs, build times,
   supply, requirements) was looked up in BWAPI's sources and transcribed into `data.rs` and `tech.rs` as
-  our own tables. The application does not load, link or ship any BWAPI library.
+  our own tables. The costs, times and supply are now checked against the game's own files
+  (`game_tables.rs`). The application does not load, link or ship any BWAPI library.
 - **[screp](https://github.com/icza/screp)**: its documentation of the replay format and command table
   guided our own reader. The screp executable is only used, optionally, by `scripts/make-reference.ps1`
   to produce the reference output that the tests compare against. It is not part of the application.
@@ -100,10 +101,11 @@ bytes ─► container ─► header ─► commands ─► build_order ─► B
 | `header.rs` | The 633-byte header: engine, frames, date, title, map, speed, game type and the 12 player slots. Long Remastered names come from the extended name table. |
 | `text.rs` | Text decoding: UTF-8, CP949 (Korean) and CP1252, with StarCraft colour codes removed. |
 | `commands.rs` | The length of **every** known opcode, including Remastered variants, so unneeded commands are skipped. Only build-related commands are decoded. No allocation per command. |
-| `data.rs` | Static tables of units, buildings, techs and upgrades for the three races. |
+| `data.rs` | Static tables of units, buildings, techs and upgrades for the three races (names and kinds shown by the program; upgrade costs, times and levels read from `game_tables.rs`). |
+| `game_tables.rs`, `game_types.rs` | The game's own data, generated from the installation by `sc-data/examples/extract_tables.rs`: every entry of `units.dat`, `upgrades.dat` and `techdata.dat`, and what their flags mean. |
 | `build_order.rs` | Turns commands into a build order: production queues, an estimated economy and the filtering of what the game would have rejected. |
 | `scout.rs` | Finds the first worker each player sent to scout, from selections, hotkey groups and orders. |
-| `tech.rs` | The tech tree and a check of a build order against it: used to correct the replay heuristics and to refuse edits that break it. |
+| `tech.rs` | The tech tree, a check of a build order against it, and `bounds`: for each order the earliest legal frame (requirements finished, a building of its kind finished and free, a larva) and the event that decides it. Used by the editor's warnings, by `BoFile::move_step_pushing` to push dependent steps, and by the replay reader. |
 
 `examples/` holds small command-line tools for development (`build`, `header`, `bench`, `techcheck`), and
 `tests/` the differential and invariant tests over the corpus.

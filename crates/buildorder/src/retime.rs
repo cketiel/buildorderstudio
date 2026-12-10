@@ -53,8 +53,7 @@ fn cost(item: Item, level: u8) -> (u32, u32, u16, u32) {
         }
         Item::Tech(id) => data::tech(id).map_or((0, 0, 0, 0), |d| (d.cost as u32, d.cost as u32, 0, d.time as u32)),
         Item::Upgrade(id) => data::upgrade(id).map_or((0, 0, 0, 0), |d| {
-            let c = d.cost_at(level) as u32;
-            (c, c, 0, d.time_at(level) as u32)
+            (d.cost_at(level) as u32, d.gas_at(level) as u32, 0, d.time_at(level) as u32)
         }),
         Item::Scout => (0, 0, 0, 0),
     }

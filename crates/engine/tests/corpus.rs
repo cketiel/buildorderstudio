@@ -5,10 +5,12 @@ use engine::world::UnitState;
 use replay::build_order::Status;
 use replay::header::Race;
 
+/// The replays of the corpus; empty when it is not installed (see docs/CORPUS.md).
 fn corpus() -> Vec<std::path::PathBuf> {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/corpus");
     let mut v: Vec<_> = std::fs::read_dir(dir)
-        .unwrap()
+        .into_iter()
+        .flatten()
         .map(|e| e.unwrap().path())
         .filter(|p| p.extension().is_some_and(|e| e == "rep") && !p.to_string_lossy().contains("invalid"))
         .collect();
@@ -27,8 +29,13 @@ fn open(path: &std::path::Path) -> Option<(Game, Vec<u8>)> {
 /// supply 4/10 Terran and 4/9 Protoss and Zerg, an Overlord and 3 larvae for Zerg.
 #[test]
 fn starting_state() {
+    let replays = corpus();
+    if replays.is_empty() {
+        eprintln!("no replays in tests/corpus; skipped (see docs/CORPUS.md)");
+        return;
+    }
     let mut players = 0;
-    for path in corpus() {
+    for path in replays {
         let Some((game, _)) = open(&path) else { continue };
         let w = &game.world;
         for (owner, p) in w.players.iter().enumerate() {
@@ -48,7 +55,12 @@ fn starting_state() {
 /// Every replay plays to its end without a panic, and produces units.
 #[test]
 fn whole_games() {
-    for path in corpus() {
+    let replays = corpus();
+    if replays.is_empty() {
+        eprintln!("no replays in tests/corpus; skipped (see docs/CORPUS.md)");
+        return;
+    }
+    for path in replays {
         let Some((mut game, commands)) = open(&path) else { continue };
         let mut last = 0;
         for cmd in replay::commands::commands(&commands) {

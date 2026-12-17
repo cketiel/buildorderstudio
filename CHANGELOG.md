@@ -7,7 +7,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-16
+
 ### Added
+
+- User manual in English and Spanish: [docs/MANUAL.md](docs/MANUAL.md), [docs/MANUAL.es.md](docs/MANUAL.es.md).
 - Rule checks in the editor, for each step: its requirements finished (warp-in included), a building of its kind finished and free (any of them; one thing at a time, the next order a frame after the previous ends), a larva for Zerg units. Each warning says how many frames (and seconds) too early, and the exact frame to give the earlier step that holds it back, or this one.
 - `BoFile::fix_rules` and the `fix_rules` example: every step that breaks a game rule moves to its first legal frame, only by the frames it lacks (main line, opponent and variations).
 - Moving a step later pushes back, by the same amount, every step that depends on it, and the notice lists them.
@@ -18,11 +22,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A test that checks the rules against the game's flags: power for Protoss buildings, the worker of each race, two units per egg, costs and times.
 
 ### Changed
+
 - Upgrade costs, gas and times per level, and the number of levels, come from `upgrades.dat`; two units per order comes from the flags of `units.dat`.
 - Edits are never refused for breaking a rule: the problem is told and marked on the step.
 - Replays: a command is checked against what is finished at that moment (buildings, tech, the previous upgrade level), and a research building does one research at a time. A command that needs something proves it was made: an attempt the economy estimate turned down, a cancel meant for something else, a shorter walk to the site, are corrected from it.
 
 ### Fixed
+
 - Upgrade names with a level ("Terran Infantry Armor 2") were not recognised.
 - Scout detection could overflow on large distances.
 
@@ -350,7 +356,8 @@ First version.
 - Selecting a replay no longer opens it: it shows its details, and opens on request.
 - The toolbar buttons no longer show their shortcut letter; the menus do.
 
-[Unreleased]: https://github.com/cketiel/buildorderstudio/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/cketiel/buildorderstudio/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/cketiel/buildorderstudio/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/cketiel/buildorderstudio/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/cketiel/buildorderstudio/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/cketiel/buildorderstudio/releases/tag/v0.1.0

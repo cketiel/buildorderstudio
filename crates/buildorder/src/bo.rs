@@ -1676,7 +1676,7 @@ id = zvp-9-pool
 
     #[test]
     fn replays_become_build_orders_and_back() {
-        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../tests/corpus");
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/corpus");
         let mut checked = 0;
         for entry in std::fs::read_dir(dir).into_iter().flatten().flatten().take(20) {
             let Ok(bytes) = std::fs::read(entry.path()) else { continue };

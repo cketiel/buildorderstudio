@@ -758,8 +758,10 @@ impl BoFile {
                 break;
             }
         }
-        let pushed: Vec<(usize, u32)> =
-            (0..self.steps.len()).filter(|&j| j != i && self.steps[j].frame != original[j]).map(|j| (j, self.steps[j].frame - original[j])).collect();
+        let pushed: Vec<(usize, u32)> = (0..self.steps.len())
+            .filter(|&j| j != i && self.steps[j].frame != original[j])
+            .map(|j| (j, self.steps[j].frame - original[j]))
+            .collect();
         // Back in time order; a moved step goes after those of its frame.
         let mut idx: Vec<usize> = (0..self.steps.len()).collect();
         idx.sort_by_key(|&k| (self.steps[k].frame, k == i || pushed.iter().any(|p| p.0 == k), k));

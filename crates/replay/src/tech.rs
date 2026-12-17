@@ -505,9 +505,7 @@ pub fn bounds(race: Race, events: &[Event]) -> Vec<Option<Bound>> {
         if let Some(p) = producer(race, e.item, e.level) {
             let start = |l: &Lane| l.ready.max(l.free);
             // A building free at the order's moment, else the first to be.
-            let pick = (0..lanes.len())
-                .filter(|&k| counts_as(lanes[k].kind, p))
-                .min_by_key(|&k| (start(&lanes[k]) > at, start(&lanes[k])));
+            let pick = (0..lanes.len()).filter(|&k| counts_as(lanes[k].kind, p)).min_by_key(|&k| (start(&lanes[k]) > at, start(&lanes[k])));
             if let Some(k) = pick {
                 let l = &lanes[k];
                 if l.free > l.ready {

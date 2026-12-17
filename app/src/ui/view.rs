@@ -507,7 +507,8 @@ pub fn branch_rects(l: &Layout, scroll: f32, branches: &[Branch]) -> Vec<Option<
             }
             let (x, y) = (c.x + g.dx, top + row as f32 * pitch);
             // Past the step's number.
-            let x = if c.mirrored { x - 8.0 - STEP_NO_W - (col as f32 + 1.0) * pitch } else { x + c.w + 8.0 + STEP_NO_W + col as f32 * pitch };
+            let x =
+                if c.mirrored { x - 8.0 - STEP_NO_W - (col as f32 + 1.0) * pitch } else { x + c.w + 8.0 + STEP_NO_W + col as f32 * pitch };
             Some(rect(x, y, x + BADGE, y + BADGE))
         })
         .collect()

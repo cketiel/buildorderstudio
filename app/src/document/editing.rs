@@ -450,7 +450,10 @@ impl App {
             players,
             side: d.side,
             rules: d.bo.players.get(d.side).filter(|p| !p.reference).map(|p| {
-                rule_breaks(p).into_iter().map(|k| format!("{} {}", bo::item_name(p.events[k].item, p.events[k].level), bo::clock(p.events[k].frame))).collect()
+                rule_breaks(p)
+                    .into_iter()
+                    .map(|k| format!("{} {}", bo::item_name(p.events[k].item, p.events[k].level), bo::clock(p.events[k].frame)))
+                    .collect()
             }),
             tint: crate::ui::view::pcolor(&d.bo, d.side.min(d.bo.players.len().saturating_sub(1))),
             worker: replay::data::worker(race),
@@ -922,7 +925,11 @@ impl App {
     fn begin_field(&mut self, field: Field) {
         let Some(d) = self.bo_doc() else { return };
         let f = d.file.as_ref().expect("bo doc");
-        let text = if field == Field::Calc { self.editor.calc.clone() } else { editor::value(f, &edited_side(d).expect("bo doc"), d.selected, field) };
+        let text = if field == Field::Calc {
+            self.editor.calc.clone()
+        } else {
+            editor::value(f, &edited_side(d).expect("bo doc"), d.selected, field)
+        };
         self.editor.begin(field, text);
         if matches!(field, Field::Key(k) if editor::key_choices(k).is_some()) {
             self.editor.update_suggestions("");

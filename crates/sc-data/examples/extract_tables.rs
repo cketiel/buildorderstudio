@@ -15,7 +15,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let g = s.read("arr/upgrades.dat")?;
     let t = s.read("arr/techdata.dat")?;
     let names = sc_data::tbl::parse(&s.read("rez/stat_txt.tbl")?)?;
-    let rd = |b: &[u8], off: usize, size: usize, i: usize| b[off + i * size..off + i * size + size].iter().rev().fold(0u32, |a, &x| (a << 8) | x as u32);
+    let rd = |b: &[u8], off: usize, size: usize, i: usize| {
+        b[off + i * size..off + i * size + size].iter().rev().fold(0u32, |a, &x| (a << 8) | x as u32)
+    };
     let mut o = String::new();
     writeln!(o, "//! The game's own data, read from StarCraft {} by `sc-data/examples/extract_tables.rs`.", s.version)?;
     writeln!(o, "//! Generated: do not edit by hand. Offsets and meanings: `docs/engine/formats/dat.md`.")?;

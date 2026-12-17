@@ -3,7 +3,7 @@
 //! Usage: fix_rules <file.bo> [variation id...]
 //! Without variation ids it fixes the whole file: the main line, the
 //! opponent and every variation (parents before their variations).
-use buildorder::bo::{clock, item_name, BoFile};
+use buildorder::bo::{BoFile, clock, item_name};
 use replay::build_order::Item;
 
 type Moves = Vec<(Item, u8, u32, u32)>;

@@ -649,7 +649,9 @@ impl State {
                             let taken = self
                                 .researching
                                 .iter()
-                                .filter(|(it, _)| crate::tech::producer(race, *it, 1).is_some_and(|q| crate::tech::counts_as(q, p) || q == p))
+                                .filter(|(it, _)| {
+                                    crate::tech::producer(race, *it, 1).is_some_and(|q| crate::tech::counts_as(q, p) || q == p)
+                                })
                                 .count();
                             taken >= free
                         });
@@ -770,9 +772,9 @@ impl State {
         if self.events.iter().any(|e| e.status == Status::Ok && done(e)) {
             return;
         }
-        let k = (0..self.events.len())
-            .rev()
-            .find(|&k| matches!(self.events[k].status, Status::NoResources | Status::Cancelled | Status::Rejected) && done(&self.events[k]));
+        let k = (0..self.events.len()).rev().find(|&k| {
+            matches!(self.events[k].status, Status::NoResources | Status::Cancelled | Status::Rejected) && done(&self.events[k])
+        });
         if let Some(k) = k {
             self.events[k].status = Status::Ok;
             self.events[k].end_frame = None;
@@ -1106,9 +1108,7 @@ fn cost_of(item: Item, level: u8) -> (u16, u16) {
     match item {
         Item::Unit(id) | Item::Building(id) => data::unit(id).map_or((0, 0), |d| (d.minerals, d.gas)),
         Item::Tech(id) => data::tech(id).map_or((0, 0), |d| (d.cost, d.cost)),
-        Item::Upgrade(id) => data::upgrade(id).map_or((0, 0), |d| {
-            (d.cost_at(level.max(1)), d.gas_at(level.max(1)))
-        }),
+        Item::Upgrade(id) => data::upgrade(id).map_or((0, 0), |d| (d.cost_at(level.max(1)), d.gas_at(level.max(1)))),
         Item::Scout => (0, 0),
     }
 }

@@ -22,9 +22,11 @@ pub mod build_order;
 pub mod commands;
 pub mod container;
 pub mod data;
+pub mod decompress;
+// Generated, one entry per line: kept as the generator writes it.
+#[rustfmt::skip]
 pub mod game_tables;
 pub mod game_types;
-pub mod decompress;
 pub mod header;
 pub mod scout;
 pub mod tech;

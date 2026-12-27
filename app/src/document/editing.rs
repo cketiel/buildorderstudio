@@ -257,7 +257,17 @@ impl App {
                 }
                 rects
             }
-            (Some(r), Some(_)) => editor::layout_replay(r),
+            (Some(r), Some(d)) => {
+                let lines = || editor::map_lines(d.map.as_ref(), &d.bo);
+                let mut rects = editor::layout_replay(r, self.editor.scroll, lines());
+                // Keep the scroll inside the content.
+                let max = (rects.content_h - (r.bottom - r.top)).max(0.0);
+                if self.editor.scroll > max {
+                    self.editor.scroll = max;
+                    rects = editor::layout_replay(r, self.editor.scroll, lines());
+                }
+                rects
+            }
             _ => editor::Rects::default(),
         };
     }

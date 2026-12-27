@@ -164,6 +164,25 @@ clics** (cuándo entró cada unidad en la cola y dónde hizo clic el jugador) y 
 
 Rueda del ratón, flechas, `RePág`, `AvPág`, `Inicio` y `Fin`, o arrastrar la barra de desplazamiento.
 
+### El mapa
+
+Si el replay se jugó en un mapa de ladder de la temporada ([MAPS.md](MAPS.md)), el panel de la derecha muestra,
+bajo **Mapa**, lo que dicen de la partida los tiempos de viaje medidos:
+
+- **Dónde empieza cada jugador**, como posición de reloj, y cómo están entre sí: en horizontal, en vertical o en
+  diagonal.
+- **Exploración desde cada jugador**: cuánto tarda un obrero en ver cada una de las otras mains, el orden más
+  rápido para mirarlas y cuánto se tarda de media en encontrar al rival. Después, el primer explorador del
+  replay: cuándo salió, adónde fue y cuándo vio la main enemiga, frente a haber ido directo.
+- **Exploradores en la main de cada jugador**: cuánto tarda un obrero enemigo en entrar desde cada base. Si dos
+  bases difieren en menos de un segundo, el panel avisa de que el tiempo no las distingue.
+- **Ataque**, en un 1v1: cuánto tarda cada unidad de las dos razas de natural a natural y de main a main.
+
+Un tiempo hecho de varios trayectos seguidos se marca como aproximado: un explorador que ya ha visto una main
+sigue andando desde antes de llegar a ella. Un trayecto que la medición no pudo cronometrar dice **sin dato
+fiable** o **por comprobar en el juego**, nunca una cifra. En un mapa que no está en la tabla, la sección lo
+dice.
+
 ## 5. Build orders (.bo)
 
 ### Guardar el build order de un replay

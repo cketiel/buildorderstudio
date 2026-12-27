@@ -922,6 +922,55 @@ pub(crate) struct Catalog {
     pub cmd_study_add_replay: &'static str,
     /// Open dialog title.
     pub study_add_replay_title: &'static str,
+    // Map section of a replay.
+    /// Section heading of a replay's map.
+    pub map_heading: &'static str,
+    /// The replay's map is not in the table.
+    pub map_unknown: &'static str,
+    /// A clock position: one o'clock.
+    pub map_clock_one: &'static str,
+    /// A clock position. {0} = hour (2 to 12).
+    pub map_clock: &'static str,
+    /// Where a player starts. {0} = player, {1} = clock position.
+    pub map_start: &'static str,
+    /// Two players side by side.
+    pub map_horizontal: &'static str,
+    /// Two players one above the other.
+    pub map_vertical: &'static str,
+    /// Two players across the map.
+    pub map_diagonal: &'static str,
+    /// Subheading. {0} = player.
+    pub map_scouting: &'static str,
+    /// Worker trip to see each main. {0} = list of clock → time.
+    pub map_sees: &'static str,
+    /// Fastest order. {0} = clock positions in order, {1} = average time.
+    pub map_order: &'static str,
+    /// The replay's scout. {0} = time it left, {1} = clock positions it went to.
+    pub map_scout_left: &'static str,
+    /// The replay's scout went to no base. {0} = time it left.
+    pub map_scout_nowhere: &'static str,
+    /// Went straight. {0} = time it saw the enemy main.
+    pub map_scout_straight: &'static str,
+    /// {0} = time it saw the enemy main, {1} = time going straight, {2} = difference.
+    pub map_scout_detour: &'static str,
+    /// {0} = time going straight.
+    pub map_scout_missed: &'static str,
+    /// Subheading. {0} = player.
+    pub map_defence: &'static str,
+    /// Worker trip from each base into the main. {0} = list of clock → time.
+    pub map_arrives: &'static str,
+    /// {0}, {1} = clock positions.
+    pub map_alike: &'static str,
+    /// Subheading. {0}, {1} = players.
+    pub map_attack: &'static str,
+    /// Route. {0} = list of unit times.
+    pub map_nat_nat: &'static str,
+    /// Route. {0} = list of unit times.
+    pub map_main_main: &'static str,
+    /// A trip without a reliable time.
+    pub map_no_time: &'static str,
+    /// A trip the measurement never finished.
+    pub map_unreached: &'static str,
 }
 
 #[cfg(test)]
@@ -1457,6 +1506,30 @@ mod tests {
             ("cmd_study_add_new", c.cmd_study_add_new),
             ("cmd_study_add_replay", c.cmd_study_add_replay),
             ("study_add_replay_title", c.study_add_replay_title),
+            ("map_heading", c.map_heading),
+            ("map_unknown", c.map_unknown),
+            ("map_clock_one", c.map_clock_one),
+            ("map_clock", c.map_clock),
+            ("map_start", c.map_start),
+            ("map_horizontal", c.map_horizontal),
+            ("map_vertical", c.map_vertical),
+            ("map_diagonal", c.map_diagonal),
+            ("map_scouting", c.map_scouting),
+            ("map_sees", c.map_sees),
+            ("map_order", c.map_order),
+            ("map_scout_left", c.map_scout_left),
+            ("map_scout_nowhere", c.map_scout_nowhere),
+            ("map_scout_straight", c.map_scout_straight),
+            ("map_scout_detour", c.map_scout_detour),
+            ("map_scout_missed", c.map_scout_missed),
+            ("map_defence", c.map_defence),
+            ("map_arrives", c.map_arrives),
+            ("map_alike", c.map_alike),
+            ("map_attack", c.map_attack),
+            ("map_nat_nat", c.map_nat_nat),
+            ("map_main_main", c.map_main_main),
+            ("map_no_time", c.map_no_time),
+            ("map_unreached", c.map_unreached),
         ]
     }
 

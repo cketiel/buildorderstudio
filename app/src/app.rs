@@ -142,6 +142,8 @@ pub(crate) struct Doc {
     pub dirty: bool,
     pub undo: Vec<Snapshot>,
     pub redo: Vec<Snapshot>,
+    /// A replay on a map of the table, with the times that matter to it.
+    pub map: Option<maps::Game<'static>>,
 }
 
 impl Doc {
@@ -172,6 +174,7 @@ impl Doc {
             dirty: false,
             undo: Vec::new(),
             redo: Vec::new(),
+            map: None,
         }
     }
 

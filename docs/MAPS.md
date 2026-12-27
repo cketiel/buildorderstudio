@@ -10,6 +10,11 @@ buildorderstudio --map-times <file.rep>     the times of the map a replay was pl
 buildorderstudio --map-times --list         the maps that have times
 ```
 
+In the app, a replay on one of these maps shows them in the **Map** section of the panel at the right: where
+each player starts, the fastest order to look for the enemy, how the replay's first scout did, how long an
+enemy scout takes to get into each main and the attack times of a 1v1 (see the
+[manual](MANUAL.md#the-map)).
+
 ## The maps
 
 | Map | Bases (clock) | A Probe sees the enemy main, fastest | Slowest |

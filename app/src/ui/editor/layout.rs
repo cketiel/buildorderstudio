@@ -10,8 +10,8 @@ use buildorder::bo::{self, BoFile};
 
 use super::keys::DB_KEYS;
 use super::{
-    CARD_H, CARD_ICON, CARD_LABEL_W, CELL, CELL_RESEARCH, Credit, Editor, Field, Group, HelpLine, HelpRow, Hit, InfoRow, LABEL_W, Note,
-    PAD, PaletteContext, ROW_H, Rects, SCROLL_W, STATUS_H, STEP_H, SUGGEST_H, StepCard, Tab, WARN_H, item_kind,
+    CARD_H, CARD_ICON, CARD_LABEL_W, CELL, CELL_RESEARCH, Credit, Editor, Field, Group, HelpLine, HelpRow, Hit, InfoRow, LABEL_W, MapLine,
+    MapLineKind, Note, PAD, PaletteContext, ROW_H, Rects, SCROLL_W, STATUS_H, STEP_H, SUGGEST_H, StepCard, Tab, WARN_H, item_kind,
 };
 
 /// Height of a line of the help preview.
@@ -52,18 +52,33 @@ pub(super) fn banner_h(text: &str) -> f32 {
     lines as f32 * 17.0 + 14.0
 }
 
-/// Lays out the panel of a replay tab: why it is not edited, and the button
-/// that saves a player's build order as `.bo`.
-pub(crate) fn layout_replay(panel: D2D_RECT_F) -> Rects {
+/// Lays out the panel of a replay tab: why it is not edited, the button that
+/// saves a player's build order as `.bo`, and the map section.
+pub(crate) fn layout_replay(panel: D2D_RECT_F, scroll: f32, map: Vec<MapLine>) -> Rects {
     let t = s::tr();
     let mut r = Rects { panel, ..Default::default() };
     let (x0, x1) = (panel.left + PAD, panel.right - PAD);
-    let mut y = panel.top + 12.0;
+    let mut y = panel.top + 12.0 - scroll;
     r.headings.push((t.editor_replay.to_owned(), y));
     y += 26.0;
     let h = banner_h(t.editor_replay_text) + 20.0;
     r.banner = Some(Note { text: t.editor_replay_text.to_owned(), color: ACCENT, rect: rect(x0, y, x1, y + h) });
-    r.content_h = y + h + 10.0 - panel.top;
+    y += h + 18.0;
+    // About 5.8 pixels a character in the small font.
+    let per_line = ((x1 - x0) / 5.8).max(10.0) as usize;
+    for line in map {
+        if line.kind == MapLineKind::Heading {
+            r.headings.push((line.text, y));
+            y += 26.0;
+            continue;
+        }
+        let gap = if line.kind == MapLineKind::Subheading { 8.0 } else { 0.0 };
+        let lines = line.text.chars().count().div_ceil(per_line).max(1);
+        let h = lines as f32 * 16.0 + 4.0;
+        r.map.push((line, rect(x0, y + gap, x1, y + gap + h)));
+        y += gap + h;
+    }
+    finish_scroll(&mut r, y + 10.0, scroll);
     r
 }
 

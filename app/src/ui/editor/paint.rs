@@ -12,8 +12,8 @@ use buildorder::bo::{self, BoFile};
 
 use super::keys::{choice_label, key_choices};
 use super::{
-    CARD_ICON, CARD_LABEL_W, Credit, Editor, Field, HelpLine, HelpRow, Hit, InfoRow, LABEL_W, Note, PAD, PaletteContext, ROW_H, Rects,
-    SidePlayer, StepCard, calc_answer, value,
+    CARD_ICON, CARD_LABEL_W, Credit, Editor, Field, HelpLine, HelpRow, Hit, InfoRow, LABEL_W, MapLineKind, Note, PAD, PaletteContext,
+    ROW_H, Rects, SidePlayer, StepCard, calc_answer, value,
 };
 
 /// What the panel edits.
@@ -69,6 +69,14 @@ pub(crate) fn paint(p: &Painter, g: &Gfx, r: &Rects, edited: Edited<'_>, ed: &Ed
         p.fill_round(b, 4.0, rgba(color, 0.10));
         p.fill_round(rect(b.left, b.top, b.left + 3.0, b.bottom), 1.5, rgba(color, 0.9));
         crate::ui::shell::paint_wrapped_in(p, g, text, rect(b.left + 10.0, b.top + 6.0, b.right - 6.0, b.bottom), &fonts.small, TEXT);
+    }
+    for (line, b) in &r.map {
+        let (font, color) = match line.kind {
+            MapLineKind::Title | MapLineKind::Subheading => (&fonts.bold, TEXT),
+            MapLineKind::Caveat => (&fonts.small, WARNING),
+            MapLineKind::Heading | MapLineKind::Text => (&fonts.small, TEXT),
+        };
+        crate::ui::shell::paint_wrapped_in(p, g, &line.text, *b, font, color);
     }
     for Note { text, color, rect: b } in &r.warnings {
         let (color, b) = (*color, *b);

@@ -338,8 +338,8 @@ pub fn assemble(
     BuildOrder { format, header, players, skipped_blocks, truncated }
 }
 
-/// Follows the scouts of every player of the header, in its order: where each base is and when the
-/// scouts left.
+/// Follows the scouts of every player of the header, in its order: where each base is, when the scouts
+/// left and where the first one was sent.
 pub fn scouting(header: &Header, command_data: &[u8]) -> Vec<Scouting> {
     let far = far_distance(header.map_width, header.map_height);
     let index = PlayerIndex::new(header);

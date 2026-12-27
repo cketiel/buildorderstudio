@@ -418,6 +418,7 @@ cargo test --workspace
 - [x] Propuestas con clave para quien no tiene cuenta de GitHub (servicio de claves en `worker/`)
 - [x] Mapas, controles, exploración, partidas profesionales y créditos en el panel del editor
 - [x] Tiempos de viaje en los mapas de ladder de la temporada: de main a main, de natural a natural y de main a natural, por unidad (`--map-times`, ver [MAPS.md](docs/MAPS.md))
+- [x] Sección Mapa en el visor de replays: posiciones de salida, orden de exploración, el explorador del replay frente al camino directo, de dónde viene el explorador rival, tiempos de ataque
 - [ ] Analizador dibujado sobre el mapa: el minimapa con las rutas, el build order sobre un mapa elegido
 - [x] Editar el árbol de variantes desde el menú Edición: añadir, mover el punto de salida, promover, borrar
 - [x] Editar los pasos de una variante en su propia columna
@@ -448,7 +449,8 @@ mantenedores. Los mantenedores lo importan con `--import-proposal`, cambian un i
 `--rename-id` y ven la ayuda que falta con `--missing-help`. `--identify <carpeta> --db <raíz>` dice qué
 build order y qué línea siguió cada jugador de una carpeta de replays (`--csv` para una hoja de cálculo), y
 `--suggest <carpeta> --db <raíz> --build <id>` propone correcciones a una línea respaldadas por esos replays.
-`--map-times <archivo.rep>` muestra los tiempos de viaje medidos en el mapa en que se jugó un replay.
+`--map-times <archivo.rep>` muestra los tiempos de viaje medidos en el mapa en que se jugó un replay. En la
+app, esos tiempos aparecen en la sección **Mapa** del panel de un replay.
 
 ## Agradecimientos
 

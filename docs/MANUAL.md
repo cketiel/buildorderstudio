@@ -161,6 +161,24 @@ clicks** (when each unit entered the queue and where the player clicked) and **S
 
 Mouse wheel, arrows, `Page Up`, `Page Down`, `Home` and `End`, or drag the scroll bar.
 
+### The map
+
+When the replay was played on a ladder map of the season ([MAPS.md](MAPS.md)), the panel at the right shows,
+under **Map**, what the measured travel times tell of the game:
+
+- **Where each player starts**, as a clock position, and how the two lie: horizontal, vertical or diagonal.
+- **Scouting from each player**: how long a worker takes to see each other main, the fastest order to look at
+  them and how long finding the enemy takes on average. Then the replay's first scout: when it left, where it
+  went, and when it saw the enemy main against going straight there.
+- **Scouts in each player's main**: how long an enemy worker takes to get in from each base. When two bases
+  are less than a second apart, the panel says that the time cannot tell them apart.
+- **Attack**, in a 1v1: how long each unit of the two races takes from natural to natural and from main to
+  main.
+
+A time made of several trips, one after the other, is marked as approximate: a scout that has seen a main
+walks on from short of it. A trip the measurement could not time shows **no reliable time** or **to be checked
+in the game**, never a number. On a map that is not in the table the section says so.
+
 ## 5. Build orders (.bo)
 
 ### Save a replay's build order

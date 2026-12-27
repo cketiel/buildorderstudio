@@ -64,7 +64,8 @@ These are the rules the code keeps; they are hard to see by reading it, so they 
 - `buildorder-store` is the only crate that walks folders of build orders.
 - `engine` and `sc-data` know nothing about the application.
 - `maps` simulates nothing: it reads the measured tables it ships with, and recognises a map by its terrain,
-  never by its name.
+  never by its name. It only adds trips up (a scout going from base to base) and marks such times as
+  approximate.
 - `support` knows nothing about StarCraft or Windows.
 - `app` is the only crate that depends on the `windows` crate, and inside it only `platform/` and a few
   drawing and menu modules call Win32 directly.
@@ -119,7 +120,7 @@ bytes ─► container ─► header ─► commands ─► build_order ─► B
 | `data.rs` | Static tables of units, buildings, techs and upgrades for the three races (names and kinds shown by the program; upgrade costs, times and levels read from `game_tables.rs`). |
 | `game_tables.rs`, `game_types.rs` | The game's own data, generated from the installation by `sc-data/examples/extract_tables.rs`: every entry of `units.dat`, `upgrades.dat` and `techdata.dat`, and what their flags mean. |
 | `build_order.rs` | Turns commands into a build order: production queues, an estimated economy and the filtering of what the game would have rejected. |
-| `scout.rs` | Finds the first worker each player sent to scout, from selections, hotkey groups and orders. `build_order::scouting` runs it over a whole replay. |
+| `scout.rs` | Finds the first worker each player sent to scout, from selections, hotkey groups and orders, and the places the first one was sent to. `build_order::scouting` runs it over a whole replay. |
 | `tech.rs` | The tech tree, a check of a build order against it, and `bounds`: for each order the earliest legal frame (requirements finished, a building of its kind finished and free, a larva) and the event that decides it. Used by the editor's warnings, by `BoFile::move_step_pushing` to push dependent steps, and by the replay reader. |
 
 `examples/` holds small command-line tools for development (`build`, `header`, `bench`, `techcheck`), and
@@ -197,6 +198,7 @@ travel times measured on them beforehand ([MAPS.md](MAPS.md)). The data is three
 | `fingerprint.rs` | `MapId`: the SHA-256 of a `CHK`'s `DIM `, `ERA `, `MTXM` and `UNIT` sections, first 16 hexadecimal digits. |
 | `table.rs` | `Table`: the known maps, their bases (clock position, main, natural) and the trips, with lookups by map, route, bases and unit. |
 | `table/parse.rs` | Reading the tables, with the file, line and reason of the first error. |
+| `game.rs` | `Game`: a replay on its map. Each player's base and first scout, how two bases lie, the fastest order to look at every other base (by the average time until the enemy is known), and a scout's path against the straight trip. |
 
 ## `crates/sc-data`: the game's files
 
@@ -266,7 +268,7 @@ right, and a status bar.
 | `panels.rs` | The Study and Database panels: commands, clicks, keys, the search box, downloading the official database on a background thread, the suggestion form. |
 | `layout.rs`, `layout/` | Card positions in both orientations, computed once per change (replay, filters, zoom, size), never per frame (`build`). No drawing. |
 | `view.rs`, `view/` | Painting of the viewer, in its own coordinates: toolbar (`toolbar`), header (`header`), timeline (`timeline`), cards and tooltips (`cards`). |
-| `editor.rs`, `editor/` | The build order editor panel (Steps, Properties, Help): the text field drawn by the application (`field`), the database keys (`keys`), positions (`layout`), painting (`paint`) and the item palette. |
+| `editor.rs`, `editor/` | The build order editor panel (Steps, Properties, Help): the text field drawn by the application (`field`), the database keys (`keys`), positions (`layout`), painting (`paint`) and the item palette. For a replay, the map section (`map_section`). |
 | `dialog.rs`, `dialog/` | Dialogs drawn in the middle of the window: saving a build order, the players of a new build order, how far to show (`layout`, `paint`). |
 | `print.rs` | The printable page of a build order or replay, opened in the browser. |
 | `theme.rs` | Colour palette. |

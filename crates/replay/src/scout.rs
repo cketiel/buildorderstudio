@@ -74,6 +74,8 @@ pub struct Scouting {
     scouts: Vec<u16>,
     /// Moves to the ground given to a single unit, in order.
     pub moves: Vec<GroundMove>,
+    /// Moves given to the first scout, from the one that sent it away.
+    pub trail: Vec<GroundMove>,
 }
 
 /// Scouts reported per player.
@@ -172,7 +174,11 @@ impl Scouting {
             return;
         }
         if order.is_move && self.selection.len() == 1 && frame <= EARLY_FRAMES {
-            self.moves.push(GroundMove { frame, target: order.target });
+            let ground = GroundMove { frame, target: order.target };
+            self.moves.push(ground);
+            if !self.scouts.is_empty() && self.scouts.first() == self.selection.first() {
+                self.trail.push(ground);
+            }
         }
         let limit = if self.found.is_empty() { EARLY_FRAMES } else { SECOND_SCOUT_FRAMES };
         if self.found.len() >= MAX_SCOUTS || !order.is_move || frame > limit || self.selection.len() != 1 {
@@ -190,6 +196,9 @@ impl Scouting {
             return;
         }
         if !order.target.is_within(base, far) {
+            if self.scouts.is_empty() {
+                self.trail.push(GroundMove { frame, target: order.target });
+            }
             self.found.push(frame);
             self.scouts.push(unit);
         }

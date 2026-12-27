@@ -402,6 +402,7 @@ cargo test --workspace
 - [x] Help tab with preview in the editor panel
 - [x] Maps, checkpoints, scouting, professional games and credits in the editor panel
 - [x] Travel times of the season's ladder maps: main to main, natural to natural and main to natural, by unit (`--map-times`, see [MAPS.md](docs/MAPS.md))
+- [x] Map section in the replay viewer: start positions, scouting order, the replay's scout against the straight trip, where the enemy scout comes from, attack times
 - [ ] Map analyzer drawn on the map: the minimap with the routes, the build order on a chosen map
 - [x] Editing the variation tree from the Edit menu: add, move the branch point, promote, delete
 - [x] Editing the steps of a variation in its own column
@@ -432,7 +433,8 @@ maintainers. Maintainers import it with `--import-proposal`, change an id everyw
 `--rename-id` and list missing help with `--missing-help`. `--identify <folder> --db <root>` tells which
 build order and line each player of a folder of replays followed (`--csv` for a spreadsheet), and
 `--suggest <folder> --db <root> --build <id>` lists corrections to a line backed by those replays.
-`--map-times <file.rep>` shows the travel times measured on the map a replay was played on.
+`--map-times <file.rep>` shows the travel times measured on the map a replay was played on. In the app, the
+same times appear in the **Map** section of a replay's panel.
 
 ## Acknowledgements
 

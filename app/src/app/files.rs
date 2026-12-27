@@ -38,15 +38,17 @@ impl App {
         let result = std::fs::read(&path).map_err(|e| s::read_error(&e)).and_then(|bytes| {
             let t = Instant::now();
             let r = if kind == Kind::BuildOrder {
-                read_bo(&bytes).map(|f| (f.to_build_order(), Some(f))).map_err(|e| s::bo_error(&e))
+                read_bo(&bytes).map(|f| (f.to_build_order(), Some(f), None)).map_err(|e| s::bo_error(&e))
             } else {
-                replay::parse(&bytes).map(|bo| (bo, None)).map_err(|e| s::parse_error(&e))
+                // The map's times are a help: a replay that reads but whose map does not is still shown.
+                let map = maps::Game::from_replay(&bytes, maps::Table::builtin()).ok().flatten();
+                replay::parse(&bytes).map(|bo| (bo, None, map)).map_err(|e| s::parse_error(&e))
             };
             elapsed = t.elapsed().as_secs_f64() * 1000.0;
             r
         });
         match result {
-            Ok((bo, file)) => {
+            Ok((bo, file, map)) => {
                 self.parse_ms = Some(elapsed);
                 self.error = None;
                 self.settings.add_recent(&path);
@@ -55,7 +57,8 @@ impl App {
                 let ordinals = layout::ordinals(&bo);
                 self.save_view_state();
                 self.commit_field();
-                let doc = Doc::new(kind, bo, file, path.clone(), file_name, location, ordinals);
+                let mut doc = Doc::new(kind, bo, file, path.clone(), file_name, location, ordinals);
+                doc.map = map;
                 self.docs.push(doc);
                 self.active = self.docs.len() - 1;
                 // The build order the main line is played against comes from

@@ -18,14 +18,17 @@
 //! | `field` | Editing the text of a field |
 //! | `keys` | The database keys of the format |
 //! | `layout` | Where everything of the panel goes |
+//! | `map_section` | The map section of a replay's panel |
 //! | `paint` | Drawing the panel |
 
 mod field;
 mod keys;
 mod layout;
+mod map_section;
 mod paint;
 pub(crate) use keys::{DB_KEYS, key_choices, key_problem, key_separator, key_single};
 pub(crate) use layout::{help_blocks, layout, layout_locked, layout_replay};
+pub(crate) use map_section::lines as map_lines;
 pub(crate) use paint::{Edited, paint};
 
 use replay::build_order::Item;
@@ -276,6 +279,8 @@ pub(crate) struct Rects {
     /// The help preview: its lines, and where it comes from.
     help: Vec<HelpRow>,
     help_source: Option<(String, f32)>,
+    /// The map section of a replay: its lines and where each goes.
+    map: Vec<(MapLine, D2D_RECT_F)>,
 }
 
 /// A read-only row of the panel.
@@ -305,6 +310,42 @@ struct Note {
     text: String,
     color: u32,
     rect: D2D_RECT_F,
+}
+
+/// A line of the map section of a replay's panel.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct MapLine {
+    text: String,
+    kind: MapLineKind,
+}
+
+/// How a line of the map section is drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum MapLineKind {
+    /// The section's heading.
+    Heading,
+    /// The map's name.
+    Title,
+    /// A part of the section (a player's scouting...).
+    Subheading,
+    /// Ordinary text.
+    Text,
+    /// A limit of the data, worth noticing.
+    Caveat,
+}
+
+impl MapLine {
+    fn new(text: String, kind: MapLineKind) -> Self {
+        MapLine { text, kind }
+    }
+
+    fn heading(text: &str) -> Self {
+        MapLine::new(text.to_owned(), MapLineKind::Heading)
+    }
+
+    fn text(text: impl Into<String>) -> Self {
+        MapLine::new(text.into(), MapLineKind::Text)
+    }
 }
 
 /// A line of the help preview.

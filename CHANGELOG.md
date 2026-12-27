@@ -14,6 +14,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   units and the Overlord, with the moment a scout sees the enemy main. A replay finds its map by the map's terrain.
   `buildorderstudio --map-times <file.rep>` shows them; [docs/MAPS.md](docs/MAPS.md) explains how they were
   measured and checked. New crate: `maps`.
+- A **Map** section in the panel of a replay on one of those maps: where each player starts and how the two lie,
+  how long a worker takes to see each main and the fastest order to look for the enemy, when the replay's first
+  scout left, where it went and when it saw the enemy main against going straight, how long an enemy scout takes
+  to get into each main, and the attack times of a 1v1. The panel of a replay now scrolls.
 - [docs/RUST-GUIDE.md](docs/RUST-GUIDE.md): the rules of architecture, naming, types, errors, documentation, tests
   and lints the code follows.
 

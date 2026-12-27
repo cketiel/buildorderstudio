@@ -1,0 +1,1653 @@
+# map	route	from	to	unit	seen	arrived	length	via	status
+# Measured 2026-12-18 by simulation on the ladder maps of the current season. See docs/MAPS.md.
+d7f9f4ae5e72e062	main-nat	1	1	SCV	222	270	1273		ok
+d7f9f4ae5e72e062	main-nat	1	1	Drone	218	269	1268		ok
+d7f9f4ae5e72e062	main-nat	1	1	Probe	212	268	1269		ok
+d7f9f4ae5e72e062	main-main	1	2	SCV	938	987	4709		ok
+d7f9f4ae5e72e062	main-main	1	2	Drone	938	987	4718		ok
+d7f9f4ae5e72e062	main-main	1	2	Probe	930	987	4709		ok
+d7f9f4ae5e72e062	main-main	1	2	Marine		1182	4603		ok
+d7f9f4ae5e72e062	nat-nat	1	2	Marine		1802	7061		ok
+d7f9f4ae5e72e062	main-main	1	2	Vulture		807	4833		ok
+d7f9f4ae5e72e062	nat-nat	1	2	Vulture		1127	7168		ok
+d7f9f4ae5e72e062	main-main	1	2	Siege Tank		1238	4734		ok
+d7f9f4ae5e72e062	nat-nat	1	2	Siege Tank		1843	7148		ok
+d7f9f4ae5e72e062	main-main	1	2	Zealot		1193	4616		ok
+d7f9f4ae5e72e062	nat-nat	1	2	Zealot		1794	7042		ok
+d7f9f4ae5e72e062	main-main	1	2	Dragoon		945	4622		ok
+d7f9f4ae5e72e062	nat-nat	1	2	Dragoon		1436	7120		ok
+d7f9f4ae5e72e062	main-main	1	2	Zergling		920	4791		ok
+d7f9f4ae5e72e062	nat-nat	1	2	Zergling		1341	7073		ok
+d7f9f4ae5e72e062	main-main	1	2	Hydralisk		1309	4650		ok
+d7f9f4ae5e72e062	nat-nat	1	2	Hydralisk		1961	7046		ok
+d7f9f4ae5e72e062	main-main	1	2	Overlord	3580	3916	3254		ok
+d7f9f4ae5e72e062	nat-nat	1	2	Overlord		4284	3561		ok
+d7f9f4ae5e72e062	main-main	1	3	SCV	881	921	4409		ok
+d7f9f4ae5e72e062	main-main	1	3	Drone	882	922	4411		ok
+d7f9f4ae5e72e062	main-main	1	3	Probe	874	921	4409		ok
+d7f9f4ae5e72e062	main-main	1	3	Marine		1132	4403		ok
+d7f9f4ae5e72e062	nat-nat	1	3	Marine		1774	6940		ok
+d7f9f4ae5e72e062	main-main	1	3	Vulture		735	4407		ok
+d7f9f4ae5e72e062	nat-nat	1	3	Vulture		1105	7026		ok
+d7f9f4ae5e72e062	main-main	1	3	Siege Tank		1193	4502		ok
+d7f9f4ae5e72e062	nat-nat	1	3	Siege Tank		1823	7016		ok
+d7f9f4ae5e72e062	main-main	1	3	Zealot		1138	4409		ok
+d7f9f4ae5e72e062	nat-nat	1	3	Zealot		1761	6898		ok
+d7f9f4ae5e72e062	main-main	1	3	Dragoon		901	4406		ok
+d7f9f4ae5e72e062	nat-nat	1	3	Dragoon		1425	7012		ok
+d7f9f4ae5e72e062	main-main	1	3	Zergling		881	4561		ok
+d7f9f4ae5e72e062	nat-nat	1	3	Zergling		1321	6930		ok
+d7f9f4ae5e72e062	main-main	1	3	Hydralisk		1249	4415		ok
+d7f9f4ae5e72e062	nat-nat	1	3	Hydralisk		1938	6909		ok
+d7f9f4ae5e72e062	main-main	1	3	Overlord	3465	3802	3152		ok
+d7f9f4ae5e72e062	nat-nat	1	3	Overlord		3898	3231		ok
+d7f9f4ae5e72e062	main-nat	2	2	SCV	184	226	1041		ok
+d7f9f4ae5e72e062	main-nat	2	2	Drone	183	225	1033		ok
+d7f9f4ae5e72e062	main-nat	2	2	Probe	176	226	1041		ok
+d7f9f4ae5e72e062	main-main	2	1	SCV	950	1002	4782		ok
+d7f9f4ae5e72e062	main-main	2	1	Drone	932	983	4701		ok
+d7f9f4ae5e72e062	main-main	2	1	Probe	942	1000	4781		ok
+d7f9f4ae5e72e062	main-main	2	1	Marine		1198	4616		ok
+d7f9f4ae5e72e062	nat-nat	2	1	Marine		1784	6965		ok
+d7f9f4ae5e72e062	main-main	2	1	Vulture		748	4618		ok
+d7f9f4ae5e72e062	nat-nat	2	1	Vulture		1099	6980		ok
+d7f9f4ae5e72e062	main-main	2	1	Siege Tank		1199	4590		ok
+d7f9f4ae5e72e062	nat-nat	2	1	Siege Tank		1800	6965		ok
+d7f9f4ae5e72e062	main-main	2	1	Zealot		1175	4559		ok
+d7f9f4ae5e72e062	nat-nat	2	1	Zealot		1780	6964		ok
+d7f9f4ae5e72e062	main-main	2	1	Dragoon		978	4749		ok
+d7f9f4ae5e72e062	nat-nat	2	1	Dragoon		1392	6955		ok
+d7f9f4ae5e72e062	main-main	2	1	Zergling		892	4601		ok
+d7f9f4ae5e72e062	nat-nat	2	1	Zergling		1319	6953		ok
+d7f9f4ae5e72e062	main-main	2	1	Hydralisk		1322	4718		ok
+d7f9f4ae5e72e062	nat-nat	2	1	Hydralisk		1939	6967		ok
+d7f9f4ae5e72e062	main-main	2	1	Overlord	3586	3910	3253		ok
+d7f9f4ae5e72e062	nat-nat	2	1	Overlord		4287	3563		ok
+d7f9f4ae5e72e062	main-main	2	3	SCV	944	984	4702		ok
+d7f9f4ae5e72e062	main-main	2	3	Drone	926	966	4621		ok
+d7f9f4ae5e72e062	main-main	2	3	Probe	936	983	4696		ok
+d7f9f4ae5e72e062	main-main	2	3	Marine		1193	4644		ok
+d7f9f4ae5e72e062	nat-nat	2	3	Marine		1759	6888		ok
+d7f9f4ae5e72e062	main-main	2	3	Vulture		770	4657		ok
+d7f9f4ae5e72e062	nat-nat	2	3	Vulture		1098	6929		ok
+d7f9f4ae5e72e062	main-main	2	3	Siege Tank		1229	4672		ok
+d7f9f4ae5e72e062	nat-nat	2	3	Siege Tank		1791	6920		ok
+d7f9f4ae5e72e062	main-main	2	3	Zealot		1176	4602		ok
+d7f9f4ae5e72e062	nat-nat	2	3	Zealot		1769	6925		ok
+d7f9f4ae5e72e062	main-main	2	3	Dragoon		965	4725		ok
+d7f9f4ae5e72e062	nat-nat	2	3	Dragoon		1401	6918		ok
+d7f9f4ae5e72e062	main-main	2	3	Zergling		892	4641		ok
+d7f9f4ae5e72e062	nat-nat	2	3	Zergling		1319	6928		ok
+d7f9f4ae5e72e062	main-main	2	3	Hydralisk		1288	4608		ok
+d7f9f4ae5e72e062	nat-nat	2	3	Hydralisk		1938	6932		ok
+d7f9f4ae5e72e062	main-main	2	3	Overlord	3852	4191	3485		ok
+d7f9f4ae5e72e062	nat-nat	2	3	Overlord		4085	3396		ok
+d7f9f4ae5e72e062	main-nat	3	3	SCV	225	275	1295		ok
+d7f9f4ae5e72e062	main-nat	3	3	Drone	196	246	1158		ok
+d7f9f4ae5e72e062	main-nat	3	3	Probe	216	274	1294		ok
+d7f9f4ae5e72e062	main-main	3	1	SCV	846	894	4333		ok
+d7f9f4ae5e72e062	main-main	3	1	Drone	848	896	4342		ok
+d7f9f4ae5e72e062	main-main	3	1	Probe	844	894	4333		ok
+d7f9f4ae5e72e062	main-main	3	1	Marine		1156	4450		ok
+d7f9f4ae5e72e062	nat-nat	3	1	Marine		1803	7002		ok
+d7f9f4ae5e72e062	main-main	3	1	Vulture		732	4516		ok
+d7f9f4ae5e72e062	nat-nat	3	1	Vulture		1113	7054		ok
+d7f9f4ae5e72e062	main-main	3	1	Siege Tank		1185	4524		ok
+d7f9f4ae5e72e062	nat-nat	3	1	Siege Tank		1817	7016		ok
+d7f9f4ae5e72e062	main-main	3	1	Zealot		1163	4500		ok
+d7f9f4ae5e72e062	nat-nat	3	1	Zealot		1801	7000		ok
+d7f9f4ae5e72e062	main-main	3	1	Dragoon		933	4533		ok
+d7f9f4ae5e72e062	nat-nat	3	1	Dragoon		1440	7032		ok
+d7f9f4ae5e72e062	main-main	3	1	Zergling		873	4478		ok
+d7f9f4ae5e72e062	nat-nat	3	1	Zergling		1347	6989		ok
+d7f9f4ae5e72e062	main-main	3	1	Hydralisk		1272	4510		ok
+d7f9f4ae5e72e062	nat-nat	3	1	Hydralisk		1967	7010		ok
+d7f9f4ae5e72e062	main-main	3	1	Overlord	3448	3784	3157		ok
+d7f9f4ae5e72e062	nat-nat	3	1	Overlord		3875	3235		ok
+d7f9f4ae5e72e062	main-main	3	2	SCV	899	943	4545		ok
+d7f9f4ae5e72e062	main-main	3	2	Drone	901	945	4554		ok
+d7f9f4ae5e72e062	main-main	3	2	Probe	893	943	4545		ok
+d7f9f4ae5e72e062	main-main	3	2	Marine		1176	4577		ok
+d7f9f4ae5e72e062	nat-nat	3	2	Marine		1804	7008		ok
+d7f9f4ae5e72e062	main-main	3	2	Vulture		773	4759		ok
+d7f9f4ae5e72e062	nat-nat	3	2	Vulture		1119	7094		ok
+d7f9f4ae5e72e062	main-main	3	2	Siege Tank		1243	4712		ok
+d7f9f4ae5e72e062	nat-nat	3	2	Siege Tank		1845	7069		ok
+d7f9f4ae5e72e062	main-main	3	2	Zealot		1274	4943		ok
+d7f9f4ae5e72e062	nat-nat	3	2	Zealot		1802	7008		ok
+d7f9f4ae5e72e062	main-main	3	2	Dragoon		969	4648		ok
+d7f9f4ae5e72e062	nat-nat	3	2	Dragoon		1428	7024		ok
+d7f9f4ae5e72e062	main-main	3	2	Zergling		888	4665		ok
+d7f9f4ae5e72e062	nat-nat	3	2	Zergling		1330	6991		ok
+d7f9f4ae5e72e062	main-main	3	2	Hydralisk		1307	4707		ok
+d7f9f4ae5e72e062	nat-nat	3	2	Hydralisk		1961	7016		ok
+d7f9f4ae5e72e062	main-main	3	2	Overlord	3891	4189	3485		ok
+d7f9f4ae5e72e062	nat-nat	3	2	Overlord		4080	3394		ok
+3516e4e27ec780c0	main-nat	1	1	SCV	168	217	990		ok
+3516e4e27ec780c0	main-nat	1	1	Drone	170	219	1005		ok
+3516e4e27ec780c0	main-nat	1	1	Probe	162	217	990		ok
+3516e4e27ec780c0	main-main	1	2	SCV	935	987	4713		ok
+3516e4e27ec780c0	main-main	1	2	Drone	955	1007	4806		ok
+3516e4e27ec780c0	main-main	1	2	Probe	931	987	4714		ok
+3516e4e27ec780c0	main-main	1	2	Marine		1258	4859		ok
+3516e4e27ec780c0	nat-nat	1	2	Marine		819	3188		ok
+3516e4e27ec780c0	main-main	1	2	Vulture		805	5014		ok
+3516e4e27ec780c0	nat-nat	1	2	Vulture		510	3219		ok
+3516e4e27ec780c0	main-main	1	2	Siege Tank		1322	4994		ok
+3516e4e27ec780c0	nat-nat	1	2	Siege Tank		837	3207		ok
+3516e4e27ec780c0	main-main	1	2	Zealot		1270	4908		ok
+3516e4e27ec780c0	nat-nat	1	2	Zealot		833	3243		ok
+3516e4e27ec780c0	main-main	1	2	Dragoon		969	4770		ok
+3516e4e27ec780c0	nat-nat	1	2	Dragoon		652	3202		ok
+3516e4e27ec780c0	main-main	1	2	Zergling		931	4805		ok
+3516e4e27ec780c0	nat-nat	1	2	Zergling		605	3152		ok
+3516e4e27ec780c0	main-main	1	2	Hydralisk		1367	4838		ok
+3516e4e27ec780c0	nat-nat	1	2	Hydralisk		896	3196		ok
+3516e4e27ec780c0	main-main	1	2	Overlord	3832	4168	3464		ok
+3516e4e27ec780c0	nat-nat	1	2	Overlord		3173	2631		ok
+3516e4e27ec780c0	main-main	1	3	SCV	1143	1190	5697		ok
+3516e4e27ec780c0	main-main	1	3	Drone	1144	1191	5702		ok
+3516e4e27ec780c0	main-main	1	3	Probe	1137	1190	5697		ok
+3516e4e27ec780c0	main-main	1	3	Marine		1514	5892		ok
+3516e4e27ec780c0	nat-nat	1	3	Marine		1074	4232		ok
+3516e4e27ec780c0	main-main	1	3	Vulture		949	5929		ok
+3516e4e27ec780c0	nat-nat	1	3	Vulture		664	4205		ok
+3516e4e27ec780c0	main-main	1	3	Siege Tank		1538	5933		ok
+3516e4e27ec780c0	nat-nat	1	3	Siege Tank		1073	4195		ok
+3516e4e27ec780c0	main-main	1	3	Zealot		1516	5909		ok
+3516e4e27ec780c0	nat-nat	1	3	Zealot		1073	4231		ok
+3516e4e27ec780c0	main-main	1	3	Dragoon		1173	5849		ok
+3516e4e27ec780c0	nat-nat	1	3	Dragoon		845	4227		ok
+3516e4e27ec780c0	main-main	1	3	Zergling		1124	5848		ok
+3516e4e27ec780c0	nat-nat	1	3	Zergling		795	4196		ok
+3516e4e27ec780c0	main-main	1	3	Hydralisk		1645	5884		ok
+3516e4e27ec780c0	nat-nat	1	3	Hydralisk		1163	4231		ok
+3516e4e27ec780c0	main-main	1	3	Overlord	5562	5878	4885		ok
+3516e4e27ec780c0	nat-nat	1	3	Overlord		4510	3751		ok
+3516e4e27ec780c0	main-main	1	4	SCV	900	946	4554		ok
+3516e4e27ec780c0	main-main	1	4	Drone	940	989	4761		ok
+3516e4e27ec780c0	main-main	1	4	Probe	893	946	4554		ok
+3516e4e27ec780c0	main-main	1	4	Marine		1214	4733		ok
+3516e4e27ec780c0	nat-nat	1	4	Marine		782	3073		ok
+3516e4e27ec780c0	main-main	1	4	Vulture		800	4973		ok
+3516e4e27ec780c0	nat-nat	1	4	Vulture		489	3087		ok
+3516e4e27ec780c0	main-main	1	4	Siege Tank		1337	4973		ok
+3516e4e27ec780c0	nat-nat	1	4	Siege Tank		824	3111		ok
+3516e4e27ec780c0	main-main	1	4	Zealot		1277	4955		ok
+3516e4e27ec780c0	nat-nat	1	4	Zealot		777	3071		ok
+3516e4e27ec780c0	main-main	1	4	Dragoon		1001	4905		ok
+3516e4e27ec780c0	nat-nat	1	4	Dragoon		635	3105		ok
+3516e4e27ec780c0	main-main	1	4	Zergling		904	4715		ok
+3516e4e27ec780c0	nat-nat	1	4	Zergling		575	3057		ok
+3516e4e27ec780c0	main-main	1	4	Hydralisk		1330	4732		ok
+3516e4e27ec780c0	nat-nat	1	4	Hydralisk		852	3076		ok
+3516e4e27ec780c0	main-main	1	4	Overlord	3814	4112	3418		ok
+3516e4e27ec780c0	nat-nat	1	4	Overlord		3201	2665		ok
+3516e4e27ec780c0	main-nat	2	2	SCV	168	214	989		ok
+3516e4e27ec780c0	main-nat	2	2	Drone	159	205	954		ok
+3516e4e27ec780c0	main-nat	2	2	Probe	169	215	991		ok
+3516e4e27ec780c0	main-main	2	1	SCV	953	1007	4825		ok
+3516e4e27ec780c0	main-main	2	1	Drone	969	1018	4873		ok
+3516e4e27ec780c0	main-main	2	1	Probe	944	1007	4825		ok
+3516e4e27ec780c0	main-main	2	1	Marine		1211	4710		ok
+3516e4e27ec780c0	nat-nat	2	1	Marine		809	3149		ok
+3516e4e27ec780c0	main-main	2	1	Vulture		782	4825		ok
+3516e4e27ec780c0	nat-nat	2	1	Vulture		507	3176		ok
+3516e4e27ec780c0	main-main	2	1	Siege Tank		1233	4726		ok
+3516e4e27ec780c0	nat-nat	2	1	Siege Tank		823	3155		ok
+3516e4e27ec780c0	main-main	2	1	Zealot		1218	4725		ok
+3516e4e27ec780c0	nat-nat	2	1	Zealot		812	3157		ok
+3516e4e27ec780c0	main-main	2	1	Dragoon		978	4825		ok
+3516e4e27ec780c0	nat-nat	2	1	Dragoon		652	3201		ok
+3516e4e27ec780c0	main-main	2	1	Zergling		912	4695		ok
+3516e4e27ec780c0	nat-nat	2	1	Zergling		613	3158		ok
+3516e4e27ec780c0	main-main	2	1	Hydralisk		1351	4808		ok
+3516e4e27ec780c0	nat-nat	2	1	Hydralisk		884	3156		ok
+3516e4e27ec780c0	main-main	2	1	Overlord	3835	4171	3467		ok
+3516e4e27ec780c0	nat-nat	2	1	Overlord		3166	2632		ok
+3516e4e27ec780c0	main-main	2	3	SCV	934	981	4699		ok
+3516e4e27ec780c0	main-main	2	3	Drone	926	973	4676		ok
+3516e4e27ec780c0	main-main	2	3	Probe	929	982	4701		ok
+3516e4e27ec780c0	main-main	2	3	Marine		1193	4637		ok
+3516e4e27ec780c0	nat-nat	2	3	Marine		780	3041		ok
+3516e4e27ec780c0	main-main	2	3	Vulture		769	4723		ok
+3516e4e27ec780c0	nat-nat	2	3	Vulture		486	3054		ok
+3516e4e27ec780c0	main-main	2	3	Siege Tank		1217	4645		ok
+3516e4e27ec780c0	nat-nat	2	3	Siege Tank		803	3057		ok
+3516e4e27ec780c0	main-main	2	3	Zealot		1195	4652		ok
+3516e4e27ec780c0	nat-nat	2	3	Zealot		777	3045		ok
+3516e4e27ec780c0	main-main	2	3	Dragoon		941	4673		ok
+3516e4e27ec780c0	nat-nat	2	3	Dragoon		609	3031		ok
+3516e4e27ec780c0	main-main	2	3	Zergling		872	4606		ok
+3516e4e27ec780c0	nat-nat	2	3	Zergling		574	3030		ok
+3516e4e27ec780c0	main-main	2	3	Hydralisk		1329	4729		ok
+3516e4e27ec780c0	nat-nat	2	3	Hydralisk		845	3045		ok
+3516e4e27ec780c0	main-main	2	3	Overlord	3814	4112	3418		ok
+3516e4e27ec780c0	nat-nat	2	3	Overlord		3187	2654		ok
+3516e4e27ec780c0	main-main	2	4	SCV	1150	1196	5750		ok
+3516e4e27ec780c0	main-main	2	4	Drone	1181	1230	5927		ok
+3516e4e27ec780c0	main-main	2	4	Probe	1144	1197	5751		ok
+3516e4e27ec780c0	main-main	2	4	Marine		1464	5690		ok
+3516e4e27ec780c0	nat-nat	2	4	Marine		1099	4267		ok
+3516e4e27ec780c0	main-main	2	4	Vulture		957	5948		ok
+3516e4e27ec780c0	nat-nat	2	4	Vulture		678	4286		ok
+3516e4e27ec780c0	main-main	2	4	Siege Tank		1544	5847		ok
+3516e4e27ec780c0	nat-nat	2	4	Siege Tank		1125	4290		ok
+3516e4e27ec780c0	main-main	2	4	Zealot		1524	5902		ok
+3516e4e27ec780c0	nat-nat	2	4	Zealot		1097	4264		ok
+3516e4e27ec780c0	main-main	2	4	Dragoon		1201	5950		ok
+3516e4e27ec780c0	nat-nat	2	4	Dragoon		865	4263		ok
+3516e4e27ec780c0	main-main	2	4	Zergling		1086	5664		ok
+3516e4e27ec780c0	nat-nat	2	4	Zergling		823	4270		ok
+3516e4e27ec780c0	main-main	2	4	Hydralisk		1610	5778		ok
+3516e4e27ec780c0	nat-nat	2	4	Hydralisk		1195	4277		ok
+3516e4e27ec780c0	main-main	2	4	Overlord	5553	5863	4888		ok
+3516e4e27ec780c0	nat-nat	2	4	Overlord		4601	3831		ok
+3516e4e27ec780c0	main-nat	3	3	SCV	207	258	1131		ok
+3516e4e27ec780c0	main-nat	3	3	Drone	166	217	996		ok
+3516e4e27ec780c0	main-nat	3	3	Probe	204	258	1131		ok
+3516e4e27ec780c0	main-main	3	1	SCV	1194	1248	5939		ok
+3516e4e27ec780c0	main-main	3	1	Drone	1179	1228	5839		ok
+3516e4e27ec780c0	main-main	3	1	Probe	1185	1248	5937		ok
+3516e4e27ec780c0	main-main	3	1	Marine		1494	5818		ok
+3516e4e27ec780c0	nat-nat	3	1	Marine		1069	4194		ok
+3516e4e27ec780c0	main-main	3	1	Vulture		972	5931		ok
+3516e4e27ec780c0	nat-nat	3	1	Vulture		667	4222		ok
+3516e4e27ec780c0	main-main	3	1	Siege Tank		1560	5938		ok
+3516e4e27ec780c0	nat-nat	3	1	Siege Tank		1084	4219		ok
+3516e4e27ec780c0	main-main	3	1	Zealot		1510	5866		ok
+3516e4e27ec780c0	nat-nat	3	1	Zealot		1075	4219		ok
+3516e4e27ec780c0	main-main	3	1	Dragoon		1213	6036		ok
+3516e4e27ec780c0	nat-nat	3	1	Dragoon		837	4213		ok
+3516e4e27ec780c0	main-main	3	1	Zergling		1124	5863		ok
+3516e4e27ec780c0	nat-nat	3	1	Zergling		808	4228		ok
+3516e4e27ec780c0	main-main	3	1	Hydralisk		1638	5859		ok
+3516e4e27ec780c0	nat-nat	3	1	Hydralisk		1164	4187		ok
+3516e4e27ec780c0	main-main	3	1	Overlord	5568	5876	4882		ok
+3516e4e27ec780c0	nat-nat	3	1	Overlord		4521	3751		ok
+3516e4e27ec780c0	main-main	3	2	SCV	953	1005	4782		ok
+3516e4e27ec780c0	main-main	3	2	Drone	938	990	4708		ok
+3516e4e27ec780c0	main-main	3	2	Probe	949	1005	4781		ok
+3516e4e27ec780c0	main-main	3	2	Marine		1282	4984	naturals	ok
+3516e4e27ec780c0	nat-nat	3	2	Marine		770	3023		ok
+3516e4e27ec780c0	main-main	3	2	Vulture		804	4833		ok
+3516e4e27ec780c0	nat-nat	3	2	Vulture		483	3021		ok
+3516e4e27ec780c0	main-main	3	2	Siege Tank		1300	4828		ok
+3516e4e27ec780c0	nat-nat	3	2	Siege Tank		787	3022		ok
+3516e4e27ec780c0	main-main	3	2	Zealot		1213	4725		ok
+3516e4e27ec780c0	nat-nat	3	2	Zealot		768	3014		ok
+3516e4e27ec780c0	main-main	3	2	Dragoon		977	4811		ok
+3516e4e27ec780c0	nat-nat	3	2	Dragoon		608	3014		ok
+3516e4e27ec780c0	main-main	3	2	Zergling		896	4667		ok
+3516e4e27ec780c0	nat-nat	3	2	Zergling		578	3025		ok
+3516e4e27ec780c0	main-main	3	2	Hydralisk		1325	4721		ok
+3516e4e27ec780c0	nat-nat	3	2	Hydralisk		836	3012		ok
+3516e4e27ec780c0	main-main	3	2	Overlord	3774	4111	3417		ok
+3516e4e27ec780c0	nat-nat	3	2	Overlord		3203	2651		ok
+3516e4e27ec780c0	main-main	3	4	SCV	955	1001	4730		ok
+3516e4e27ec780c0	main-main	3	4	Drone	953	1002	4795		ok
+3516e4e27ec780c0	main-main	3	4	Probe	948	1001	4729		ok
+3516e4e27ec780c0	main-main	3	4	Marine		1183	4596		ok
+3516e4e27ec780c0	nat-nat	3	4	Marine		803	3158		ok
+3516e4e27ec780c0	main-main	3	4	Vulture		804	4807		ok
+3516e4e27ec780c0	nat-nat	3	4	Vulture		504	3178		ok
+3516e4e27ec780c0	main-main	3	4	Siege Tank		1290	4786		ok
+3516e4e27ec780c0	nat-nat	3	4	Siege Tank		809	3171		ok
+3516e4e27ec780c0	main-main	3	4	Zealot		1249	4819		ok
+3516e4e27ec780c0	nat-nat	3	4	Zealot		804	3156		ok
+3516e4e27ec780c0	main-main	3	4	Dragoon		1001	4901		ok
+3516e4e27ec780c0	nat-nat	3	4	Dragoon		628	3120		ok
+3516e4e27ec780c0	main-main	3	4	Zergling		876	4573		ok
+3516e4e27ec780c0	nat-nat	3	4	Zergling		600	3165		ok
+3516e4e27ec780c0	main-main	3	4	Hydralisk		1302	4609		ok
+3516e4e27ec780c0	nat-nat	3	4	Hydralisk		876	3158		ok
+3516e4e27ec780c0	main-main	3	4	Overlord	3835	4171	3467		ok
+3516e4e27ec780c0	nat-nat	3	4	Overlord		3202	2662		ok
+3516e4e27ec780c0	main-nat	4	4	SCV	174	219	987		ok
+3516e4e27ec780c0	main-nat	4	4	Drone	159	204	921		ok
+3516e4e27ec780c0	main-nat	4	4	Probe	166	219	987		ok
+3516e4e27ec780c0	main-main	4	1	SCV	952	1006	4772		ok
+3516e4e27ec780c0	main-main	4	1	Drone	937	986	4681		ok
+3516e4e27ec780c0	main-main	4	1	Probe	943	1006	4772		ok
+3516e4e27ec780c0	main-main	4	1	Marine		1232	4797		ok
+3516e4e27ec780c0	nat-nat	4	1	Marine		827	3233		ok
+3516e4e27ec780c0	main-main	4	1	Vulture		792	4902		ok
+3516e4e27ec780c0	nat-nat	4	1	Vulture		503	3153		ok
+3516e4e27ec780c0	main-main	4	1	Siege Tank		1284	4885		ok
+3516e4e27ec780c0	nat-nat	4	1	Siege Tank		824	3145		ok
+3516e4e27ec780c0	main-main	4	1	Zealot		1222	4761		ok
+3516e4e27ec780c0	nat-nat	4	1	Zealot		826	3233		ok
+3516e4e27ec780c0	main-main	4	1	Dragoon		1005	4981		ok
+3516e4e27ec780c0	nat-nat	4	1	Dragoon		654	3254		ok
+3516e4e27ec780c0	main-main	4	1	Zergling		914	4805		ok
+3516e4e27ec780c0	nat-nat	4	1	Zergling		615	3236		ok
+3516e4e27ec780c0	main-main	4	1	Hydralisk		1344	4766		ok
+3516e4e27ec780c0	nat-nat	4	1	Hydralisk		908	3242		ok
+3516e4e27ec780c0	main-main	4	1	Overlord	3774	4111	3417		ok
+3516e4e27ec780c0	nat-nat	4	1	Overlord		3216	2662		ok
+3516e4e27ec780c0	main-main	4	2	SCV	1191	1243	5900		ok
+3516e4e27ec780c0	main-main	4	2	Drone	1182	1234	5873		ok
+3516e4e27ec780c0	main-main	4	2	Probe	1187	1243	5901		ok
+3516e4e27ec780c0	main-main	4	2	Marine		1539	5950		ok
+3516e4e27ec780c0	nat-nat	4	2	Marine		1108	4288		ok
+3516e4e27ec780c0	main-main	4	2	Vulture		969	6042		ok
+3516e4e27ec780c0	nat-nat	4	2	Vulture		683	4310		ok
+3516e4e27ec780c0	main-main	4	2	Siege Tank		1595	6012		ok
+3516e4e27ec780c0	nat-nat	4	2	Siege Tank		1120	4300		ok
+3516e4e27ec780c0	main-main	4	2	Zealot		1521	5868		ok
+3516e4e27ec780c0	nat-nat	4	2	Zealot		1117	4329		ok
+3516e4e27ec780c0	main-main	4	2	Dragoon		1227	6018		ok
+3516e4e27ec780c0	nat-nat	4	2	Dragoon		880	4295		ok
+3516e4e27ec780c0	main-main	4	2	Zergling		1134	5875		ok
+3516e4e27ec780c0	nat-nat	4	2	Zergling		830	4327		ok
+3516e4e27ec780c0	main-main	4	2	Hydralisk		1661	5888		ok
+3516e4e27ec780c0	nat-nat	4	2	Hydralisk		1210	4294		ok
+3516e4e27ec780c0	main-main	4	2	Overlord	5587	5897	4883		ok
+3516e4e27ec780c0	nat-nat	4	2	Overlord		4624	3826		ok
+3516e4e27ec780c0	main-main	4	3	SCV	967	1014	4866		ok
+3516e4e27ec780c0	main-main	4	3	Drone	967	1014	4848		ok
+3516e4e27ec780c0	main-main	4	3	Probe	961	1014	4866		ok
+3516e4e27ec780c0	main-main	4	3	Marine		1263	4858		ok
+3516e4e27ec780c0	nat-nat	4	3	Marine		832	3236		ok
+3516e4e27ec780c0	main-main	4	3	Vulture		799	4897		ok
+3516e4e27ec780c0	nat-nat	4	3	Vulture		511	3216		ok
+3516e4e27ec780c0	main-main	4	3	Siege Tank		1301	4880		ok
+3516e4e27ec780c0	nat-nat	4	3	Siege Tank		834	3197		ok
+3516e4e27ec780c0	main-main	4	3	Zealot		1245	4795		ok
+3516e4e27ec780c0	nat-nat	4	3	Zealot		829	3229		ok
+3516e4e27ec780c0	main-main	4	3	Dragoon		1029	5002		ok
+3516e4e27ec780c0	nat-nat	4	3	Dragoon		657	3241		ok
+3516e4e27ec780c0	main-main	4	3	Zergling		935	4776		ok
+3516e4e27ec780c0	nat-nat	4	3	Zergling		622	3236		ok
+3516e4e27ec780c0	main-main	4	3	Hydralisk		1371	4819		ok
+3516e4e27ec780c0	nat-nat	4	3	Hydralisk		909	3241		ok
+3516e4e27ec780c0	main-main	4	3	Overlord	3832	4168	3464		ok
+3516e4e27ec780c0	nat-nat	4	3	Overlord		3209	2661		ok
+e2fcf3e90f32db48	main-nat	1	1	SCV	158	210	976		ok
+e2fcf3e90f32db48	main-nat	1	1	Drone	159	212	980		ok
+e2fcf3e90f32db48	main-nat	1	1	Probe	151	210	976		ok
+e2fcf3e90f32db48	main-main	1	2	SCV	897	945	4547		ok
+e2fcf3e90f32db48	main-main	1	2	Drone	894	942	4529		ok
+e2fcf3e90f32db48	main-main	1	2	Probe	890	945	4547		ok
+e2fcf3e90f32db48	main-main	1	2	Marine		1189	4634		ok
+e2fcf3e90f32db48	nat-nat	1	2	Marine		742	2911		ok
+e2fcf3e90f32db48	main-main	1	2	Vulture		771	4610		ok
+e2fcf3e90f32db48	nat-nat	1	2	Vulture		466	2928		ok
+e2fcf3e90f32db48	main-main	1	2	Siege Tank		1221	4611		ok
+e2fcf3e90f32db48	nat-nat	1	2	Siege Tank		753	2924		ok
+e2fcf3e90f32db48	main-main	1	2	Zealot		1196	4607		ok
+e2fcf3e90f32db48	nat-nat	1	2	Zealot		742	2916		ok
+e2fcf3e90f32db48	main-main	1	2	Dragoon		951	4650		ok
+e2fcf3e90f32db48	nat-nat	1	2	Dragoon		593	2926		ok
+e2fcf3e90f32db48	main-main	1	2	Zergling		910	4728		ok
+e2fcf3e90f32db48	nat-nat	1	2	Zergling		557	2914		ok
+e2fcf3e90f32db48	main-main	1	2	Hydralisk		1286	4563		ok
+e2fcf3e90f32db48	nat-nat	1	2	Hydralisk		815	2916		ok
+e2fcf3e90f32db48	main-main	1	2	Overlord	3832	4168	3464		ok
+e2fcf3e90f32db48	nat-nat	1	2	Overlord		2980	2470		ok
+e2fcf3e90f32db48	main-main	1	3	SCV	1096	1137	5469		ok
+e2fcf3e90f32db48	main-main	1	3	Drone	1103	1144	5484		ok
+e2fcf3e90f32db48	main-main	1	3	Probe	1090	1137	5469		ok
+e2fcf3e90f32db48	main-main	1	3	Marine		1457	5605		ok
+e2fcf3e90f32db48	nat-nat	1	3	Marine		986	3887		ok
+e2fcf3e90f32db48	main-main	1	3	Vulture		906	5630		ok
+e2fcf3e90f32db48	nat-nat	1	3	Vulture		613	3890		ok
+e2fcf3e90f32db48	main-main	1	3	Siege Tank		1433	5531	centre	ok
+e2fcf3e90f32db48	nat-nat	1	3	Siege Tank		998	3881		ok
+e2fcf3e90f32db48	main-main	1	3	Zealot		1433	5546		ok
+e2fcf3e90f32db48	nat-nat	1	3	Zealot		984	3884		ok
+e2fcf3e90f32db48	main-main	1	3	Dragoon		1155	5615		ok
+e2fcf3e90f32db48	nat-nat	1	3	Dragoon		772	3885		ok
+e2fcf3e90f32db48	main-main	1	3	Zergling		1098	5670		ok
+e2fcf3e90f32db48	nat-nat	1	3	Zergling		739	3879	centre	ok
+e2fcf3e90f32db48	main-main	1	3	Hydralisk		1565	5550		ok
+e2fcf3e90f32db48	nat-nat	1	3	Hydralisk		1077	3889	centre	ok
+e2fcf3e90f32db48	main-main	1	3	Overlord	5541	5850	4861		ok
+e2fcf3e90f32db48	nat-nat	1	3	Overlord		4214	3504		ok
+e2fcf3e90f32db48	main-main	1	4	SCV	879	922	4440		ok
+e2fcf3e90f32db48	main-main	1	4	Drone	887	935	4483		ok
+e2fcf3e90f32db48	main-main	1	4	Probe	871	922	4440		ok
+e2fcf3e90f32db48	main-main	1	4	Marine		1174	4580		ok
+e2fcf3e90f32db48	nat-nat	1	4	Marine		728	2872		ok
+e2fcf3e90f32db48	main-main	1	4	Vulture		754	4538		ok
+e2fcf3e90f32db48	nat-nat	1	4	Vulture		461	2888		ok
+e2fcf3e90f32db48	main-main	1	4	Siege Tank		1183	4516		ok
+e2fcf3e90f32db48	nat-nat	1	4	Siege Tank		755	2888		ok
+e2fcf3e90f32db48	main-main	1	4	Zealot		1130	4427		ok
+e2fcf3e90f32db48	nat-nat	1	4	Zealot		713	2821		ok
+e2fcf3e90f32db48	main-main	1	4	Dragoon		966	4668		ok
+e2fcf3e90f32db48	nat-nat	1	4	Dragoon		579	2885		ok
+e2fcf3e90f32db48	main-main	1	4	Zergling		852	4545		ok
+e2fcf3e90f32db48	nat-nat	1	4	Zergling		530	2816		ok
+e2fcf3e90f32db48	main-main	1	4	Hydralisk		1253	4520		ok
+e2fcf3e90f32db48	nat-nat	1	4	Hydralisk		796	2876		ok
+e2fcf3e90f32db48	main-main	1	4	Overlord	3814	4112	3418		ok
+e2fcf3e90f32db48	nat-nat	1	4	Overlord		2882	2401		ok
+e2fcf3e90f32db48	main-nat	2	2	SCV	167	212	998		ok
+e2fcf3e90f32db48	main-nat	2	2	Drone	166	210	994		ok
+e2fcf3e90f32db48	main-nat	2	2	Probe	159	211	991		ok
+e2fcf3e90f32db48	main-main	2	1	SCV	931	973	4691		ok
+e2fcf3e90f32db48	main-main	2	1	Drone	938	980	4737		ok
+e2fcf3e90f32db48	main-main	2	1	Probe	923	973	4691		ok
+e2fcf3e90f32db48	main-main	2	1	Marine		1215	4711		ok
+e2fcf3e90f32db48	nat-nat	2	1	Marine		752	2935		ok
+e2fcf3e90f32db48	main-main	2	1	Vulture		802	4806		ok
+e2fcf3e90f32db48	nat-nat	2	1	Vulture		470	2958		ok
+e2fcf3e90f32db48	main-main	2	1	Siege Tank		1208	4635		ok
+e2fcf3e90f32db48	nat-nat	2	1	Siege Tank		766	2946		ok
+e2fcf3e90f32db48	main-main	2	1	Zealot		1197	4637		ok
+e2fcf3e90f32db48	nat-nat	2	1	Zealot		755	2941		ok
+e2fcf3e90f32db48	main-main	2	1	Dragoon		957	4707		ok
+e2fcf3e90f32db48	nat-nat	2	1	Dragoon		600	2945		ok
+e2fcf3e90f32db48	main-main	2	1	Zergling		886	4614		ok
+e2fcf3e90f32db48	nat-nat	2	1	Zergling		571	2947		ok
+e2fcf3e90f32db48	main-main	2	1	Hydralisk		1342	4770		ok
+e2fcf3e90f32db48	nat-nat	2	1	Hydralisk		825	2940		ok
+e2fcf3e90f32db48	main-main	2	1	Overlord	3835	4171	3467		ok
+e2fcf3e90f32db48	nat-nat	2	1	Overlord		2973	2471		ok
+e2fcf3e90f32db48	main-main	2	3	SCV	891	932	4514		ok
+e2fcf3e90f32db48	main-main	2	3	Drone	892	933	4516		ok
+e2fcf3e90f32db48	main-main	2	3	Probe	886	933	4514		ok
+e2fcf3e90f32db48	main-main	2	3	Marine		1176	4582		ok
+e2fcf3e90f32db48	nat-nat	2	3	Marine		727	2862		ok
+e2fcf3e90f32db48	main-main	2	3	Vulture		764	4652		ok
+e2fcf3e90f32db48	nat-nat	2	3	Vulture		461	2879		ok
+e2fcf3e90f32db48	main-main	2	3	Siege Tank		1228	4617		ok
+e2fcf3e90f32db48	nat-nat	2	3	Siege Tank		756	2881		ok
+e2fcf3e90f32db48	main-main	2	3	Zealot		1162	4530		ok
+e2fcf3e90f32db48	nat-nat	2	3	Zealot		730	2867		ok
+e2fcf3e90f32db48	main-main	2	3	Dragoon		963	4678		ok
+e2fcf3e90f32db48	nat-nat	2	3	Dragoon		572	2861		ok
+e2fcf3e90f32db48	main-main	2	3	Zergling		851	4514		ok
+e2fcf3e90f32db48	nat-nat	2	3	Zergling		536	2866		ok
+e2fcf3e90f32db48	main-main	2	3	Hydralisk		1264	4532		ok
+e2fcf3e90f32db48	nat-nat	2	3	Hydralisk		796	2865		ok
+e2fcf3e90f32db48	main-main	2	3	Overlord	3814	4112	3418		ok
+e2fcf3e90f32db48	nat-nat	2	3	Overlord		2882	2401		ok
+e2fcf3e90f32db48	main-main	2	4	SCV	1100	1143	5543		ok
+e2fcf3e90f32db48	main-main	2	4	Drone	1102	1150	5574		ok
+e2fcf3e90f32db48	main-main	2	4	Probe	1092	1143	5542		ok
+e2fcf3e90f32db48	main-main	2	4	Marine		1442	5601	centre	ok
+e2fcf3e90f32db48	nat-nat	2	4	Marine		969	3773	centre	ok
+e2fcf3e90f32db48	main-main	2	4	Vulture		905	5615		ok
+e2fcf3e90f32db48	nat-nat	2	4	Vulture		601	3780		ok
+e2fcf3e90f32db48	main-main	2	4	Siege Tank		1462	5595	centre	ok
+e2fcf3e90f32db48	nat-nat	2	4	Siege Tank		998	3775		ok
+e2fcf3e90f32db48	main-main	2	4	Zealot		1430	5544	centre	ok
+e2fcf3e90f32db48	nat-nat	2	4	Zealot		980	3800	centre	ok
+e2fcf3e90f32db48	main-main	2	4	Dragoon		1132	5591		ok
+e2fcf3e90f32db48	nat-nat	2	4	Dragoon		755	3759	centre	ok
+e2fcf3e90f32db48	main-main	2	4	Zergling		1048	5529	centre	ok
+e2fcf3e90f32db48	nat-nat	2	4	Zergling		717	3775	centre	ok
+e2fcf3e90f32db48	main-main	2	4	Hydralisk		1539	5538	centre	ok
+e2fcf3e90f32db48	nat-nat	2	4	Hydralisk		1062	3797	centre	ok
+e2fcf3e90f32db48	main-main	2	4	Overlord	5553	5863	4888		ok
+e2fcf3e90f32db48	nat-nat	2	4	Overlord		4155	3461		ok
+e2fcf3e90f32db48	main-nat	3	3	SCV	177	228	1063		ok
+e2fcf3e90f32db48	main-nat	3	3	Drone	160	211	983		ok
+e2fcf3e90f32db48	main-nat	3	3	Probe	169	227	1059		ok
+e2fcf3e90f32db48	main-main	3	1	SCV	1147	1189	5683	centre	ok
+e2fcf3e90f32db48	main-main	3	1	Drone	1131	1173	5603	centre	ok
+e2fcf3e90f32db48	main-main	3	1	Probe	1139	1189	5679	centre	ok
+e2fcf3e90f32db48	main-main	3	1	Marine		1432	5571	centre	ok
+e2fcf3e90f32db48	nat-nat	3	1	Marine		988	3870	centre	ok
+e2fcf3e90f32db48	main-main	3	1	Vulture		967	5766		ok
+e2fcf3e90f32db48	nat-nat	3	1	Vulture		614	3892		ok
+e2fcf3e90f32db48	main-main	3	1	Siege Tank		1472	5648		ok
+e2fcf3e90f32db48	nat-nat	3	1	Siege Tank		1004	3887		ok
+e2fcf3e90f32db48	main-main	3	1	Zealot		1462	5637	centre	ok
+e2fcf3e90f32db48	nat-nat	3	1	Zealot		986	3868	centre	ok
+e2fcf3e90f32db48	main-main	3	1	Dragoon		1133	5603		ok
+e2fcf3e90f32db48	nat-nat	3	1	Dragoon		771	3875		ok
+e2fcf3e90f32db48	main-main	3	1	Zergling		1061	5584	centre	ok
+e2fcf3e90f32db48	nat-nat	3	1	Zergling		739	3886		ok
+e2fcf3e90f32db48	main-main	3	1	Hydralisk		1629	5797	centre	ok
+e2fcf3e90f32db48	nat-nat	3	1	Hydralisk		1070	3871	centre	ok
+e2fcf3e90f32db48	main-main	3	1	Overlord	5533	5845	4856		ok
+e2fcf3e90f32db48	nat-nat	3	1	Overlord		4225	3504		ok
+e2fcf3e90f32db48	main-main	3	2	SCV	908	956	4587		ok
+e2fcf3e90f32db48	main-main	3	2	Drone	892	940	4507		ok
+e2fcf3e90f32db48	main-main	3	2	Probe	901	956	4583		ok
+e2fcf3e90f32db48	main-main	3	2	Marine		1149	4522		ok
+e2fcf3e90f32db48	nat-nat	3	2	Marine		730	2869		ok
+e2fcf3e90f32db48	main-main	3	2	Vulture		781	4741		ok
+e2fcf3e90f32db48	nat-nat	3	2	Vulture		463	2888		ok
+e2fcf3e90f32db48	main-main	3	2	Siege Tank		1213	4677		ok
+e2fcf3e90f32db48	nat-nat	3	2	Siege Tank		741	2891		ok
+e2fcf3e90f32db48	main-main	3	2	Zealot		1205	4696		ok
+e2fcf3e90f32db48	nat-nat	3	2	Zealot		730	2875		ok
+e2fcf3e90f32db48	main-main	3	2	Dragoon		914	4547		ok
+e2fcf3e90f32db48	nat-nat	3	2	Dragoon		584	2879		ok
+e2fcf3e90f32db48	main-main	3	2	Zergling		853	4540		ok
+e2fcf3e90f32db48	nat-nat	3	2	Zergling		537	2871		ok
+e2fcf3e90f32db48	main-main	3	2	Hydralisk		1337	4753		ok
+e2fcf3e90f32db48	nat-nat	3	2	Hydralisk		797	2873		ok
+e2fcf3e90f32db48	main-main	3	2	Overlord	3774	4111	3417		ok
+e2fcf3e90f32db48	nat-nat	3	2	Overlord		2897	2399		ok
+e2fcf3e90f32db48	main-main	3	4	SCV	949	992	4718		ok
+e2fcf3e90f32db48	main-main	3	4	Drone	921	969	4603		ok
+e2fcf3e90f32db48	main-main	3	4	Probe	942	993	4716		ok
+e2fcf3e90f32db48	main-main	3	4	Marine		1182	4590		ok
+e2fcf3e90f32db48	nat-nat	3	4	Marine		738	2906		ok
+e2fcf3e90f32db48	main-main	3	4	Vulture		787	4730		ok
+e2fcf3e90f32db48	nat-nat	3	4	Vulture		464	2921		ok
+e2fcf3e90f32db48	main-main	3	4	Siege Tank		1236	4737		ok
+e2fcf3e90f32db48	nat-nat	3	4	Siege Tank		741	2919		ok
+e2fcf3e90f32db48	main-main	3	4	Zealot		1242	4770		ok
+e2fcf3e90f32db48	nat-nat	3	4	Zealot		736	2907		ok
+e2fcf3e90f32db48	main-main	3	4	Dragoon		938	4590		ok
+e2fcf3e90f32db48	nat-nat	3	4	Dragoon		584	2915		ok
+e2fcf3e90f32db48	main-main	3	4	Zergling		901	4680		ok
+e2fcf3e90f32db48	nat-nat	3	4	Zergling		543	2909		ok
+e2fcf3e90f32db48	main-main	3	4	Hydralisk		1301	4643		ok
+e2fcf3e90f32db48	nat-nat	3	4	Hydralisk		805	2911		ok
+e2fcf3e90f32db48	main-main	3	4	Overlord	3796	4133	3435		ok
+e2fcf3e90f32db48	nat-nat	3	4	Overlord		2973	2471		ok
+e2fcf3e90f32db48	main-nat	4	4	SCV	163	215	992		ok
+e2fcf3e90f32db48	main-nat	4	4	Drone	159	211	971		ok
+e2fcf3e90f32db48	main-nat	4	4	Probe	156	215	993		ok
+e2fcf3e90f32db48	main-main	4	1	SCV	888	930	4443		ok
+e2fcf3e90f32db48	main-main	4	1	Drone	881	923	4402		ok
+e2fcf3e90f32db48	main-main	4	1	Probe	880	930	4438		ok
+e2fcf3e90f32db48	main-main	4	1	Marine		1139	4466		ok
+e2fcf3e90f32db48	nat-nat	4	1	Marine		714	2819		ok
+e2fcf3e90f32db48	main-main	4	1	Vulture		764	4554		ok
+e2fcf3e90f32db48	nat-nat	4	1	Vulture		449	2821		ok
+e2fcf3e90f32db48	main-main	4	1	Siege Tank		1213	4605		ok
+e2fcf3e90f32db48	nat-nat	4	1	Siege Tank		721	2826		ok
+e2fcf3e90f32db48	main-main	4	1	Zealot		1155	4497		ok
+e2fcf3e90f32db48	nat-nat	4	1	Zealot		713	2817		ok
+e2fcf3e90f32db48	main-main	4	1	Dragoon		909	4497		ok
+e2fcf3e90f32db48	nat-nat	4	1	Dragoon		571	2819		ok
+e2fcf3e90f32db48	main-main	4	1	Zergling		872	4558		ok
+e2fcf3e90f32db48	nat-nat	4	1	Zergling		528	2821		ok
+e2fcf3e90f32db48	main-main	4	1	Hydralisk		1286	4527		ok
+e2fcf3e90f32db48	nat-nat	4	1	Hydralisk		782	2822		ok
+e2fcf3e90f32db48	main-main	4	1	Overlord	3774	4111	3417		ok
+e2fcf3e90f32db48	nat-nat	4	1	Overlord		2897	2399		ok
+e2fcf3e90f32db48	main-main	4	2	SCV	1114	1162	5536		ok
+e2fcf3e90f32db48	main-main	4	2	Drone	1103	1151	5485		ok
+e2fcf3e90f32db48	main-main	4	2	Probe	1107	1162	5531		ok
+e2fcf3e90f32db48	main-main	4	2	Marine		1424	5540		ok
+e2fcf3e90f32db48	nat-nat	4	2	Marine		981	3786		ok
+e2fcf3e90f32db48	main-main	4	2	Vulture		945	5687		ok
+e2fcf3e90f32db48	nat-nat	4	2	Vulture		606	3815		ok
+e2fcf3e90f32db48	main-main	4	2	Siege Tank		1517	5668	centre	ok
+e2fcf3e90f32db48	nat-nat	4	2	Siege Tank		998	3812	centre	ok
+e2fcf3e90f32db48	main-main	4	2	Zealot		1455	5592		ok
+e2fcf3e90f32db48	nat-nat	4	2	Zealot		981	3793		ok
+e2fcf3e90f32db48	main-main	4	2	Dragoon		1133	5565		ok
+e2fcf3e90f32db48	nat-nat	4	2	Dragoon		778	3800		ok
+e2fcf3e90f32db48	main-main	4	2	Zergling		1100	5703		ok
+e2fcf3e90f32db48	nat-nat	4	2	Zergling		733	3788		ok
+e2fcf3e90f32db48	main-main	4	2	Hydralisk		1596	5630		ok
+e2fcf3e90f32db48	nat-nat	4	2	Hydralisk		1076	3791		ok
+e2fcf3e90f32db48	main-main	4	2	Overlord	5587	5897	4883		ok
+e2fcf3e90f32db48	nat-nat	4	2	Overlord		4176	3457		ok
+e2fcf3e90f32db48	main-main	4	3	SCV	949	990	4715		ok
+e2fcf3e90f32db48	main-main	4	3	Drone	936	977	4673		ok
+e2fcf3e90f32db48	main-main	4	3	Probe	943	990	4715		ok
+e2fcf3e90f32db48	main-main	4	3	Marine		1227	4739		ok
+e2fcf3e90f32db48	nat-nat	4	3	Marine		773	3005		ok
+e2fcf3e90f32db48	main-main	4	3	Vulture		836	5032	naturals	ok
+e2fcf3e90f32db48	nat-nat	4	3	Vulture		480	3026		ok
+e2fcf3e90f32db48	main-main	4	3	Siege Tank		1291	4800		ok
+e2fcf3e90f32db48	nat-nat	4	3	Siege Tank		781	3011		ok
+e2fcf3e90f32db48	main-main	4	3	Zealot		1261	4793		ok
+e2fcf3e90f32db48	nat-nat	4	3	Zealot		767	3003		ok
+e2fcf3e90f32db48	main-main	4	3	Dragoon		979	4752		ok
+e2fcf3e90f32db48	nat-nat	4	3	Dragoon		619	3012		ok
+e2fcf3e90f32db48	main-main	4	3	Zergling		916	4743		ok
+e2fcf3e90f32db48	nat-nat	4	3	Zergling		570	2997		ok
+e2fcf3e90f32db48	main-main	4	3	Hydralisk		1357	4717		ok
+e2fcf3e90f32db48	nat-nat	4	3	Hydralisk		846	3009		ok
+e2fcf3e90f32db48	main-main	4	3	Overlord	3793	4130	3433		ok
+e2fcf3e90f32db48	nat-nat	4	3	Overlord		2980	2470		ok
+d96bd0cecf8ddcb8	main-nat	1	1	SCV	121	170	770		ok
+d96bd0cecf8ddcb8	main-nat	1	1	Drone	126	175	797		ok
+d96bd0cecf8ddcb8	main-nat	1	1	Probe	114	170	770		ok
+d96bd0cecf8ddcb8	main-main	1	2	SCV					unreached
+d96bd0cecf8ddcb8	main-main	1	2	Drone					unreached
+d96bd0cecf8ddcb8	main-main	1	2	Probe					unreached
+d96bd0cecf8ddcb8	main-main	1	2	Marine		1363	5329	centre	ok
+d96bd0cecf8ddcb8	nat-nat	1	2	Marine		965	3807	centre	ok
+d96bd0cecf8ddcb8	main-main	1	2	Vulture					unreached
+d96bd0cecf8ddcb8	nat-nat	1	2	Vulture					unreached
+d96bd0cecf8ddcb8	main-main	1	2	Siege Tank					unreached
+d96bd0cecf8ddcb8	nat-nat	1	2	Siege Tank					unreached
+d96bd0cecf8ddcb8	main-main	1	2	Zealot		1336	5220	centre	ok
+d96bd0cecf8ddcb8	nat-nat	1	2	Zealot		962	3802	centre	ok
+d96bd0cecf8ddcb8	main-main	1	2	Dragoon					unreached
+d96bd0cecf8ddcb8	nat-nat	1	2	Dragoon					unreached
+d96bd0cecf8ddcb8	main-main	1	2	Zergling		1029	5365		ok
+d96bd0cecf8ddcb8	nat-nat	1	2	Zergling		716	3803		ok
+d96bd0cecf8ddcb8	main-main	1	2	Hydralisk					unreached
+d96bd0cecf8ddcb8	nat-nat	1	2	Hydralisk					unreached
+d96bd0cecf8ddcb8	main-main	1	2	Overlord	4093	4418	3678		ok
+d96bd0cecf8ddcb8	nat-nat	1	2	Overlord		4112	3423		ok
+d96bd0cecf8ddcb8	main-nat	2	2	SCV	170	215	945		ok
+d96bd0cecf8ddcb8	main-nat	2	2	Drone	129	174	806		ok
+d96bd0cecf8ddcb8	main-nat	2	2	Probe	162	214	944		ok
+d96bd0cecf8ddcb8	main-main	2	1	SCV					unreached
+d96bd0cecf8ddcb8	main-main	2	1	Drone					unreached
+d96bd0cecf8ddcb8	main-main	2	1	Probe					unreached
+d96bd0cecf8ddcb8	main-main	2	1	Marine		1394	5425		ok
+d96bd0cecf8ddcb8	nat-nat	2	1	Marine		976	3841		ok
+d96bd0cecf8ddcb8	main-main	2	1	Vulture					unreached
+d96bd0cecf8ddcb8	nat-nat	2	1	Vulture					unreached
+d96bd0cecf8ddcb8	main-main	2	1	Siege Tank					unreached
+d96bd0cecf8ddcb8	nat-nat	2	1	Siege Tank					unreached
+d96bd0cecf8ddcb8	main-main	2	1	Zealot		1384	5424		ok
+d96bd0cecf8ddcb8	nat-nat	2	1	Zealot		977	3845		ok
+d96bd0cecf8ddcb8	main-main	2	1	Dragoon					unreached
+d96bd0cecf8ddcb8	nat-nat	2	1	Dragoon					unreached
+d96bd0cecf8ddcb8	main-main	2	1	Zergling		1007	5260		ok
+d96bd0cecf8ddcb8	nat-nat	2	1	Zergling		730	3841		ok
+d96bd0cecf8ddcb8	main-main	2	1	Hydralisk					unreached
+d96bd0cecf8ddcb8	nat-nat	2	1	Hydralisk					unreached
+d96bd0cecf8ddcb8	main-main	2	1	Overlord	4106	4430	3677		ok
+d96bd0cecf8ddcb8	nat-nat	2	1	Overlord		4115	3421		ok
+a11bac739e399572	main-nat	1	1	SCV	141	194	884		ok
+a11bac739e399572	main-nat	1	1	Drone	135	188	862		ok
+a11bac739e399572	main-nat	1	1	Probe	131	191	860		ok
+a11bac739e399572	main-main	1	2	SCV	952	996	4782		ok
+a11bac739e399572	main-main	1	2	Drone	946	995	4786		ok
+a11bac739e399572	main-main	1	2	Probe	942	993	4758		ok
+a11bac739e399572	main-main	1	2	Marine		1246	4846		ok
+a11bac739e399572	nat-nat	1	2	Marine		713	2787		ok
+a11bac739e399572	main-main	1	2	Vulture		803	4855		ok
+a11bac739e399572	nat-nat	1	2	Vulture		469	2907		ok
+a11bac739e399572	main-main	1	2	Siege Tank		1275	4841		ok
+a11bac739e399572	nat-nat	1	2	Siege Tank		758	2889		ok
+a11bac739e399572	main-main	1	2	Zealot		1258	4867		ok
+a11bac739e399572	nat-nat	1	2	Zealot		733	2858		ok
+a11bac739e399572	main-main	1	2	Dragoon		994	4840		ok
+a11bac739e399572	nat-nat	1	2	Dragoon		572	2823		ok
+a11bac739e399572	main-main	1	2	Zergling		920	4809		ok
+a11bac739e399572	nat-nat	1	2	Zergling		552	2865		ok
+a11bac739e399572	main-main	1	2	Hydralisk		1345	4833		ok
+a11bac739e399572	nat-nat	1	2	Hydralisk		795	2841		ok
+a11bac739e399572	main-main	1	2	Overlord	3814	4112	3418		ok
+a11bac739e399572	nat-nat	1	2	Overlord		2871	2389		ok
+a11bac739e399572	main-main	1	3	SCV	1160	1211	5709		ok
+a11bac739e399572	main-main	1	3	Drone	1154	1204	5685		ok
+a11bac739e399572	main-main	1	3	Probe	1150	1208	5685		ok
+a11bac739e399572	main-main	1	3	Marine		1505	5786	naturals	ok
+a11bac739e399572	nat-nat	1	3	Marine		976	3754		ok
+a11bac739e399572	main-main	1	3	Vulture		951	5860	naturals	ok
+a11bac739e399572	nat-nat	1	3	Vulture		600	3769		ok
+a11bac739e399572	main-main	1	3	Siege Tank		1514	5768	naturals	ok
+a11bac739e399572	nat-nat	1	3	Siege Tank		992	3765		ok
+a11bac739e399572	main-main	1	3	Zealot		1470	5651	centre	ok
+a11bac739e399572	nat-nat	1	3	Zealot		977	3751	centre	ok
+a11bac739e399572	main-main	1	3	Dragoon		1172	5729		ok
+a11bac739e399572	nat-nat	1	3	Dragoon		773	3758		ok
+a11bac739e399572	main-main	1	3	Zergling		1102	5611		ok
+a11bac739e399572	nat-nat	1	3	Zergling		741	3748		ok
+a11bac739e399572	main-main	1	3	Hydralisk		1629	5767	centre	ok
+a11bac739e399572	nat-nat	1	3	Hydralisk		1063	3757		ok
+a11bac739e399572	main-main	1	3	Overlord	5515	5823	4838		ok
+a11bac739e399572	nat-nat	1	3	Overlord		4184	3481		ok
+a11bac739e399572	main-main	1	4	SCV	950	995	4702		ok
+a11bac739e399572	main-main	1	4	Drone	966	1011	4781		ok
+a11bac739e399572	main-main	1	4	Probe	943	995	4702		ok
+a11bac739e399572	main-main	1	4	Marine		1235	4788	naturals	ok
+a11bac739e399572	nat-nat	1	4	Marine		747	2892		ok
+a11bac739e399572	main-main	1	4	Vulture		799	4907	naturals	ok
+a11bac739e399572	nat-nat	1	4	Vulture		467	2914		ok
+a11bac739e399572	main-main	1	4	Siege Tank		1246	4714		ok
+a11bac739e399572	nat-nat	1	4	Siege Tank		764	2914		ok
+a11bac739e399572	main-main	1	4	Zealot		1252	4768		ok
+a11bac739e399572	nat-nat	1	4	Zealot		749	2891		ok
+a11bac739e399572	main-main	1	4	Dragoon		993	4795		ok
+a11bac739e399572	nat-nat	1	4	Dragoon		597	2910		ok
+a11bac739e399572	main-main	1	4	Zergling		900	4639		ok
+a11bac739e399572	nat-nat	1	4	Zergling		573	2939		ok
+a11bac739e399572	main-main	1	4	Hydralisk		1370	4866	naturals	ok
+a11bac739e399572	nat-nat	1	4	Hydralisk		819	2893		ok
+a11bac739e399572	main-main	1	4	Overlord	3793	4130	3433		ok
+a11bac739e399572	nat-nat	1	4	Overlord		2914	2410		ok
+a11bac739e399572	main-nat	2	2	SCV	161	205	948		ok
+a11bac739e399572	main-nat	2	2	Drone	159	203	937		ok
+a11bac739e399572	main-nat	2	2	Probe	151	205	948		ok
+a11bac739e399572	main-main	2	1	SCV	958	1010	4802		ok
+a11bac739e399572	main-main	2	1	Drone	986	1038	4918		ok
+a11bac739e399572	main-main	2	1	Probe	952	1010	4802		ok
+a11bac739e399572	main-main	2	1	Marine		1249	4852		ok
+a11bac739e399572	nat-nat	2	1	Marine		744	2904		ok
+a11bac739e399572	main-main	2	1	Vulture		821	5017		ok
+a11bac739e399572	nat-nat	2	1	Vulture		467	2917		ok
+a11bac739e399572	main-main	2	1	Siege Tank		1306	4986	naturals	ok
+a11bac739e399572	nat-nat	2	1	Siege Tank		753	2909		ok
+a11bac739e399572	main-main	2	1	Zealot		1290	4976		ok
+a11bac739e399572	nat-nat	2	1	Zealot		743	2903		ok
+a11bac739e399572	main-main	2	1	Dragoon		997	4903		ok
+a11bac739e399572	nat-nat	2	1	Dragoon		580	2897		ok
+a11bac739e399572	main-main	2	1	Zergling		979	5029		ok
+a11bac739e399572	nat-nat	2	1	Zergling		554	2923		ok
+a11bac739e399572	main-main	2	1	Hydralisk		1386	4935		ok
+a11bac739e399572	nat-nat	2	1	Hydralisk		810	2911		ok
+a11bac739e399572	main-main	2	1	Overlord	3774	4111	3417		ok
+a11bac739e399572	nat-nat	2	1	Overlord		2879	2389		ok
+a11bac739e399572	main-main	2	3	SCV	956	1007	4837	naturals	ok
+a11bac739e399572	main-main	2	3	Drone	950	1000	4781		ok
+a11bac739e399572	main-main	2	3	Probe	949	1007	4837	naturals	ok
+a11bac739e399572	main-main	2	3	Marine		1253	4856	naturals	ok
+a11bac739e399572	nat-nat	2	3	Marine		720	2791		ok
+a11bac739e399572	main-main	2	3	Vulture		809	4908	naturals	ok
+a11bac739e399572	nat-nat	2	3	Vulture		448	2813		ok
+a11bac739e399572	main-main	2	3	Siege Tank		1286	4886	naturals	ok
+a11bac739e399572	nat-nat	2	3	Siege Tank		735	2817		ok
+a11bac739e399572	main-main	2	3	Zealot		1246	4795		ok
+a11bac739e399572	nat-nat	2	3	Zealot		715	2791		ok
+a11bac739e399572	main-main	2	3	Dragoon		990	4826		ok
+a11bac739e399572	nat-nat	2	3	Dragoon		572	2801		ok
+a11bac739e399572	main-main	2	3	Zergling		942	4878		ok
+a11bac739e399572	nat-nat	2	3	Zergling		535	2792		ok
+a11bac739e399572	main-main	2	3	Hydralisk		1395	4913	naturals	ok
+a11bac739e399572	nat-nat	2	3	Hydralisk		783	2795		ok
+a11bac739e399572	main-main	2	3	Overlord	3793	4130	3433		ok
+a11bac739e399572	nat-nat	2	3	Overlord		2878	2380		ok
+a11bac739e399572	main-main	2	4	SCV	1155	1200	5687	centre	ok
+a11bac739e399572	main-main	2	4	Drone	1163	1208	5719	centre	ok
+a11bac739e399572	main-main	2	4	Probe	1148	1200	5687	centre	ok
+a11bac739e399572	main-main	2	4	Marine		1478	5720	centre	ok
+a11bac739e399572	nat-nat	2	4	Marine		964	3761	centre	ok
+a11bac739e399572	main-main	2	4	Vulture		937	5794	centre	ok
+a11bac739e399572	nat-nat	2	4	Vulture		599	3774	centre	ok
+a11bac739e399572	main-main	2	4	Siege Tank		1512	5788	centre	ok
+a11bac739e399572	nat-nat	2	4	Siege Tank		974	3779	centre	ok
+a11bac739e399572	main-main	2	4	Zealot		1503	5777	centre	ok
+a11bac739e399572	nat-nat	2	4	Zealot		968	3781	centre	ok
+a11bac739e399572	main-main	2	4	Dragoon		1193	5763	centre	ok
+a11bac739e399572	nat-nat	2	4	Dragoon		791	3928		ok
+a11bac739e399572	main-main	2	4	Zergling		1134	5867	centre	ok
+a11bac739e399572	nat-nat	2	4	Zergling		710	3762	centre	ok
+a11bac739e399572	main-main	2	4	Hydralisk		1644	5803	centre	ok
+a11bac739e399572	nat-nat	2	4	Hydralisk		1061	3767	centre	ok
+a11bac739e399572	main-main	2	4	Overlord	5587	5897	4883		ok
+a11bac739e399572	nat-nat	2	4	Overlord		4030	3344		ok
+a11bac739e399572	main-nat	3	3	SCV	148	199	901		ok
+a11bac739e399572	main-nat	3	3	Drone	211	261	1209		ok
+a11bac739e399572	main-nat	3	3	Probe	141	198	897		ok
+a11bac739e399572	main-main	3	1	SCV	1116	1168	5549		ok
+a11bac739e399572	main-main	3	1	Drone	1109	1161	5525		ok
+a11bac739e399572	main-main	3	1	Probe	1109	1167	5545		ok
+a11bac739e399572	main-main	3	1	Marine		1439	5553		ok
+a11bac739e399572	nat-nat	3	1	Marine		962	3729		ok
+a11bac739e399572	main-main	3	1	Vulture		929	5742		ok
+a11bac739e399572	nat-nat	3	1	Vulture		587	3719		ok
+a11bac739e399572	main-main	3	1	Siege Tank		1486	5689		ok
+a11bac739e399572	nat-nat	3	1	Siege Tank		956	3717		ok
+a11bac739e399572	main-main	3	1	Zealot		1453	5597		ok
+a11bac739e399572	nat-nat	3	1	Zealot		972	3759		ok
+a11bac739e399572	main-main	3	1	Dragoon		1141	5619	centre	ok
+a11bac739e399572	nat-nat	3	1	Dragoon		745	3716	centre	ok
+a11bac739e399572	main-main	3	1	Zergling		1119	5755		ok
+a11bac739e399572	nat-nat	3	1	Zergling		729	3762		ok
+a11bac739e399572	main-main	3	1	Hydralisk		1573	5620		ok
+a11bac739e399572	nat-nat	3	1	Hydralisk		1049	3731		ok
+a11bac739e399572	main-main	3	1	Overlord	5506	5818	4834		ok
+a11bac739e399572	nat-nat	3	1	Overlord		4175	3483		ok
+a11bac739e399572	main-main	3	2	SCV	960	1004	4823		ok
+a11bac739e399572	main-main	3	2	Drone	950	999	4801		ok
+a11bac739e399572	main-main	3	2	Probe	953	1004	4823		ok
+a11bac739e399572	main-main	3	2	Marine		1262	4914		ok
+a11bac739e399572	nat-nat	3	2	Marine		716	2802		ok
+a11bac739e399572	main-main	3	2	Vulture		821	5042		ok
+a11bac739e399572	nat-nat	3	2	Vulture		451	2807		ok
+a11bac739e399572	main-main	3	2	Siege Tank		1290	4961	naturals	ok
+a11bac739e399572	nat-nat	3	2	Siege Tank		728	2807		ok
+a11bac739e399572	main-main	3	2	Zealot		1272	4927		ok
+a11bac739e399572	nat-nat	3	2	Zealot		719	2801		ok
+a11bac739e399572	main-main	3	2	Dragoon		1006	4913		ok
+a11bac739e399572	nat-nat	3	2	Dragoon		576	2816		ok
+a11bac739e399572	main-main	3	2	Zergling		976	5068		ok
+a11bac739e399572	nat-nat	3	2	Zergling		542	2851		ok
+a11bac739e399572	main-main	3	2	Hydralisk		1369	4908		ok
+a11bac739e399572	nat-nat	3	2	Hydralisk		779	2804		ok
+a11bac739e399572	main-main	3	2	Overlord	3796	4133	3435		ok
+a11bac739e399572	nat-nat	3	2	Overlord		2865	2383		ok
+a11bac739e399572	main-main	3	4	SCV	954	999	4717		ok
+a11bac739e399572	main-main	3	4	Drone	947	992	4692		ok
+a11bac739e399572	main-main	3	4	Probe	946	998	4713		ok
+a11bac739e399572	main-main	3	4	Marine		1217	4690		ok
+a11bac739e399572	nat-nat	3	4	Marine		734	2842		ok
+a11bac739e399572	main-main	3	4	Vulture		784	4778		ok
+a11bac739e399572	nat-nat	3	4	Vulture		461	2872		ok
+a11bac739e399572	main-main	3	4	Siege Tank		1284	4823		ok
+a11bac739e399572	nat-nat	3	4	Siege Tank		751	2869		ok
+a11bac739e399572	main-main	3	4	Zealot		1235	4729		ok
+a11bac739e399572	nat-nat	3	4	Zealot		733	2842		ok
+a11bac739e399572	main-main	3	4	Dragoon		969	4722		ok
+a11bac739e399572	nat-nat	3	4	Dragoon		607	2989		ok
+a11bac739e399572	main-main	3	4	Zergling		945	4903		ok
+a11bac739e399572	nat-nat	3	4	Zergling		543	2857		ok
+a11bac739e399572	main-main	3	4	Hydralisk		1343	4750		ok
+a11bac739e399572	nat-nat	3	4	Hydralisk		798	2848		ok
+a11bac739e399572	main-main	3	4	Overlord	3774	4111	3417		ok
+a11bac739e399572	nat-nat	3	4	Overlord		2870	2380		ok
+a11bac739e399572	main-nat	4	4	SCV	198	248	1165		ok
+a11bac739e399572	main-nat	4	4	Drone	159	209	979		ok
+a11bac739e399572	main-nat	4	4	Probe	190	247	1163		ok
+a11bac739e399572	main-main	4	1	SCV	959	1011	4836		ok
+a11bac739e399572	main-main	4	1	Drone	930	982	4699		ok
+a11bac739e399572	main-main	4	1	Probe	952	1010	4835		ok
+a11bac739e399572	main-main	4	1	Marine		1233	4747		ok
+a11bac739e399572	nat-nat	4	1	Marine		725	2842		ok
+a11bac739e399572	main-main	4	1	Vulture		799	4808		ok
+a11bac739e399572	nat-nat	4	1	Vulture		454	2827		ok
+a11bac739e399572	main-main	4	1	Siege Tank		1252	4791		ok
+a11bac739e399572	nat-nat	4	1	Siege Tank		725	2826		ok
+a11bac739e399572	main-main	4	1	Zealot		1216	4696		ok
+a11bac739e399572	nat-nat	4	1	Zealot		715	2811		ok
+a11bac739e399572	main-main	4	1	Dragoon		973	4727		ok
+a11bac739e399572	nat-nat	4	1	Dragoon		584	2856		ok
+a11bac739e399572	main-main	4	1	Zergling		910	4692		ok
+a11bac739e399572	nat-nat	4	1	Zergling		559	2888		ok
+a11bac739e399572	main-main	4	1	Hydralisk		1321	4707		ok
+a11bac739e399572	nat-nat	4	1	Hydralisk		781	2815		ok
+a11bac739e399572	main-main	4	1	Overlord	3796	4133	3435		ok
+a11bac739e399572	nat-nat	4	1	Overlord		2901	2414		ok
+a11bac739e399572	main-main	4	2	SCV	1196	1240	6012		ok
+a11bac739e399572	main-main	4	2	Drone	1162	1211	5875		ok
+a11bac739e399572	main-main	4	2	Probe	1188	1239	6011		ok
+a11bac739e399572	main-main	4	2	Marine		1514	5902		ok
+a11bac739e399572	nat-nat	4	2	Marine		954	3760		ok
+a11bac739e399572	main-main	4	2	Vulture		948	5884	centre	ok
+a11bac739e399572	nat-nat	4	2	Vulture		601	3778		ok
+a11bac739e399572	main-main	4	2	Siege Tank		1528	5881		ok
+a11bac739e399572	nat-nat	4	2	Siege Tank		971	3781		ok
+a11bac739e399572	main-main	4	2	Zealot		1494	5835		ok
+a11bac739e399572	nat-nat	4	2	Zealot		956	3765		ok
+a11bac739e399572	main-main	4	2	Dragoon		1190	5905		ok
+a11bac739e399572	nat-nat	4	2	Dragoon		749	3770		ok
+a11bac739e399572	main-main	4	2	Zergling		1109	5851		ok
+a11bac739e399572	nat-nat	4	2	Zergling		717	3799		ok
+a11bac739e399572	main-main	4	2	Hydralisk		1607	5798		ok
+a11bac739e399572	nat-nat	4	2	Hydralisk		1035	3759		ok
+a11bac739e399572	main-main	4	2	Overlord	5553	5863	4888		ok
+a11bac739e399572	nat-nat	4	2	Overlord		4008	3347		ok
+a11bac739e399572	main-main	4	3	SCV	986	1037	4974		ok
+a11bac739e399572	main-main	4	3	Drone	955	1005	4822		ok
+a11bac739e399572	main-main	4	3	Probe	978	1036	4973		ok
+a11bac739e399572	main-main	4	3	Marine		1244	4851		ok
+a11bac739e399572	nat-nat	4	3	Marine		718	2813		ok
+a11bac739e399572	main-main	4	3	Vulture		815	4973	naturals	ok
+a11bac739e399572	nat-nat	4	3	Vulture		455	2830		ok
+a11bac739e399572	main-main	4	3	Siege Tank		1289	4936	naturals	ok
+a11bac739e399572	nat-nat	4	3	Siege Tank		725	2824		ok
+a11bac739e399572	main-main	4	3	Zealot		1223	4747		ok
+a11bac739e399572	nat-nat	4	3	Zealot		718	2824		ok
+a11bac739e399572	main-main	4	3	Dragoon		1029	4975		ok
+a11bac739e399572	nat-nat	4	3	Dragoon		568	2819		ok
+a11bac739e399572	main-main	4	3	Zergling		907	4743		ok
+a11bac739e399572	nat-nat	4	3	Zergling		531	2818		ok
+a11bac739e399572	main-main	4	3	Hydralisk		1353	4841		ok
+a11bac739e399572	nat-nat	4	3	Hydralisk		782	2819		ok
+a11bac739e399572	main-main	4	3	Overlord	3814	4112	3418		ok
+a11bac739e399572	nat-nat	4	3	Overlord		2861	2379		ok
+341d08ab7c26f300	main-nat	1	1	SCV	119	163	754		ok
+341d08ab7c26f300	main-nat	1	1	Drone	121	165	762		ok
+341d08ab7c26f300	main-nat	1	1	Probe	113	163	754		ok
+341d08ab7c26f300	main-main	1	2	SCV	862	913	4346		ok
+341d08ab7c26f300	main-main	1	2	Drone	855	906	4317		ok
+341d08ab7c26f300	main-main	1	2	Probe	856	913	4346		ok
+341d08ab7c26f300	main-main	1	2	Marine		1122	4357		ok
+341d08ab7c26f300	nat-nat	1	2	Marine		700	2724		ok
+341d08ab7c26f300	main-main	1	2	Vulture		731	4382		ok
+341d08ab7c26f300	nat-nat	1	2	Vulture		442	2762		ok
+341d08ab7c26f300	main-main	1	2	Siege Tank		1133	4348		ok
+341d08ab7c26f300	nat-nat	1	2	Siege Tank		716	2745		ok
+341d08ab7c26f300	main-main	1	2	Zealot		1141	4369		ok
+341d08ab7c26f300	nat-nat	1	2	Zealot		707	2736		ok
+341d08ab7c26f300	main-main	1	2	Dragoon		898	4398		ok
+341d08ab7c26f300	nat-nat	1	2	Dragoon		556	2757		ok
+341d08ab7c26f300	main-main	1	2	Zergling		870	4483		ok
+341d08ab7c26f300	nat-nat	1	2	Zergling		528	2704		ok
+341d08ab7c26f300	main-main	1	2	Hydralisk		1246	4371		ok
+341d08ab7c26f300	nat-nat	1	2	Hydralisk		768	2732		ok
+341d08ab7c26f300	main-main	1	2	Overlord	3832	4168	3464		ok
+341d08ab7c26f300	nat-nat	1	2	Overlord		2015	1673		ok
+341d08ab7c26f300	main-main	1	3	SCV	1060	1106	5282		ok
+341d08ab7c26f300	main-main	1	3	Drone	1072	1116	5312		ok
+341d08ab7c26f300	main-main	1	3	Probe	1051	1106	5282		ok
+341d08ab7c26f300	main-main	1	3	Marine		1358	5328		ok
+341d08ab7c26f300	nat-nat	1	3	Marine		950	3731		ok
+341d08ab7c26f300	main-main	1	3	Vulture		901	5476		ok
+341d08ab7c26f300	nat-nat	1	3	Vulture		594	3726		ok
+341d08ab7c26f300	main-main	1	3	Siege Tank		1433	5417		ok
+341d08ab7c26f300	nat-nat	1	3	Siege Tank		966	3720		ok
+341d08ab7c26f300	main-main	1	3	Zealot		1392	5368		ok
+341d08ab7c26f300	nat-nat	1	3	Zealot		956	3735		ok
+341d08ab7c26f300	main-main	1	3	Dragoon		1101	5437		ok
+341d08ab7c26f300	nat-nat	1	3	Dragoon		754	3762		ok
+341d08ab7c26f300	main-main	1	3	Zergling		1036	5474		ok
+341d08ab7c26f300	nat-nat	1	3	Zergling		696	3727		ok
+341d08ab7c26f300	main-main	1	3	Hydralisk		1505	5361		ok
+341d08ab7c26f300	nat-nat	1	3	Hydralisk		1038	3727		ok
+341d08ab7c26f300	main-main	1	3	Overlord	3774	4111	3417		ok
+341d08ab7c26f300	nat-nat	1	3	Overlord		4034	3353		ok
+341d08ab7c26f300	main-main	1	4	SCV	1126	1177	5647	centre	ok
+341d08ab7c26f300	main-main	1	4	Drone	1131	1182	5665	centre	ok
+341d08ab7c26f300	main-main	1	4	Probe	1120	1177	5647	centre	ok
+341d08ab7c26f300	main-main	1	4	Marine		1456	5708	centre	ok
+341d08ab7c26f300	nat-nat	1	4	Marine		1049	4110	centre	ok
+341d08ab7c26f300	main-main	1	4	Vulture		937	5741	centre	ok
+341d08ab7c26f300	nat-nat	1	4	Vulture		652	4089	centre	ok
+341d08ab7c26f300	main-main	1	4	Siege Tank		1493	5739	centre	ok
+341d08ab7c26f300	nat-nat	1	4	Siege Tank		1056	4073	centre	ok
+341d08ab7c26f300	main-main	1	4	Zealot		1504	5842	naturals	ok
+341d08ab7c26f300	nat-nat	1	4	Zealot		1052	4110	centre	ok
+341d08ab7c26f300	main-main	1	4	Dragoon		1173	5824	centre	ok
+341d08ab7c26f300	nat-nat	1	4	Dragoon		816	4084	centre	ok
+341d08ab7c26f300	main-main	1	4	Zergling		1104	5887		ok
+341d08ab7c26f300	nat-nat	1	4	Zergling		762	4094	centre	ok
+341d08ab7c26f300	main-main	1	4	Hydralisk		1603	5699	centre	ok
+341d08ab7c26f300	nat-nat	1	4	Hydralisk		1153	4119	centre	ok
+341d08ab7c26f300	main-main	1	4	Overlord	5587	5897	4883		ok
+341d08ab7c26f300	nat-nat	1	4	Overlord		4532	3759		ok
+341d08ab7c26f300	main-nat	2	2	SCV	159	203	942		ok
+341d08ab7c26f300	main-nat	2	2	Drone	141	185	862		ok
+341d08ab7c26f300	main-nat	2	2	Probe	151	201	937		ok
+341d08ab7c26f300	main-main	2	1	SCV	913	958	4586		ok
+341d08ab7c26f300	main-main	2	1	Drone	883	927	4442		ok
+341d08ab7c26f300	main-main	2	1	Probe	906	957	4584		ok
+341d08ab7c26f300	main-main	2	1	Marine		1160	4500		ok
+341d08ab7c26f300	nat-nat	2	1	Marine		715	2769		ok
+341d08ab7c26f300	main-main	2	1	Vulture		769	4537		ok
+341d08ab7c26f300	nat-nat	2	1	Vulture		445	2741		ok
+341d08ab7c26f300	main-main	2	1	Siege Tank		1192	4492		ok
+341d08ab7c26f300	nat-nat	2	1	Siege Tank		711	2722		ok
+341d08ab7c26f300	main-main	2	1	Zealot		1169	4496		ok
+341d08ab7c26f300	nat-nat	2	1	Zealot		721	2778		ok
+341d08ab7c26f300	main-main	2	1	Dragoon		932	4476		ok
+341d08ab7c26f300	nat-nat	2	1	Dragoon		564	2746		ok
+341d08ab7c26f300	main-main	2	1	Zergling		851	4418		ok
+341d08ab7c26f300	nat-nat	2	1	Zergling		525	2755		ok
+341d08ab7c26f300	main-main	2	1	Hydralisk		1296	4554		ok
+341d08ab7c26f300	nat-nat	2	1	Hydralisk		791	2784		ok
+341d08ab7c26f300	main-main	2	1	Overlord	3835	4171	3467		ok
+341d08ab7c26f300	nat-nat	2	1	Overlord		2017	1675		ok
+341d08ab7c26f300	main-main	2	3	SCV	1179	1225	5863		ok
+341d08ab7c26f300	main-main	2	3	Drone	1157	1201	5756		ok
+341d08ab7c26f300	main-main	2	3	Probe	1168	1223	5859		ok
+341d08ab7c26f300	main-main	2	3	Marine		1485	5823	centre	ok
+341d08ab7c26f300	nat-nat	2	3	Marine		1041	4097		ok
+341d08ab7c26f300	main-main	2	3	Vulture		980	5974		ok
+341d08ab7c26f300	nat-nat	2	3	Vulture		649	4107		ok
+341d08ab7c26f300	main-main	2	3	Siege Tank		1532	5879	centre	ok
+341d08ab7c26f300	nat-nat	2	3	Siege Tank		1058	4103		ok
+341d08ab7c26f300	main-main	2	3	Zealot		1528	5888		ok
+341d08ab7c26f300	nat-nat	2	3	Zealot		1039	4087		ok
+341d08ab7c26f300	main-main	2	3	Dragoon		1150	5743		ok
+341d08ab7c26f300	nat-nat	2	3	Dragoon		804	4067		ok
+341d08ab7c26f300	main-main	2	3	Zergling		1097	5768		ok
+341d08ab7c26f300	nat-nat	2	3	Zergling		775	4102	centre	ok
+341d08ab7c26f300	main-main	2	3	Hydralisk		1616	5826	centre	ok
+341d08ab7c26f300	nat-nat	2	3	Hydralisk		1120	4085		ok
+341d08ab7c26f300	main-main	2	3	Overlord	5568	5876	4882		ok
+341d08ab7c26f300	nat-nat	2	3	Overlord		4525	3760		ok
+341d08ab7c26f300	main-main	2	4	SCV	1081	1132	5424		ok
+341d08ab7c26f300	main-main	2	4	Drone	1063	1114	5344		ok
+341d08ab7c26f300	main-main	2	4	Probe	1073	1130	5419		ok
+341d08ab7c26f300	main-main	2	4	Marine		1388	5410		ok
+341d08ab7c26f300	nat-nat	2	4	Marine		929	3650		ok
+341d08ab7c26f300	main-main	2	4	Vulture		941	5665	naturals	ok
+341d08ab7c26f300	nat-nat	2	4	Vulture		580	3652		ok
+341d08ab7c26f300	main-main	2	4	Siege Tank		1442	5516		ok
+341d08ab7c26f300	nat-nat	2	4	Siege Tank		941	3643		ok
+341d08ab7c26f300	main-main	2	4	Zealot		1407	5475		ok
+341d08ab7c26f300	nat-nat	2	4	Zealot		939	3674		ok
+341d08ab7c26f300	main-main	2	4	Dragoon		1093	5386		ok
+341d08ab7c26f300	nat-nat	2	4	Dragoon		728	3631		ok
+341d08ab7c26f300	main-main	2	4	Zergling		1020	5351		ok
+341d08ab7c26f300	nat-nat	2	4	Zergling		692	3675		ok
+341d08ab7c26f300	main-main	2	4	Hydralisk		1547	5504		ok
+341d08ab7c26f300	nat-nat	2	4	Hydralisk		1014	3656		ok
+341d08ab7c26f300	main-main	2	4	Overlord	3774	4111	3417		ok
+341d08ab7c26f300	nat-nat	2	4	Overlord		4034	3353		ok
+341d08ab7c26f300	main-nat	3	3	SCV	120	164	756		ok
+341d08ab7c26f300	main-nat	3	3	Drone	121	166	766		ok
+341d08ab7c26f300	main-nat	3	3	Probe	114	164	756		ok
+341d08ab7c26f300	main-main	3	1	SCV	1013	1058	5109		ok
+341d08ab7c26f300	main-main	3	1	Drone	1014	1058	5108		ok
+341d08ab7c26f300	main-main	3	1	Probe	1007	1058	5109		ok
+341d08ab7c26f300	main-main	3	1	Marine		1313	5171		ok
+341d08ab7c26f300	nat-nat	3	1	Marine		904	3565		ok
+341d08ab7c26f300	main-main	3	1	Vulture		879	5349	naturals	ok
+341d08ab7c26f300	nat-nat	3	1	Vulture		573	3584		ok
+341d08ab7c26f300	main-main	3	1	Siege Tank		1358	5290	naturals	ok
+341d08ab7c26f300	nat-nat	3	1	Siege Tank		917	3570		ok
+341d08ab7c26f300	main-main	3	1	Zealot		1324	5191		ok
+341d08ab7c26f300	nat-nat	3	1	Zealot		905	3570		ok
+341d08ab7c26f300	main-main	3	1	Dragoon		1076	5282		ok
+341d08ab7c26f300	nat-nat	3	1	Dragoon		715	3561		ok
+341d08ab7c26f300	main-main	3	1	Zergling		998	5308		ok
+341d08ab7c26f300	nat-nat	3	1	Zergling		669	3573		ok
+341d08ab7c26f300	main-main	3	1	Hydralisk		1450	5223		ok
+341d08ab7c26f300	nat-nat	3	1	Hydralisk		988	3569		ok
+341d08ab7c26f300	main-main	3	1	Overlord	3814	4112	3418		ok
+341d08ab7c26f300	nat-nat	3	1	Overlord		4035	3354		ok
+341d08ab7c26f300	main-main	3	2	SCV	1127	1178	5641		ok
+341d08ab7c26f300	main-main	3	2	Drone	1128	1179	5645		ok
+341d08ab7c26f300	main-main	3	2	Probe	1121	1178	5641		ok
+341d08ab7c26f300	main-main	3	2	Marine		1453	5710		ok
+341d08ab7c26f300	nat-nat	3	2	Marine		1039	4081		ok
+341d08ab7c26f300	main-main	3	2	Vulture		939	5825		ok
+341d08ab7c26f300	nat-nat	3	2	Vulture		647	4094	centre	ok
+341d08ab7c26f300	main-main	3	2	Siege Tank		1502	5830	naturals	ok
+341d08ab7c26f300	nat-nat	3	2	Siege Tank		1053	4092		ok
+341d08ab7c26f300	main-main	3	2	Zealot		1459	5690	centre	ok
+341d08ab7c26f300	nat-nat	3	2	Zealot		1035	4079		ok
+341d08ab7c26f300	main-main	3	2	Dragoon		1166	5798		ok
+341d08ab7c26f300	nat-nat	3	2	Dragoon		833	4139		ok
+341d08ab7c26f300	main-main	3	2	Zergling		1131	5879		ok
+341d08ab7c26f300	nat-nat	3	2	Zergling		787	4091		ok
+341d08ab7c26f300	main-main	3	2	Hydralisk		1582	5698		ok
+341d08ab7c26f300	nat-nat	3	2	Hydralisk		1118	4078		ok
+341d08ab7c26f300	main-main	3	2	Overlord	5562	5878	4885		ok
+341d08ab7c26f300	nat-nat	3	2	Overlord		4514	3760		ok
+341d08ab7c26f300	main-main	3	4	SCV	838	889	4235		ok
+341d08ab7c26f300	main-main	3	4	Drone	845	896	4268		ok
+341d08ab7c26f300	main-main	3	4	Probe	832	889	4235		ok
+341d08ab7c26f300	main-main	3	4	Marine		1111	4311		ok
+341d08ab7c26f300	nat-nat	3	4	Marine		687	2664		ok
+341d08ab7c26f300	main-main	3	4	Vulture		720	4340		ok
+341d08ab7c26f300	nat-nat	3	4	Vulture		430	2693		ok
+341d08ab7c26f300	main-main	3	4	Siege Tank		1120	4303		ok
+341d08ab7c26f300	nat-nat	3	4	Siege Tank		702	2685		ok
+341d08ab7c26f300	main-main	3	4	Zealot		1123	4291		ok
+341d08ab7c26f300	nat-nat	3	4	Zealot		687	2670		ok
+341d08ab7c26f300	main-main	3	4	Dragoon		893	4374		ok
+341d08ab7c26f300	nat-nat	3	4	Dragoon		550	2690		ok
+341d08ab7c26f300	main-main	3	4	Zergling		857	4458		ok
+341d08ab7c26f300	nat-nat	3	4	Zergling		511	2652		ok
+341d08ab7c26f300	main-main	3	4	Hydralisk		1225	4296		ok
+341d08ab7c26f300	nat-nat	3	4	Hydralisk		752	2671		ok
+341d08ab7c26f300	main-main	3	4	Overlord	3832	4168	3464		ok
+341d08ab7c26f300	nat-nat	3	4	Overlord		2015	1673		ok
+341d08ab7c26f300	main-nat	4	4	SCV	169	213	993		ok
+341d08ab7c26f300	main-nat	4	4	Drone	139	184	853		ok
+341d08ab7c26f300	main-nat	4	4	Probe	163	213	993		ok
+341d08ab7c26f300	main-main	4	1	SCV	1148	1193	5788	centre	ok
+341d08ab7c26f300	main-main	4	1	Drone	1146	1190	5774	centre	ok
+341d08ab7c26f300	main-main	4	1	Probe	1140	1191	5783	centre	ok
+341d08ab7c26f300	main-main	4	1	Marine		1471	5780	centre	ok
+341d08ab7c26f300	nat-nat	4	1	Marine		1041	4095	centre	ok
+341d08ab7c26f300	main-main	4	1	Vulture		946	5832	centre	ok
+341d08ab7c26f300	nat-nat	4	1	Vulture		647	4093	centre	ok
+341d08ab7c26f300	main-main	4	1	Siege Tank		1524	5865	centre	ok
+341d08ab7c26f300	nat-nat	4	1	Siege Tank		1054	4101	centre	ok
+341d08ab7c26f300	main-main	4	1	Zealot		1495	5822	centre	ok
+341d08ab7c26f300	nat-nat	4	1	Zealot		1043	4111	centre	ok
+341d08ab7c26f300	main-main	4	1	Dragoon		1172	5845	centre	ok
+341d08ab7c26f300	nat-nat	4	1	Dragoon		819	4120	centre	ok
+341d08ab7c26f300	main-main	4	1	Zergling		1080	5744	centre	ok
+341d08ab7c26f300	nat-nat	4	1	Zergling		760	4115		ok
+341d08ab7c26f300	main-main	4	1	Hydralisk		1602	5774	centre	ok
+341d08ab7c26f300	nat-nat	4	1	Hydralisk		1118	4089	centre	ok
+341d08ab7c26f300	main-main	4	1	Overlord	5553	5863	4888		ok
+341d08ab7c26f300	nat-nat	4	1	Overlord		4508	3762		ok
+341d08ab7c26f300	main-main	4	2	SCV	1085	1136	5476		ok
+341d08ab7c26f300	main-main	4	2	Drone	1083	1134	5468		ok
+341d08ab7c26f300	main-main	4	2	Probe	1077	1134	5471		ok
+341d08ab7c26f300	main-main	4	2	Marine		1395	5454		ok
+341d08ab7c26f300	nat-nat	4	2	Marine		938	3694		ok
+341d08ab7c26f300	main-main	4	2	Vulture		922	5610	naturals	ok
+341d08ab7c26f300	nat-nat	4	2	Vulture		589	3707		ok
+341d08ab7c26f300	main-main	4	2	Siege Tank		1423	5472		ok
+341d08ab7c26f300	nat-nat	4	2	Siege Tank		946	3693		ok
+341d08ab7c26f300	main-main	4	2	Zealot		1416	5512		ok
+341d08ab7c26f300	nat-nat	4	2	Zealot		936	3693		ok
+341d08ab7c26f300	main-main	4	2	Dragoon		1118	5489		ok
+341d08ab7c26f300	nat-nat	4	2	Dragoon		744	3699		ok
+341d08ab7c26f300	main-main	4	2	Zergling		1031	5386		ok
+341d08ab7c26f300	nat-nat	4	2	Zergling		696	3696		ok
+341d08ab7c26f300	main-main	4	2	Hydralisk		1540	5497		ok
+341d08ab7c26f300	nat-nat	4	2	Hydralisk		1016	3693		ok
+341d08ab7c26f300	main-main	4	2	Overlord	3814	4112	3418		ok
+341d08ab7c26f300	nat-nat	4	2	Overlord		4035	3354		ok
+341d08ab7c26f300	main-main	4	3	SCV	895	941	4516		ok
+341d08ab7c26f300	main-main	4	3	Drone	862	906	4351		ok
+341d08ab7c26f300	main-main	4	3	Probe	885	940	4515		ok
+341d08ab7c26f300	main-main	4	3	Marine		1147	4447		ok
+341d08ab7c26f300	nat-nat	4	3	Marine		694	2687		ok
+341d08ab7c26f300	main-main	4	3	Vulture		758	4521		ok
+341d08ab7c26f300	nat-nat	4	3	Vulture		446	2748		ok
+341d08ab7c26f300	main-main	4	3	Siege Tank		1243	4653		ok
+341d08ab7c26f300	nat-nat	4	3	Siege Tank		721	2737		ok
+341d08ab7c26f300	main-main	4	3	Zealot		1156	4448		ok
+341d08ab7c26f300	nat-nat	4	3	Zealot		692	2690		ok
+341d08ab7c26f300	main-main	4	3	Dragoon		907	4401		ok
+341d08ab7c26f300	nat-nat	4	3	Dragoon		544	2663		ok
+341d08ab7c26f300	main-main	4	3	Zergling		847	4392		ok
+341d08ab7c26f300	nat-nat	4	3	Zergling		517	2675		ok
+341d08ab7c26f300	main-main	4	3	Hydralisk		1259	4461		ok
+341d08ab7c26f300	nat-nat	4	3	Hydralisk		749	2688		ok
+341d08ab7c26f300	main-main	4	3	Overlord	3835	4171	3467		ok
+341d08ab7c26f300	nat-nat	4	3	Overlord		2017	1675		ok
+d82202d2a995d229	main-nat	1	1	SCV	149	195	913		ok
+d82202d2a995d229	main-nat	1	1	Drone	150	195	914		ok
+d82202d2a995d229	main-nat	1	1	Probe	144	196	912		ok
+d82202d2a995d229	main-main	1	2	SCV	993	1040	5034		ok
+d82202d2a995d229	main-main	1	2	Drone	994	1041	5038		ok
+d82202d2a995d229	main-main	1	2	Probe	987	1041	5033		ok
+d82202d2a995d229	main-main	1	2	Marine		1300	5076		ok
+d82202d2a995d229	nat-nat	1	2	Marine		885	3485		ok
+d82202d2a995d229	main-main	1	2	Vulture		828	5150		ok
+d82202d2a995d229	nat-nat	1	2	Vulture		559	3530		ok
+d82202d2a995d229	main-main	1	2	Siege Tank		1359	5137		ok
+d82202d2a995d229	nat-nat	1	2	Siege Tank		904	3502		ok
+d82202d2a995d229	main-main	1	2	Zealot		1300	5071		ok
+d82202d2a995d229	nat-nat	1	2	Zealot		879	3459		ok
+d82202d2a995d229	main-main	1	2	Dragoon		1060	5197		ok
+d82202d2a995d229	nat-nat	1	2	Dragoon		696	3474		ok
+d82202d2a995d229	main-main	1	2	Zergling		964	5038		ok
+d82202d2a995d229	nat-nat	1	2	Zergling		641	3434		ok
+d82202d2a995d229	main-main	1	2	Hydralisk		1419	5077		ok
+d82202d2a995d229	nat-nat	1	2	Hydralisk		965	3461		ok
+d82202d2a995d229	main-main	1	2	Overlord	3814	4112	3418		ok
+d82202d2a995d229	nat-nat	1	2	Overlord		3127	2604		ok
+d82202d2a995d229	main-main	1	3	SCV	983	1037	5009		ok
+d82202d2a995d229	main-main	1	3	Drone	994	1042	5033		ok
+d82202d2a995d229	main-main	1	3	Probe	975	1037	5009		ok
+d82202d2a995d229	main-main	1	3	Marine		1292	5022		ok
+d82202d2a995d229	nat-nat	1	3	Marine		823	3240		ok
+d82202d2a995d229	main-main	1	3	Vulture		818	5042		ok
+d82202d2a995d229	nat-nat	1	3	Vulture		515	3238		ok
+d82202d2a995d229	main-main	1	3	Siege Tank		1303	5036		ok
+d82202d2a995d229	nat-nat	1	3	Siege Tank		828	3238		ok
+d82202d2a995d229	main-main	1	3	Zealot		1294	5005		ok
+d82202d2a995d229	nat-nat	1	3	Zealot		823	3242		ok
+d82202d2a995d229	main-main	1	3	Dragoon		1045	5083		ok
+d82202d2a995d229	nat-nat	1	3	Dragoon		659	3262		ok
+d82202d2a995d229	main-main	1	3	Zergling		966	5020		ok
+d82202d2a995d229	nat-nat	1	3	Zergling		614	3245		ok
+d82202d2a995d229	main-main	1	3	Hydralisk		1456	5144		ok
+d82202d2a995d229	nat-nat	1	3	Hydralisk		902	3243		ok
+d82202d2a995d229	main-main	1	3	Overlord	3835	4171	3467		ok
+d82202d2a995d229	nat-nat	1	3	Overlord		3191	2654		ok
+d82202d2a995d229	main-main	1	4	SCV	1119	1167	5682	centre	ok
+d82202d2a995d229	main-main	1	4	Drone	1120	1169	5697	centre	ok
+d82202d2a995d229	main-main	1	4	Probe	1112	1167	5682	centre	ok
+d82202d2a995d229	main-main	1	4	Marine		1488	5781	centre	ok
+d82202d2a995d229	nat-nat	1	4	Marine		1043	4082	centre	ok
+d82202d2a995d229	main-main	1	4	Vulture		944	5810	centre	ok
+d82202d2a995d229	nat-nat	1	4	Vulture		647	4111		ok
+d82202d2a995d229	main-main	1	4	Siege Tank		1509	5787	centre	ok
+d82202d2a995d229	nat-nat	1	4	Siege Tank		1056	4107		ok
+d82202d2a995d229	main-main	1	4	Zealot		1480	5747	centre	ok
+d82202d2a995d229	nat-nat	1	4	Zealot		1049	4099		ok
+d82202d2a995d229	main-main	1	4	Dragoon		1177	5826	centre	ok
+d82202d2a995d229	nat-nat	1	4	Dragoon		829	4124		ok
+d82202d2a995d229	main-main	1	4	Zergling		1112	5815		ok
+d82202d2a995d229	nat-nat	1	4	Zergling		772	4079	centre	ok
+d82202d2a995d229	main-main	1	4	Hydralisk		1595	5738	centre	ok
+d82202d2a995d229	nat-nat	1	4	Hydralisk		1137	4099		ok
+d82202d2a995d229	main-main	1	4	Overlord	5553	5863	4888		ok
+d82202d2a995d229	nat-nat	1	4	Overlord		4531	3780		ok
+d82202d2a995d229	main-nat	2	2	SCV	188	241	1130		ok
+d82202d2a995d229	main-nat	2	2	Drone	159	212	992		ok
+d82202d2a995d229	main-nat	2	2	Probe	181	240	1130		ok
+d82202d2a995d229	main-main	2	1	SCV	1010	1054	4995		ok
+d82202d2a995d229	main-main	2	1	Drone	992	1036	4914		ok
+d82202d2a995d229	main-main	2	1	Probe	1003	1053	4992		ok
+d82202d2a995d229	main-main	2	1	Marine		1275	4977		ok
+d82202d2a995d229	nat-nat	2	1	Marine		848	3338		ok
+d82202d2a995d229	main-main	2	1	Vulture		823	5073		ok
+d82202d2a995d229	nat-nat	2	1	Vulture		531	3346		ok
+d82202d2a995d229	main-main	2	1	Siege Tank		1288	4971		ok
+d82202d2a995d229	nat-nat	2	1	Siege Tank		859	3343		ok
+d82202d2a995d229	main-main	2	1	Zealot		1293	5042		ok
+d82202d2a995d229	nat-nat	2	1	Zealot		850	3348		ok
+d82202d2a995d229	main-main	2	1	Dragoon		1015	4993		ok
+d82202d2a995d229	nat-nat	2	1	Dragoon		676	3360		ok
+d82202d2a995d229	main-main	2	1	Zergling		956	5020		ok
+d82202d2a995d229	nat-nat	2	1	Zergling		622	3345		ok
+d82202d2a995d229	main-main	2	1	Hydralisk		1414	5044		ok
+d82202d2a995d229	nat-nat	2	1	Hydralisk		930	3347		ok
+d82202d2a995d229	main-main	2	1	Overlord	3774	4111	3417		ok
+d82202d2a995d229	nat-nat	2	1	Overlord		3143	2602		ok
+d82202d2a995d229	main-main	2	3	SCV	1197	1251	5978		ok
+d82202d2a995d229	main-main	2	3	Drone	1179	1227	5870		ok
+d82202d2a995d229	main-main	2	3	Probe	1188	1250	5975		ok
+d82202d2a995d229	main-main	2	3	Marine		1505	5856		ok
+d82202d2a995d229	nat-nat	2	3	Marine		1065	4184		ok
+d82202d2a995d229	main-main	2	3	Vulture		942	5858		ok
+d82202d2a995d229	nat-nat	2	3	Vulture		659	4173	centre	ok
+d82202d2a995d229	main-main	2	3	Siege Tank		1514	5821		ok
+d82202d2a995d229	nat-nat	2	3	Siege Tank		1081	4163	centre	ok
+d82202d2a995d229	main-main	2	3	Zealot		1532	5937		ok
+d82202d2a995d229	nat-nat	2	3	Zealot		1063	4183		ok
+d82202d2a995d229	main-main	2	3	Dragoon		1166	5834		ok
+d82202d2a995d229	nat-nat	2	3	Dragoon		825	4155	centre	ok
+d82202d2a995d229	main-main	2	3	Zergling		1138	5915		ok
+d82202d2a995d229	nat-nat	2	3	Zergling		796	4195		ok
+d82202d2a995d229	main-main	2	3	Hydralisk		1720	6099		ok
+d82202d2a995d229	nat-nat	2	3	Hydralisk		1156	4185		ok
+d82202d2a995d229	main-main	2	3	Overlord	5568	5876	4882		ok
+d82202d2a995d229	nat-nat	2	3	Overlord		4504	3739		ok
+d82202d2a995d229	main-main	2	4	SCV	996	1044	5048		ok
+d82202d2a995d229	main-main	2	4	Drone	967	1016	4920		ok
+d82202d2a995d229	main-main	2	4	Probe	987	1042	5048		ok
+d82202d2a995d229	main-main	2	4	Marine		1261	4914		ok
+d82202d2a995d229	nat-nat	2	4	Marine		847	3324		ok
+d82202d2a995d229	main-main	2	4	Vulture		823	4962		ok
+d82202d2a995d229	nat-nat	2	4	Vulture		528	3318		ok
+d82202d2a995d229	main-main	2	4	Siege Tank		1282	4931		ok
+d82202d2a995d229	nat-nat	2	4	Siege Tank		856	3316		ok
+d82202d2a995d229	main-main	2	4	Zealot		1350	5203		ok
+d82202d2a995d229	nat-nat	2	4	Zealot		846	3322		ok
+d82202d2a995d229	main-main	2	4	Dragoon		1004	4925		ok
+d82202d2a995d229	nat-nat	2	4	Dragoon		668	3309		ok
+d82202d2a995d229	main-main	2	4	Zergling		971	5022		ok
+d82202d2a995d229	nat-nat	2	4	Zergling		627	3321		ok
+d82202d2a995d229	main-main	2	4	Hydralisk		1425	5035		ok
+d82202d2a995d229	nat-nat	2	4	Hydralisk		917	3300		ok
+d82202d2a995d229	main-main	2	4	Overlord	3835	4171	3467		ok
+d82202d2a995d229	nat-nat	2	4	Overlord		3191	2654		ok
+d82202d2a995d229	main-nat	3	3	SCV	152	203	936		ok
+d82202d2a995d229	main-nat	3	3	Drone	158	209	954		ok
+d82202d2a995d229	main-nat	3	3	Probe	145	203	936		ok
+d82202d2a995d229	main-main	3	1	SCV	971	1015	4864		ok
+d82202d2a995d229	main-main	3	1	Drone	976	1020	4883		ok
+d82202d2a995d229	main-main	3	1	Probe	965	1015	4864		ok
+d82202d2a995d229	main-main	3	1	Marine		1303	5020		ok
+d82202d2a995d229	nat-nat	3	1	Marine		836	3277		ok
+d82202d2a995d229	main-main	3	1	Vulture		816	4966		ok
+d82202d2a995d229	nat-nat	3	1	Vulture		530	3316		ok
+d82202d2a995d229	main-main	3	1	Siege Tank		1326	5040		ok
+d82202d2a995d229	nat-nat	3	1	Siege Tank		857	3307		ok
+d82202d2a995d229	main-main	3	1	Zealot		1278	4920		ok
+d82202d2a995d229	nat-nat	3	1	Zealot		840	3292		ok
+d82202d2a995d229	main-main	3	1	Dragoon		1043	5066		ok
+d82202d2a995d229	nat-nat	3	1	Dragoon		668	3308		ok
+d82202d2a995d229	main-main	3	1	Zergling		970	4974		ok
+d82202d2a995d229	nat-nat	3	1	Zergling		622	3278		ok
+d82202d2a995d229	main-main	3	1	Hydralisk		1379	4914		ok
+d82202d2a995d229	nat-nat	3	1	Hydralisk		920	3292		ok
+d82202d2a995d229	main-main	3	1	Overlord	3832	4168	3464		ok
+d82202d2a995d229	nat-nat	3	1	Overlord		3200	2653		ok
+d82202d2a995d229	main-main	3	2	SCV	1131	1178	5674		ok
+d82202d2a995d229	main-main	3	2	Drone	1138	1185	5706		ok
+d82202d2a995d229	main-main	3	2	Probe	1124	1178	5674		ok
+d82202d2a995d229	main-main	3	2	Marine		1501	5848		ok
+d82202d2a995d229	nat-nat	3	2	Marine		1053	4148	centre	ok
+d82202d2a995d229	main-main	3	2	Vulture		980	5849		ok
+d82202d2a995d229	nat-nat	3	2	Vulture		656	4166		ok
+d82202d2a995d229	main-main	3	2	Siege Tank		1533	5857		ok
+d82202d2a995d229	nat-nat	3	2	Siege Tank		1070	4164		ok
+d82202d2a995d229	main-main	3	2	Zealot		1461	5724		ok
+d82202d2a995d229	nat-nat	3	2	Zealot		1053	4145	centre	ok
+d82202d2a995d229	main-main	3	2	Dragoon		1199	5875		ok
+d82202d2a995d229	nat-nat	3	2	Dragoon		829	4160		ok
+d82202d2a995d229	main-main	3	2	Zergling		1103	5784		ok
+d82202d2a995d229	nat-nat	3	2	Zergling		791	4160		ok
+d82202d2a995d229	main-main	3	2	Hydralisk		1602	5758		ok
+d82202d2a995d229	nat-nat	3	2	Hydralisk		1143	4149	centre	ok
+d82202d2a995d229	main-main	3	2	Overlord	5562	5878	4885		ok
+d82202d2a995d229	nat-nat	3	2	Overlord		4493	3738		ok
+d82202d2a995d229	main-main	3	4	SCV	940	988	4795		ok
+d82202d2a995d229	main-main	3	4	Drone	947	996	4838		ok
+d82202d2a995d229	main-main	3	4	Probe	932	987	4795		ok
+d82202d2a995d229	main-main	3	4	Marine		1314	5135		ok
+d82202d2a995d229	nat-nat	3	4	Marine		835	3295		ok
+d82202d2a995d229	main-main	3	4	Vulture		865	5251		ok
+d82202d2a995d229	nat-nat	3	4	Vulture		527	3311		ok
+d82202d2a995d229	main-main	3	4	Siege Tank		1324	5022		ok
+d82202d2a995d229	nat-nat	3	4	Siege Tank		845	3306		ok
+d82202d2a995d229	main-main	3	4	Zealot		1265	4945		ok
+d82202d2a995d229	nat-nat	3	4	Zealot		831	3278		ok
+d82202d2a995d229	main-main	3	4	Dragoon		1093	5313		ok
+d82202d2a995d229	nat-nat	3	4	Dragoon		669	3332		ok
+d82202d2a995d229	main-main	3	4	Zergling		951	4971		ok
+d82202d2a995d229	nat-nat	3	4	Zergling		613	3278		ok
+d82202d2a995d229	main-main	3	4	Hydralisk		1369	4942		ok
+d82202d2a995d229	nat-nat	3	4	Hydralisk		915	3302		ok
+d82202d2a995d229	main-main	3	4	Overlord	3814	4112	3418		ok
+d82202d2a995d229	nat-nat	3	4	Overlord		3127	2604		ok
+d82202d2a995d229	main-nat	4	4	SCV	160	211	960		ok
+d82202d2a995d229	main-nat	4	4	Drone	141	193	892		ok
+d82202d2a995d229	main-nat	4	4	Probe	153	211	960		ok
+d82202d2a995d229	main-main	4	1	SCV	1136	1180	5642	centre	ok
+d82202d2a995d229	main-main	4	1	Drone	1131	1175	5617	centre	ok
+d82202d2a995d229	main-main	4	1	Probe	1130	1180	5642	centre	ok
+d82202d2a995d229	main-main	4	1	Marine		1460	5654	centre	ok
+d82202d2a995d229	nat-nat	4	1	Marine		1053	4104		ok
+d82202d2a995d229	main-main	4	1	Vulture		928	5715	centre	ok
+d82202d2a995d229	nat-nat	4	1	Vulture		647	4089	centre	ok
+d82202d2a995d229	main-main	4	1	Siege Tank		1480	5716		ok
+d82202d2a995d229	nat-nat	4	1	Siege Tank		1057	4109		ok
+d82202d2a995d229	main-main	4	1	Zealot		1498	5739	centre	ok
+d82202d2a995d229	nat-nat	4	1	Zealot		1058	4126		ok
+d82202d2a995d229	main-main	4	1	Dragoon		1163	5700	centre	ok
+d82202d2a995d229	nat-nat	4	1	Dragoon		835	4111	centre	ok
+d82202d2a995d229	main-main	4	1	Zergling		1117	5771		ok
+d82202d2a995d229	nat-nat	4	1	Zergling		781	4104		ok
+d82202d2a995d229	main-main	4	1	Hydralisk		1638	5742	centre	ok
+d82202d2a995d229	nat-nat	4	1	Hydralisk		1148	4094	centre	ok
+d82202d2a995d229	main-main	4	1	Overlord	5587	5897	4883		ok
+d82202d2a995d229	nat-nat	4	1	Overlord		4554	3776		ok
+d82202d2a995d229	main-main	4	2	SCV	965	1012	4884		ok
+d82202d2a995d229	main-main	4	2	Drone	962	1009	4862		ok
+d82202d2a995d229	main-main	4	2	Probe	958	1012	4884		ok
+d82202d2a995d229	main-main	4	2	Marine		1256	4895		ok
+d82202d2a995d229	nat-nat	4	2	Marine		839	3296		ok
+d82202d2a995d229	main-main	4	2	Vulture		841	5028		ok
+d82202d2a995d229	nat-nat	4	2	Vulture		526	3320		ok
+d82202d2a995d229	main-main	4	2	Siege Tank		1297	4975		ok
+d82202d2a995d229	nat-nat	4	2	Siege Tank		852	3320		ok
+d82202d2a995d229	main-main	4	2	Zealot		1280	4973		ok
+d82202d2a995d229	nat-nat	4	2	Zealot		838	3294		ok
+d82202d2a995d229	main-main	4	2	Dragoon		996	4919		ok
+d82202d2a995d229	nat-nat	4	2	Dragoon		672	3313		ok
+d82202d2a995d229	main-main	4	2	Zergling		1016	5069		ok
+d82202d2a995d229	nat-nat	4	2	Zergling		620	3290		ok
+d82202d2a995d229	main-main	4	2	Hydralisk		1385	4960		ok
+d82202d2a995d229	nat-nat	4	2	Hydralisk		915	3303		ok
+d82202d2a995d229	main-main	4	2	Overlord	3832	4168	3464		ok
+d82202d2a995d229	nat-nat	4	2	Overlord		3200	2653		ok
+d82202d2a995d229	main-main	4	3	SCV	959	1013	4858		ok
+d82202d2a995d229	main-main	4	3	Drone	951	999	4791		ok
+d82202d2a995d229	main-main	4	3	Probe	951	1013	4858		ok
+d82202d2a995d229	main-main	4	3	Marine		1258	4895		ok
+d82202d2a995d229	nat-nat	4	3	Marine		820	3224		ok
+d82202d2a995d229	main-main	4	3	Vulture		803	4951		ok
+d82202d2a995d229	nat-nat	4	3	Vulture		517	3245		ok
+d82202d2a995d229	main-main	4	3	Siege Tank		1277	4941		ok
+d82202d2a995d229	nat-nat	4	3	Siege Tank		829	3244		ok
+d82202d2a995d229	main-main	4	3	Zealot		1267	4919		ok
+d82202d2a995d229	nat-nat	4	3	Zealot		818	3222		ok
+d82202d2a995d229	main-main	4	3	Dragoon		1014	5023		ok
+d82202d2a995d229	nat-nat	4	3	Dragoon		680	3384		ok
+d82202d2a995d229	main-main	4	3	Zergling		949	4959		ok
+d82202d2a995d229	nat-nat	4	3	Zergling		602	3218		ok
+d82202d2a995d229	main-main	4	3	Hydralisk		1398	4958		ok
+d82202d2a995d229	nat-nat	4	3	Hydralisk		895	3226		ok
+d82202d2a995d229	main-main	4	3	Overlord	3774	4111	3417		ok
+d82202d2a995d229	nat-nat	4	3	Overlord		3143	2602		ok
+ffe350f6f4933f68	main-nat	1	1	SCV	128	184	831		ok
+ffe350f6f4933f68	main-nat	1	1	Drone	114	170	766		ok
+ffe350f6f4933f68	main-nat	1	1	Probe	119	184	831		ok
+ffe350f6f4933f68	main-main	1	2	SCV					unreliable
+ffe350f6f4933f68	main-main	1	2	Drone					unreliable
+ffe350f6f4933f68	main-main	1	2	Probe					unreliable
+ffe350f6f4933f68	main-main	1	2	Marine				centre	unreliable
+ffe350f6f4933f68	nat-nat	1	2	Marine				centre	unreliable
+ffe350f6f4933f68	main-main	1	2	Vulture					unreliable
+ffe350f6f4933f68	nat-nat	1	2	Vulture					unreliable
+ffe350f6f4933f68	main-main	1	2	Siege Tank				centre	unreliable
+ffe350f6f4933f68	nat-nat	1	2	Siege Tank				centre	unreliable
+ffe350f6f4933f68	main-main	1	2	Zealot				centre	unreliable
+ffe350f6f4933f68	nat-nat	1	2	Zealot				centre	unreliable
+ffe350f6f4933f68	main-main	1	2	Dragoon					unreliable
+ffe350f6f4933f68	nat-nat	1	2	Dragoon				centre	unreliable
+ffe350f6f4933f68	main-main	1	2	Zergling		1013	5150		ok
+ffe350f6f4933f68	nat-nat	1	2	Zergling		696	3613		ok
+ffe350f6f4933f68	main-main	1	2	Hydralisk				centre	unreliable
+ffe350f6f4933f68	nat-nat	1	2	Hydralisk					unreliable
+ffe350f6f4933f68	main-main	1	2	Overlord	4943	5276	4391		ok
+ffe350f6f4933f68	nat-nat	1	2	Overlord		3943	3287		ok
+ffe350f6f4933f68	main-nat	2	2	SCV	134	183	842		ok
+ffe350f6f4933f68	main-nat	2	2	Drone	122	171	785		ok
+ffe350f6f4933f68	main-nat	2	2	Probe	126	183	843		ok
+ffe350f6f4933f68	main-main	2	1	SCV					unreliable
+ffe350f6f4933f68	main-main	2	1	Drone					unreliable
+ffe350f6f4933f68	main-main	2	1	Probe					unreliable
+ffe350f6f4933f68	main-main	2	1	Marine					unreliable
+ffe350f6f4933f68	nat-nat	2	1	Marine				centre	unreliable
+ffe350f6f4933f68	main-main	2	1	Vulture				centre	unreliable
+ffe350f6f4933f68	nat-nat	2	1	Vulture				centre	unreliable
+ffe350f6f4933f68	main-main	2	1	Siege Tank				naturals	unreliable
+ffe350f6f4933f68	nat-nat	2	1	Siege Tank					unreliable
+ffe350f6f4933f68	main-main	2	1	Zealot					unreliable
+ffe350f6f4933f68	nat-nat	2	1	Zealot					unreliable
+ffe350f6f4933f68	main-main	2	1	Dragoon				naturals	unreliable
+ffe350f6f4933f68	nat-nat	2	1	Dragoon				centre	unreliable
+ffe350f6f4933f68	main-main	2	1	Zergling		1006	5137		ok
+ffe350f6f4933f68	nat-nat	2	1	Zergling		703	3625		ok
+ffe350f6f4933f68	main-main	2	1	Hydralisk				centre	unreliable
+ffe350f6f4933f68	nat-nat	2	1	Hydralisk					unreliable
+ffe350f6f4933f68	main-main	2	1	Overlord	4955	5274	4390		ok
+ffe350f6f4933f68	nat-nat	2	1	Overlord		3950	3287		ok
+11a8d078cc858da6	main-nat	1	1	SCV	142	218	997		ok
+11a8d078cc858da6	main-nat	1	1	Drone	144	194	894		ok
+11a8d078cc858da6	main-nat	1	1	Probe	134	218	997		ok
+11a8d078cc858da6	main-main	1	2	SCV	1063	1107	5279		ok
+11a8d078cc858da6	main-main	1	2	Drone	1067	1112	5304		ok
+11a8d078cc858da6	main-main	1	2	Probe	1056	1107	5279		ok
+11a8d078cc858da6	main-main	1	2	Marine		1392	5366		ok
+11a8d078cc858da6	nat-nat	1	2	Marine		991	3861		ok
+11a8d078cc858da6	main-main	1	2	Vulture		891	5422		ok
+11a8d078cc858da6	nat-nat	1	2	Vulture		619	3902		ok
+11a8d078cc858da6	main-main	1	2	Siege Tank		1442	5386		ok
+11a8d078cc858da6	nat-nat	1	2	Siege Tank		1013	3900		ok
+11a8d078cc858da6	main-main	1	2	Zealot		1422	5391		ok
+11a8d078cc858da6	nat-nat	1	2	Zealot		993	3863		ok
+11a8d078cc858da6	main-main	1	2	Dragoon		1150	5562		ok
+11a8d078cc858da6	nat-nat	1	2	Dragoon		805	3910		ok
+11a8d078cc858da6	main-main	1	2	Zergling		1070	5505		ok
+11a8d078cc858da6	nat-nat	1	2	Zergling		719	3770		ok
+11a8d078cc858da6	main-main	1	2	Hydralisk		1560	5412		ok
+11a8d078cc858da6	nat-nat	1	2	Hydralisk		1094	3897		ok
+11a8d078cc858da6	main-main	1	2	Overlord	3793	4130	3433		ok
+11a8d078cc858da6	nat-nat	1	2	Overlord		4168	3464		ok
+11a8d078cc858da6	main-main	1	3	SCV	1148	1190	5563	centre	ok
+11a8d078cc858da6	main-main	1	3	Drone	1150	1192	5575	centre	ok
+11a8d078cc858da6	main-main	1	3	Probe	1139	1190	5563	centre	ok
+11a8d078cc858da6	main-main	1	3	Marine		1464	5675	centre	ok
+11a8d078cc858da6	nat-nat	1	3	Marine		1080	4205	centre	ok
+11a8d078cc858da6	main-main	1	3	Vulture		957	5813	centre	ok
+11a8d078cc858da6	nat-nat	1	3	Vulture		662	4203	centre	ok
+11a8d078cc858da6	main-main	1	3	Siege Tank		1508	5730	centre	ok
+11a8d078cc858da6	nat-nat	1	3	Siege Tank		1087	4205	centre	ok
+11a8d078cc858da6	main-main	1	3	Zealot		1449	5608	centre	ok
+11a8d078cc858da6	nat-nat	1	3	Zealot		1076	4199	centre	ok
+11a8d078cc858da6	main-main	1	3	Dragoon		1194	5832	centre	ok
+11a8d078cc858da6	nat-nat	1	3	Dragoon		858	4207	centre	ok
+11a8d078cc858da6	main-main	1	3	Zergling		1153	5812	centre	ok
+11a8d078cc858da6	nat-nat	1	3	Zergling		821	4268		ok
+11a8d078cc858da6	main-main	1	3	Hydralisk		1575	5606	centre	ok
+11a8d078cc858da6	nat-nat	1	3	Hydralisk		1174	4210	centre	ok
+11a8d078cc858da6	main-main	1	3	Overlord	5541	5850	4861		ok
+11a8d078cc858da6	nat-nat	1	3	Overlord		4673	3882		ok
+11a8d078cc858da6	main-main	1	4	SCV	955	1033	4933		ok
+11a8d078cc858da6	main-main	1	4	Drone	957	1034	4939		ok
+11a8d078cc858da6	main-main	1	4	Probe	941	1033	4933		ok
+11a8d078cc858da6	main-main	1	4	Marine		1298	4991		ok
+11a8d078cc858da6	nat-nat	1	4	Marine		845	3291		ok
+11a8d078cc858da6	main-main	1	4	Vulture		838	5084		ok
+11a8d078cc858da6	nat-nat	1	4	Vulture		522	3280		ok
+11a8d078cc858da6	main-main	1	4	Siege Tank		1333	5012		ok
+11a8d078cc858da6	nat-nat	1	4	Siege Tank		847	3275		ok
+11a8d078cc858da6	main-main	1	4	Zealot		1273	4898		ok
+11a8d078cc858da6	nat-nat	1	4	Zealot		843	3285		ok
+11a8d078cc858da6	main-main	1	4	Dragoon		1046	5114		ok
+11a8d078cc858da6	nat-nat	1	4	Dragoon		667	3274		ok
+11a8d078cc858da6	main-main	1	4	Zergling		997	5061		ok
+11a8d078cc858da6	nat-nat	1	4	Zergling		626	3280		ok
+11a8d078cc858da6	main-main	1	4	Hydralisk		1412	4978		ok
+11a8d078cc858da6	nat-nat	1	4	Hydralisk		923	3295		ok
+11a8d078cc858da6	main-main	1	4	Overlord	3814	4112	3418		ok
+11a8d078cc858da6	nat-nat	1	4	Overlord		2035	1689		ok
+11a8d078cc858da6	main-nat	2	2	SCV	174	236	1075		ok
+11a8d078cc858da6	main-nat	2	2	Drone	165	227	1036		ok
+11a8d078cc858da6	main-nat	2	2	Probe	170	235	1075		ok
+11a8d078cc858da6	main-main	2	1	SCV	1109	1156	5524		ok
+11a8d078cc858da6	main-main	2	1	Drone	1100	1147	5488		ok
+11a8d078cc858da6	main-main	2	1	Probe	1100	1156	5524		ok
+11a8d078cc858da6	main-main	2	1	Marine		1398	5396		ok
+11a8d078cc858da6	nat-nat	2	1	Marine		981	3816		ok
+11a8d078cc858da6	main-main	2	1	Vulture		878	5371		ok
+11a8d078cc858da6	nat-nat	2	1	Vulture		595	3769		ok
+11a8d078cc858da6	main-main	2	1	Siege Tank		1439	5392		ok
+11a8d078cc858da6	nat-nat	2	1	Siege Tank		970	3766		ok
+11a8d078cc858da6	main-main	2	1	Zealot		1395	5356		ok
+11a8d078cc858da6	nat-nat	2	1	Zealot		979	3803		ok
+11a8d078cc858da6	main-main	2	1	Dragoon		1100	5393		ok
+11a8d078cc858da6	nat-nat	2	1	Dragoon		765	3764		ok
+11a8d078cc858da6	main-main	2	1	Zergling		1055	5407		ok
+11a8d078cc858da6	nat-nat	2	1	Zergling		731	3814		ok
+11a8d078cc858da6	main-main	2	1	Hydralisk		1526	5396		ok
+11a8d078cc858da6	nat-nat	2	1	Hydralisk		1069	3808		ok
+11a8d078cc858da6	main-main	2	1	Overlord	3796	4133	3435		ok
+11a8d078cc858da6	nat-nat	2	1	Overlord		4171	3467		ok
+11a8d078cc858da6	main-main	2	3	SCV	950	992	4730		ok
+11a8d078cc858da6	main-main	2	3	Drone	941	983	4694		ok
+11a8d078cc858da6	main-main	2	3	Probe	940	991	4729		ok
+11a8d078cc858da6	main-main	2	3	Marine		1209	4694		ok
+11a8d078cc858da6	nat-nat	2	3	Marine		820	3200		ok
+11a8d078cc858da6	main-main	2	3	Vulture		811	4869		ok
+11a8d078cc858da6	nat-nat	2	3	Vulture		519	3237		ok
+11a8d078cc858da6	main-main	2	3	Siege Tank		1289	4813		ok
+11a8d078cc858da6	nat-nat	2	3	Siege Tank		834	3229		ok
+11a8d078cc858da6	main-main	2	3	Zealot		1206	4675		ok
+11a8d078cc858da6	nat-nat	2	3	Zealot		823	3212		ok
+11a8d078cc858da6	main-main	2	3	Dragoon		986	4823		ok
+11a8d078cc858da6	nat-nat	2	3	Dragoon		645	3206		ok
+11a8d078cc858da6	main-main	2	3	Zergling		901	4694		ok
+11a8d078cc858da6	nat-nat	2	3	Zergling		608	3202		ok
+11a8d078cc858da6	main-main	2	3	Hydralisk		1316	4682		ok
+11a8d078cc858da6	nat-nat	2	3	Hydralisk		899	3217		ok
+11a8d078cc858da6	main-main	2	3	Overlord	3814	4112	3418		ok
+11a8d078cc858da6	nat-nat	2	3	Overlord		2035	1689		ok
+11a8d078cc858da6	main-main	2	4	SCV	1182	1260	6067		ok
+11a8d078cc858da6	main-main	2	4	Drone	1173	1250	6025		ok
+11a8d078cc858da6	main-main	2	4	Probe	1167	1259	6067		ok
+11a8d078cc858da6	main-main	2	4	Marine		1533	5940		ok
+11a8d078cc858da6	nat-nat	2	4	Marine		1082	4220		ok
+11a8d078cc858da6	main-main	2	4	Vulture		996	6117		ok
+11a8d078cc858da6	nat-nat	2	4	Vulture		662	4211		ok
+11a8d078cc858da6	main-main	2	4	Siege Tank		1602	6024		ok
+11a8d078cc858da6	nat-nat	2	4	Siege Tank		1091	4218		ok
+11a8d078cc858da6	main-main	2	4	Zealot		1539	5935		ok
+11a8d078cc858da6	nat-nat	2	4	Zealot		1082	4212		ok
+11a8d078cc858da6	main-main	2	4	Dragoon		1222	6013		ok
+11a8d078cc858da6	nat-nat	2	4	Dragoon		837	4177		ok
+11a8d078cc858da6	main-main	2	4	Zergling		1151	5982		ok
+11a8d078cc858da6	nat-nat	2	4	Zergling		796	4206		ok
+11a8d078cc858da6	main-main	2	4	Hydralisk		1685	6003		ok
+11a8d078cc858da6	nat-nat	2	4	Hydralisk		1168	4215		ok
+11a8d078cc858da6	main-main	2	4	Overlord	5528	5834	4863		ok
+11a8d078cc858da6	nat-nat	2	4	Overlord		4657	3886		ok
+11a8d078cc858da6	main-nat	3	3	SCV	159	230	1031		ok
+11a8d078cc858da6	main-nat	3	3	Drone	142	213	959		ok
+11a8d078cc858da6	main-nat	3	3	Probe	153	225	1013		ok
+11a8d078cc858da6	main-main	3	1	SCV	1213	1260	5973		ok
+11a8d078cc858da6	main-main	3	1	Drone	1196	1243	5902		ok
+11a8d078cc858da6	main-main	3	1	Probe	1199	1255	5956		ok
+11a8d078cc858da6	main-main	3	1	Marine		1510	5825	centre	ok
+11a8d078cc858da6	nat-nat	3	1	Marine		1087	4244		ok
+11a8d078cc858da6	main-main	3	1	Vulture		968	5974		ok
+11a8d078cc858da6	nat-nat	3	1	Vulture		669	4257		ok
+11a8d078cc858da6	main-main	3	1	Siege Tank		1551	5864		ok
+11a8d078cc858da6	nat-nat	3	1	Siege Tank		1093	4249		ok
+11a8d078cc858da6	main-main	3	1	Zealot		1533	5875	centre	ok
+11a8d078cc858da6	nat-nat	3	1	Zealot		1088	4245		ok
+11a8d078cc858da6	main-main	3	1	Dragoon		1166	5779		ok
+11a8d078cc858da6	nat-nat	3	1	Dragoon		868	4301		ok
+11a8d078cc858da6	main-main	3	1	Zergling		1099	5711		ok
+11a8d078cc858da6	nat-nat	3	1	Zergling		816	4254		ok
+11a8d078cc858da6	main-main	3	1	Hydralisk		1664	5881	centre	ok
+11a8d078cc858da6	nat-nat	3	1	Hydralisk		1185	4246		ok
+11a8d078cc858da6	main-main	3	1	Overlord	5533	5845	4856		ok
+11a8d078cc858da6	nat-nat	3	1	Overlord		4661	3882		ok
+11a8d078cc858da6	main-main	3	2	SCV	955	999	4711		ok
+11a8d078cc858da6	main-main	3	2	Drone	938	983	4645		ok
+11a8d078cc858da6	main-main	3	2	Probe	943	994	4693		ok
+11a8d078cc858da6	main-main	3	2	Marine		1222	4695		ok
+11a8d078cc858da6	nat-nat	3	2	Marine		856	3316		ok
+11a8d078cc858da6	main-main	3	2	Vulture		786	4757		ok
+11a8d078cc858da6	nat-nat	3	2	Vulture		537	3374		ok
+11a8d078cc858da6	main-main	3	2	Siege Tank		1259	4736		ok
+11a8d078cc858da6	nat-nat	3	2	Siege Tank		887	3375		ok
+11a8d078cc858da6	main-main	3	2	Zealot		1258	4798		ok
+11a8d078cc858da6	nat-nat	3	2	Zealot		858	3324		ok
+11a8d078cc858da6	main-main	3	2	Dragoon		974	4764		ok
+11a8d078cc858da6	nat-nat	3	2	Dragoon		698	3408		ok
+11a8d078cc858da6	main-main	3	2	Zergling		916	4712		ok
+11a8d078cc858da6	nat-nat	3	2	Zergling		619	3252		ok
+11a8d078cc858da6	main-main	3	2	Hydralisk		1350	4748		ok
+11a8d078cc858da6	nat-nat	3	2	Hydralisk		935	3323		ok
+11a8d078cc858da6	main-main	3	2	Overlord	3774	4111	3417		ok
+11a8d078cc858da6	nat-nat	3	2	Overlord		2034	1689		ok
+11a8d078cc858da6	main-main	3	4	SCV	1090	1168	5563		ok
+11a8d078cc858da6	main-main	3	4	Drone	1046	1123	5409		ok
+11a8d078cc858da6	main-main	3	4	Probe	1075	1167	5563		ok
+11a8d078cc858da6	main-main	3	4	Marine		1379	5340		ok
+11a8d078cc858da6	nat-nat	3	4	Marine		941	3681		ok
+11a8d078cc858da6	main-main	3	4	Vulture		923	5627		ok
+11a8d078cc858da6	nat-nat	3	4	Vulture		583	3686		ok
+11a8d078cc858da6	main-main	3	4	Siege Tank		1444	5450		ok
+11a8d078cc858da6	nat-nat	3	4	Siege Tank		942	3682		ok
+11a8d078cc858da6	main-main	3	4	Zealot		1394	5377		ok
+11a8d078cc858da6	nat-nat	3	4	Zealot		940	3681		ok
+11a8d078cc858da6	main-main	3	4	Dragoon		1097	5351		ok
+11a8d078cc858da6	nat-nat	3	4	Dragoon		753	3683		ok
+11a8d078cc858da6	main-main	3	4	Zergling		1025	5333		ok
+11a8d078cc858da6	nat-nat	3	4	Zergling		696	3679		ok
+11a8d078cc858da6	main-main	3	4	Hydralisk		1545	5451		ok
+11a8d078cc858da6	nat-nat	3	4	Hydralisk		1027	3683		ok
+11a8d078cc858da6	main-main	3	4	Overlord	3796	4133	3435		ok
+11a8d078cc858da6	nat-nat	3	4	Overlord		4171	3467		ok
+11a8d078cc858da6	main-nat	4	4	SCV	151	197	894		ok
+11a8d078cc858da6	main-nat	4	4	Drone	142	188	849		ok
+11a8d078cc858da6	main-nat	4	4	Probe	143	197	894		ok
+11a8d078cc858da6	main-main	4	1	SCV	975	1022	4829		ok
+11a8d078cc858da6	main-main	4	1	Drone	966	1013	4784		ok
+11a8d078cc858da6	main-main	4	1	Probe	966	1022	4829		ok
+11a8d078cc858da6	main-main	4	1	Marine		1266	4849		ok
+11a8d078cc858da6	nat-nat	4	1	Marine		836	3245		ok
+11a8d078cc858da6	main-main	4	1	Vulture		819	4949		ok
+11a8d078cc858da6	nat-nat	4	1	Vulture		523	3289		ok
+11a8d078cc858da6	main-main	4	1	Siege Tank		1313	4909		ok
+11a8d078cc858da6	nat-nat	4	1	Siege Tank		858	3284		ok
+11a8d078cc858da6	main-main	4	1	Zealot		1260	4814		ok
+11a8d078cc858da6	nat-nat	4	1	Zealot		841	3266		ok
+11a8d078cc858da6	main-main	4	1	Dragoon		996	4840		ok
+11a8d078cc858da6	nat-nat	4	1	Dragoon		668	3256		ok
+11a8d078cc858da6	main-main	4	1	Zergling		924	4758		ok
+11a8d078cc858da6	nat-nat	4	1	Zergling		634	3271		ok
+11a8d078cc858da6	main-main	4	1	Hydralisk		1399	4864		ok
+11a8d078cc858da6	nat-nat	4	1	Hydralisk		914	3250		ok
+11a8d078cc858da6	main-main	4	1	Overlord	3774	4111	3417		ok
+11a8d078cc858da6	nat-nat	4	1	Overlord		2034	1689		ok
+11a8d078cc858da6	main-main	4	2	SCV	1162	1206	5705		ok
+11a8d078cc858da6	main-main	4	2	Drone	1155	1200	5673		ok
+11a8d078cc858da6	main-main	4	2	Probe	1155	1206	5705		ok
+11a8d078cc858da6	main-main	4	2	Marine		1507	5795		ok
+11a8d078cc858da6	nat-nat	4	2	Marine		1110	4315		ok
+11a8d078cc858da6	main-main	4	2	Vulture		974	5882		ok
+11a8d078cc858da6	nat-nat	4	2	Vulture		664	4226		ok
+11a8d078cc858da6	main-main	4	2	Siege Tank		1536	5795		ok
+11a8d078cc858da6	nat-nat	4	2	Siege Tank		1096	4228		ok
+11a8d078cc858da6	main-main	4	2	Zealot		1548	5848	centre	ok
+11a8d078cc858da6	nat-nat	4	2	Zealot		1111	4305		ok
+11a8d078cc858da6	main-main	4	2	Dragoon		1174	5762		ok
+11a8d078cc858da6	nat-nat	4	2	Dragoon		864	4225		ok
+11a8d078cc858da6	main-main	4	2	Zergling		1112	5790	centre	ok
+11a8d078cc858da6	nat-nat	4	2	Zergling		817	4314		ok
+11a8d078cc858da6	main-main	4	2	Hydralisk		1665	5781		ok
+11a8d078cc858da6	nat-nat	4	2	Hydralisk		1223	4311		ok
+11a8d078cc858da6	main-main	4	2	Overlord	5559	5868	4859		ok
+11a8d078cc858da6	nat-nat	4	2	Overlord		4680	3881		ok
+11a8d078cc858da6	main-main	4	3	SCV	1040	1082	5207		ok
+11a8d078cc858da6	main-main	4	3	Drone	1042	1084	5196		ok
+11a8d078cc858da6	main-main	4	3	Probe	1031	1082	5207		ok
+11a8d078cc858da6	main-main	4	3	Marine		1345	5197		ok
+11a8d078cc858da6	nat-nat	4	3	Marine		923	3621		ok
+11a8d078cc858da6	main-main	4	3	Vulture		908	5596	naturals	ok
+11a8d078cc858da6	nat-nat	4	3	Vulture		575	3624		ok
+11a8d078cc858da6	main-main	4	3	Siege Tank		1439	5384		ok
+11a8d078cc858da6	nat-nat	4	3	Siege Tank		930	3626		ok
+11a8d078cc858da6	main-main	4	3	Zealot		1380	5279		ok
+11a8d078cc858da6	nat-nat	4	3	Zealot		924	3626		ok
+11a8d078cc858da6	main-main	4	3	Dragoon		1098	5309		ok
+11a8d078cc858da6	nat-nat	4	3	Dragoon		740	3620		ok
+11a8d078cc858da6	main-main	4	3	Zergling		1006	5215		ok
+11a8d078cc858da6	nat-nat	4	3	Zergling		685	3625		ok
+11a8d078cc858da6	main-main	4	3	Hydralisk		1525	5297		ok
+11a8d078cc858da6	nat-nat	4	3	Hydralisk		1012	3622		ok
+11a8d078cc858da6	main-main	4	3	Overlord	3793	4130	3433		ok
+11a8d078cc858da6	nat-nat	4	3	Overlord		4168	3464		ok

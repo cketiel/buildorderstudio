@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/replay", "crates/support", "crates/buildorder", "crates/buildorder-store", "crates/sc-data", "crates/engine", "app"]
+members = ["crates/replay", "crates/support", "crates/buildorder", "crates/buildorder-store", "crates/sc-data", "crates/engine", "crates/maps", "app"]
 
 [workspace.package]
 version = "0.4.0"

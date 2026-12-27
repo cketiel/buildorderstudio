@@ -332,6 +332,7 @@ buildorderstudio/
 │  ├─ buildorder/        Archivos de build order, estudios, propuestas, recálculo de tiempos y análisis de replays
 │  ├─ buildorder-store/  Build orders en disco: bases de datos, carpetas de estudios, identificación de replays
 │  ├─ engine/            Simulador del juego
+│  ├─ maps/              Mapas de ladder: cómo reconocerlos y los tiempos de viaje medidos en ellos
 │  ├─ sc-data/           Lector de los archivos del propio juego, para las herramientas de desarrollo
 │  └─ support/           Utilidades: zip, SHA-256, JSON, fusión de texto, plantillas de mensajes
 ├─ app/               Aplicación de Windows: Win32 + Direct2D + DirectWrite
@@ -416,6 +417,8 @@ cargo test --workspace
 - [x] Propuestas a la base oficial como pull requests de GitHub, iniciando sesión desde la app
 - [x] Propuestas con clave para quien no tiene cuenta de GitHub (servicio de claves en `worker/`)
 - [x] Mapas, controles, exploración, partidas profesionales y créditos en el panel del editor
+- [x] Tiempos de viaje en los mapas de ladder de la temporada: de main a main, de natural a natural y de main a natural, por unidad (`--map-times`, ver [MAPS.md](docs/MAPS.md))
+- [ ] Analizador dibujado sobre el mapa: el minimapa con las rutas, el build order sobre un mapa elegido
 - [x] Editar el árbol de variantes desde el menú Edición: añadir, mover el punto de salida, promover, borrar
 - [x] Editar los pasos de una variante en su propia columna
 - [x] Cambiar un id en todas partes desde el panel del editor
@@ -445,6 +448,7 @@ mantenedores. Los mantenedores lo importan con `--import-proposal`, cambian un i
 `--rename-id` y ven la ayuda que falta con `--missing-help`. `--identify <carpeta> --db <raíz>` dice qué
 build order y qué línea siguió cada jugador de una carpeta de replays (`--csv` para una hoja de cálculo), y
 `--suggest <carpeta> --db <raíz> --build <id>` propone correcciones a una línea respaldadas por esos replays.
+`--map-times <archivo.rep>` muestra los tiempos de viaje medidos en el mapa en que se jugó un replay.
 
 ## Agradecimientos
 

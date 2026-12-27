@@ -317,6 +317,7 @@ buildorderstudio/
 │  ├─ buildorder/        Build order files, studies, proposals, retiming and replay analysis
 │  ├─ buildorder-store/  Build orders on disk: databases, study folders, replay identification
 │  ├─ engine/            Game simulator
+│  ├─ maps/              Ladder maps: recognising them and the travel times measured on them
 │  ├─ sc-data/           Reader of the game's own files, for the development tools
 │  └─ support/           Utilities: zip, SHA-256, JSON, text merge, message templates
 ├─ app/               Windows application: Win32 + Direct2D + DirectWrite
@@ -400,6 +401,8 @@ cargo test --workspace
 - [x] Help pages opened from the Database menu
 - [x] Help tab with preview in the editor panel
 - [x] Maps, checkpoints, scouting, professional games and credits in the editor panel
+- [x] Travel times of the season's ladder maps: main to main, natural to natural and main to natural, by unit (`--map-times`, see [MAPS.md](docs/MAPS.md))
+- [ ] Map analyzer drawn on the map: the minimap with the routes, the build order on a chosen map
 - [x] Editing the variation tree from the Edit menu: add, move the branch point, promote, delete
 - [x] Editing the steps of a variation in its own column
 - [x] Changing an id everywhere from the editor panel
@@ -429,6 +432,7 @@ maintainers. Maintainers import it with `--import-proposal`, change an id everyw
 `--rename-id` and list missing help with `--missing-help`. `--identify <folder> --db <root>` tells which
 build order and line each player of a folder of replays followed (`--csv` for a spreadsheet), and
 `--suggest <folder> --db <root> --build <id>` lists corrections to a line backed by those replays.
+`--map-times <file.rep>` shows the travel times measured on the map a replay was played on.
 
 ## Acknowledgements
 

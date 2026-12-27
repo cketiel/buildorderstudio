@@ -38,6 +38,8 @@ $RECYCLE.BIN/
 *.log
 *.tmp
 *.tsv
+# The measured travel times are source: the maps crate embeds them
+!/crates/maps/data/*.tsv
 
 # Research notes and reports (kept locally, not published)
 /research_notes/

@@ -9,6 +9,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Travel times of the season's ladder maps (Aiolos, Attitude, Backrooms, Colorless Fate, Fighting Spirit, KnockOut,
+  Octagon, Odyssey:RE, Radeon): main to main, natural to natural and main to natural, for workers, the common early
+  units and the Overlord, with the moment a scout sees the enemy main. A replay finds its map by the map's terrain.
+  `buildorderstudio --map-times <file.rep>` shows them; [docs/MAPS.md](docs/MAPS.md) explains how they were
+  measured and checked. New crate: `maps`.
 - [docs/RUST-GUIDE.md](docs/RUST-GUIDE.md): the rules of architecture, naming, types, errors, documentation, tests
   and lints the code follows.
 

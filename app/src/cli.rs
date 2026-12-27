@@ -1,6 +1,6 @@
 //! Command-line tools: each runs without opening a window and returns the
 //! process exit code. They are thin wrappers over the `buildorder`,
-//! `buildorder-store` crates.
+//! `buildorder-store` and `maps` crates.
 //!
 //! | Option | Does |
 //! | --- | --- |
@@ -10,6 +10,7 @@
 //! | `--rename-id` | Changes a build order id everywhere in a database clone |
 //! | `--missing-help` | Lists the help pages missing per language |
 //! | `--export-proposal`, `--import-proposal` | Proposal files (`.bop`) |
+//! | `--map-times <file.rep>` | Travel times measured on a replay's map (`--list`: the known maps) |
 
 use std::path::Path;
 
@@ -28,6 +29,7 @@ pub(crate) fn run(args: &[String]) -> Option<i32> {
         "--missing-help" => missing_help(rest),
         "--export-proposal" => export_proposal(rest),
         "--import-proposal" => import_proposal(rest),
+        "--map-times" => map_times(rest),
         _ => return None,
     })
 }
@@ -239,4 +241,75 @@ fn import_proposal(args: &[String]) -> i32 {
 
 fn flag(args: &[String], name: &str) -> Option<String> {
     args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned()
+}
+
+/// `--map-times <file.rep>`: the travel times measured on the map of a replay, or `--map-times --list`:
+/// the maps that have them. Exit code 1 when the map is not in the table.
+fn map_times(args: &[String]) -> i32 {
+    use maps::{Outcome, Route, Table, Waypoints};
+    let table = Table::builtin();
+    let Some(path) = args.first() else {
+        eprintln!("usage: --map-times <file.rep> | --map-times --list");
+        return 2;
+    };
+    if path == "--list" {
+        for map in table.maps() {
+            println!("{}\t{}\t{}", map.id, map.title, map.aka);
+        }
+        return 0;
+    }
+    let sections = match std::fs::read(path)
+        .map_err(|e| e.to_string())
+        .and_then(|d| replay::container::read_sections(&d).map_err(|e| e.to_string()))
+    {
+        Ok(sections) => sections,
+        Err(e) => {
+            eprintln!("{path}: {e}");
+            return 1;
+        }
+    };
+    let id = maps::MapId::of_chk(&sections.map);
+    let Some(map) = table.map(id) else {
+        println!("{path}: no times measured for this map ({id})");
+        return 1;
+    };
+    let aka = if map.aka.is_empty() { String::new() } else { format!(" ({})", map.aka) };
+    println!("{}{aka}, {}x{} tiles, map {id}", map.title, map.width, map.height);
+    for base in &map.bases {
+        let confirmed = if base.natural_confirmed { "taken there in replays" } else { "not confirmed" };
+        println!(
+            "  base {} at {} o'clock: main {},{}, natural {},{} ({confirmed})",
+            base.number, base.clock, base.main.x, base.main.y, base.natural.x, base.natural.y
+        );
+    }
+    let clock_of = |number: u8| map.bases.iter().find(|b| b.number == number).map_or(0, |b| b.clock);
+    let time = |frames: Option<u32>| frames.map_or_else(|| "-".to_string(), |f| format!("{} ({f})", bo::clock(f)));
+    for (route, title) in [
+        (Route::MainToMain, "Main to main"),
+        (Route::NaturalToNatural, "Natural to natural"),
+        (Route::MainToOwnNatural, "Main to its natural"),
+    ] {
+        println!("\n{title}\nfrom\tto\tunit\tsees\tarrives\tpixels\tsent");
+        for travel in table.travels(id).filter(|t| t.route == route) {
+            let (length, note) = match travel.outcome {
+                Outcome::Arrived { length, .. } => (length.to_string(), ""),
+                Outcome::Unreliable => ("-".to_string(), "\tnot reliable: the simulation wandered"),
+                Outcome::Unreached => ("-".to_string(), "\tnever arrived: to be checked in the game"),
+            };
+            let via = match travel.via {
+                Waypoints::None => "one click",
+                Waypoints::Naturals => "through the naturals",
+                Waypoints::Centre => "through the centre",
+            };
+            println!(
+                "{}\t{}\t{}\t{}\t{}\t{length}\t{via}{note}",
+                clock_of(travel.from),
+                clock_of(travel.to),
+                replay::data::unit(travel.unit).map_or("?", |d| d.name),
+                time(travel.seen()),
+                time(travel.arrived())
+            );
+        }
+    }
+    0
 }

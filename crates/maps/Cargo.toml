@@ -1,0 +1,16 @@
+[package]
+name = "maps"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Ladder maps the program knows: how to recognise them and the travel times measured on them"
+publish = false
+
+[dependencies]
+replay = { path = "../replay" }
+support = { path = "../support" }
+
+[lints]
+workspace = true

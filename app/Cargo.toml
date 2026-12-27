@@ -12,6 +12,7 @@ publish = false
 replay = { path = "../crates/replay" }
 buildorder = { path = "../crates/buildorder" }
 buildorder-store = { path = "../crates/buildorder-store" }
+maps = { path = "../crates/maps" }
 support = { path = "../crates/support" }
 # Decompresses the icon atlas (already a replay dependency).
 miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }

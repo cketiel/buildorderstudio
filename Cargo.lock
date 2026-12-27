@@ -37,6 +37,7 @@ version = "0.4.0"
 dependencies = [
  "buildorder",
  "buildorder-store",
+ "maps",
  "miniz_oxide",
  "replay",
  "support",
@@ -58,6 +59,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "46695dd0a1b7a2a6c3e0800604bd9738c2699682b9fc325d4886b6c1a78025ac"
 dependencies = [
  "arraydeque",
+]
+
+[[package]]
+name = "maps"
+version = "0.4.0"
+dependencies = [
+ "replay",
+ "support",
 ]
 
 [[package]]

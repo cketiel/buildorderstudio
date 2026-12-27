@@ -23,6 +23,7 @@ buildorderstudio/
 │   ├── buildorder/       Build order domain: .bo files, studies, proposals, analysis (no disk access)
 │   ├── buildorder-store/ Build orders on disk: databases, study folders, identification, maintainer tools
 │   ├── engine/           Game simulator: a replay's build order frame by frame
+│   ├── maps/             Ladder maps: their fingerprint, bases and measured travel times (data/*.tsv)
 │   ├── sc-data/          Reader of StarCraft's own game files (CASC, DAT, TBL, iscript)
 │   └── support/          Self-contained utilities: zip, SHA-256, JSON, text merge, templates
 ├── app/                  The Windows application
@@ -47,10 +48,11 @@ Dependencies point one way only; there are no cycles:
 
 | Crate | Depends on |
 | --- | --- |
-| `app` | `buildorder-store`, `buildorder`, `replay`, `support` |
+| `app` | `buildorder-store`, `buildorder`, `maps`, `replay`, `support` |
 | `buildorder-store` | `buildorder`, `replay`, `support` |
 | `buildorder` | `replay`, `support` |
 | `engine` | `replay` |
+| `maps` | `replay`, `support` |
 | `replay`, `sc-data`, `support` | no crate of the workspace |
 
 ### Invariants
@@ -61,6 +63,8 @@ These are the rules the code keeps; they are hard to see by reading it, so they 
 - `buildorder` reads and writes text, never the disk: everything it does is tested without files.
 - `buildorder-store` is the only crate that walks folders of build orders.
 - `engine` and `sc-data` know nothing about the application.
+- `maps` simulates nothing: it reads the measured tables it ships with, and recognises a map by its terrain,
+  never by its name.
 - `support` knows nothing about StarCraft or Windows.
 - `app` is the only crate that depends on the `windows` crate, and inside it only `platform/` and a few
   drawing and menu modules call Win32 directly.
@@ -182,6 +186,18 @@ specified in [docs/engine](engine/README.md).
 | `rng.rs` | The game's random number generator. |
 | `build_order.rs` | The simulated build order, in the types the application shows. |
 
+## `crates/maps`: ladder maps
+
+The ladder maps the program knows, recognised by the fingerprint of their terrain, with their bases and the
+travel times measured on them beforehand ([MAPS.md](MAPS.md)). The data is three tab-separated tables in
+`data/`, embedded in the program and read once.
+
+| Module | Responsibility |
+| --- | --- |
+| `fingerprint.rs` | `MapId`: the SHA-256 of a `CHK`'s `DIM `, `ERA `, `MTXM` and `UNIT` sections, first 16 hexadecimal digits. |
+| `table.rs` | `Table`: the known maps, their bases (clock position, main, natural) and the trips, with lookups by map, route, bases and unit. |
+| `table/parse.rs` | Reading the tables, with the file, line and reason of the first error. |
+
 ## `crates/sc-data`: the game's files
 
 Reads StarCraft's own files from the user's installation, to generate and check our tables. It is used by
@@ -216,7 +232,7 @@ about StarCraft or Windows.
 | --- | --- |
 | `main.rs` | Entry point: command-line tools, language, window, graphics, message loop. |
 | `app.rs`, `app/` | Application state (`App`): commands (`commands`), opening and saving files (`files`), mouse and keyboard (`input`) and drawing a frame (`render`). |
-| `cli.rs` | Command-line tools that run without a window (`--retime`, `--identify`, `--suggest`, `--rename-id`, `--missing-help`, `--export-proposal`, `--import-proposal`). |
+| `cli.rs` | Command-line tools that run without a window (`--retime`, `--identify`, `--suggest`, `--rename-id`, `--missing-help`, `--export-proposal`, `--import-proposal`, `--map-times`). |
 | `settings.rs` | Settings kept between sessions (`%APPDATA%\Build Order Studio\settings.ini`) and the folders used, found through `SHGetKnownFolderPath`. |
 | `strings.rs` | The text API the interface uses (see [Languages](#languages)). |
 | `bench.rs` | The rendering benchmark mode (`--bench`). |

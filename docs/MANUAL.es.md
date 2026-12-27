@@ -200,6 +200,8 @@ dice.
 4. Elige **dónde**: en tu PC, en una carpeta del estudio abierto o en tu base de datos.
 5. Escribe el nombre y pulsa **Guardar**.
 
+Si fue un 1v1 en un mapa de la temporada, cada edificio guarda también su lugar (main, natural...).
+
 El archivo nace **fiel al replay**: guarda las órdenes tal como ocurrieron. En cuanto lo cambias pasa a
 **editado**, y un build order escrito a mano es **escrito paso a paso**. El origen se ve en la cabecera.
 
@@ -224,7 +226,7 @@ pestaña Pasos o **Edición → Añadir oponente**. Elige nombre, raza y color, 
 
 ## 6. El editor
 
-El editor aparece a la derecha cuando el documento es un `.bo`. Tiene tres pestañas.
+El editor aparece a la derecha cuando el documento es un `.bo`. Tiene cuatro pestañas.
 
 ### Pestaña Pasos
 
@@ -247,6 +249,7 @@ Haz clic en un jugador para editar sus pasos.
 | **Frame** | El valor exacto detrás del tiempo. Al cambiarlo cambia el momento. |
 | **Suministro** | El suministro en ese paso. |
 | **Nota** | Un texto libre: lo que el jugador debe saber en ese paso. |
+| **Lugar** | Solo en un edificio: main, natural, centro del mapa, natural rival o main rival. Lo usa la pestaña Mapa. |
 
 **Borrar** (`Supr`) quita el paso y **Duplicar** lo repite. `Esc` quita la selección.
 
@@ -287,6 +290,22 @@ Al pasar el ratón, el recuadro de abajo explica por qué y cuánto tarda. Un cl
 
 **Recalcular tiempos** (**Edición → Recalcular tiempos**) vuelve a calcular el momento de cada paso con
 las reglas de producción del juego: trabajadores, colas y desplazamientos.
+
+### Pestaña Mapa
+
+Muestra el build order sobre un mapa de la temporada. Elige el **Mapa** y dónde empezáis **Tú** y el **Rival**,
+según el reloj; si eliges la base del otro, se intercambian. Empieza en el mapa que nombra el build order, si es
+uno de ellos.
+
+- **Sobre el mapa**: tú en tu color, el rival en rojo y los edificios puestos fuera de tu main. La línea
+  continua es el orden más rápido para buscar al rival y la discontinua, el camino directo.
+- **Exploración**: cuándo ve cada base cada explorador, contando desde su paso de exploración.
+- **Primeras unidades en la main rival**: cuándo está lista la primera unidad de cada tipo y cuándo puede llegar,
+  si sale de su main enseguida y sin mejoras de velocidad.
+- **Edificios por lugar**, y cuántos no lo tienen: se elige en la pestaña Pasos.
+
+El terreno y las líneas están registrados en Fighting Spirit, KnockOut, Octagon y Radeon; los demás mapas
+muestran sus bases y sus tiempos. Lo que elijas no cambia nada en el archivo.
 
 ### Pestaña Propiedades
 

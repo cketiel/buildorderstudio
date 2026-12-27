@@ -7,6 +7,7 @@ use std::time::Instant;
 use windows::Win32::UI::WindowsAndMessaging::SetWindowTextW;
 use windows::core::HSTRING;
 
+use crate::document::places;
 use crate::platform::launch;
 use crate::settings::{self, Panel};
 use crate::strings as s;
@@ -270,7 +271,11 @@ impl App {
         let Some(d) = self.doc() else { return };
         let file = match &d.file {
             Some(f) => f.clone(),
-            None if player < d.bo.players.len() => BoFile::from_replay(&d.bo, player, &d.file_name),
+            None if player < d.bo.players.len() => {
+                let mut file = BoFile::from_replay(&d.bo, player, &d.file_name);
+                places::fill(&mut file, &d.bo, player, d.map.as_ref());
+                file
+            }
             None => return,
         };
         let name = path.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned());

@@ -1,18 +1,19 @@
-//! The minimap of a replay's panel: the map from above, where each player started and the ways of the scouts.
+//! The minimap: the map from above, where each player starts, the ways of the scouts and, for a build order
+//! on a chosen map, its buildings.
 
 use std::rc::Rc;
 
 use maps::{Game, Terrain};
-use replay::build_order::BuildOrder;
+use replay::build_order::{BuildOrder, Item};
 use replay::container::Sections;
 use replay::data;
 use replay::header::Race;
 use replay::position::{Position, TILE_SIZE};
 use windows::Win32::Graphics::Direct2D::Common::D2D_RECT_F;
 
-use crate::platform::gfx::{Painter, rgba};
+use crate::platform::gfx::{Painter, rect, rgba};
 use crate::strings as s;
-use crate::ui::theme::{BORDER, SHADOW, WHITE};
+use crate::ui::theme::{BG, BORDER, SHADOW, WHITE};
 use crate::ui::view::pcolor;
 
 /// Largest height of the picture, in pixels.
@@ -25,11 +26,14 @@ const DASH: f32 = 5.0;
 const GAP: f32 = 4.0;
 /// Radius of a start location.
 const START_RADIUS: f32 = 4.5;
+/// Side of a building's icon, and how many a place shows.
+const ICON: f32 = 20.0;
+const MAX_ICONS: usize = 4;
 
 /// The map of a replay and where its players started, read once when the replay is opened.
 #[derive(Debug)]
 pub(crate) struct Overview {
-    terrain: Terrain,
+    terrain: Rc<Terrain>,
     starts: Vec<PlayerStart>,
 }
 
@@ -55,37 +59,45 @@ impl Overview {
                 Some(PlayerStart { slot_index: player.slot_index, position: terrain.start_near(scouting.base()?)? })
             })
             .collect();
-        Some(Self { terrain, starts })
+        Some(Self { terrain: Rc::new(terrain), starts })
     }
 }
 
 /// What the minimap shows, in the colours of the players.
 pub(crate) struct Minimap {
-    overview: Rc<Overview>,
+    terrain: Rc<Terrain>,
     starts: Vec<Marker>,
     ways: Vec<Way>,
+    buildings: Vec<BuildingGroup>,
     /// Text under the picture.
     pub caption: Option<&'static str>,
 }
 
 /// A start location with its player's colour.
-struct Marker {
-    at: Position,
-    color: u32,
+pub(super) struct Marker {
+    pub at: Position,
+    pub color: u32,
+}
+
+/// The buildings of a place, one of each kind.
+pub(super) struct BuildingGroup {
+    pub at: Position,
+    pub items: Vec<Item>,
+    pub color: u32,
 }
 
 /// A way over the map.
 #[derive(Debug, PartialEq, Eq)]
-struct Way {
-    points: Vec<Position>,
-    color: u32,
+pub(super) struct Way {
+    pub points: Vec<Position>,
+    pub color: u32,
     /// The straight trip, and not the one the scout made.
-    dashed: bool,
+    pub dashed: bool,
 }
 
 impl Minimap {
     /// The minimap of a replay; `game` is the replay on its map when the map is in the table.
-    pub(crate) fn new(overview: Rc<Overview>, game: Option<&Game<'_>>, bo: &BuildOrder) -> Self {
+    pub(crate) fn new(overview: &Overview, game: Option<&Game<'_>>, bo: &BuildOrder) -> Self {
         let starts = (0..bo.players.len())
             .filter_map(|i| {
                 let slot = bo.players[i].player.slot_index;
@@ -100,20 +112,41 @@ impl Minimap {
             Some(g) if !has_ways(g) => Some(t.map_no_ways),
             _ => None,
         };
-        Self { overview, starts, ways, caption }
+        Self { terrain: Rc::clone(&overview.terrain), starts, ways, buildings: Vec::new(), caption }
+    }
+
+    /// The minimap of a map of the table, with no replay.
+    pub(super) fn on_known_map(
+        terrain: Rc<Terrain>,
+        starts: Vec<Marker>,
+        ways: Vec<Way>,
+        buildings: Vec<BuildingGroup>,
+        caption: Option<&'static str>,
+    ) -> Self {
+        Self { terrain, starts, ways, buildings, caption }
+    }
+
+    /// Whether a straight way is drawn next to the scout's.
+    #[cfg(test)]
+    pub(super) fn has_dashes(&self) -> bool {
+        self.ways.iter().any(|w| w.dashed)
     }
 
     /// The size of the picture in a panel of this width.
     pub(super) fn size(&self, width: f32) -> (f32, f32) {
-        let (columns, rows) = (f32::from(self.overview.terrain.width()), f32::from(self.overview.terrain.height()));
+        let (columns, rows) = (f32::from(self.terrain.width()), f32::from(self.terrain.height()));
         let scale = (width / columns).min(MAX_HEIGHT / rows);
         (columns * scale, rows * scale)
     }
 
     /// Draws the minimap in `r`.
     pub(super) fn paint(&self, p: &Painter<'_>, r: D2D_RECT_F) {
-        let terrain = &self.overview.terrain;
-        p.terrain(terrain, r);
+        let terrain = &self.terrain;
+        if terrain.pixels().is_empty() {
+            p.fill(r, rgba(BG, 1.0));
+        } else {
+            p.terrain(terrain, r);
+        }
         p.stroke_round(r, 0.0, rgba(BORDER, 1.0), 1.0);
         let scale = (r.right - r.left) / (f32::from(terrain.width()) * TILE_SIZE as f32);
         let place = |at: Position| Point { x: r.left + at.x as f32 * scale, y: r.top + at.y as f32 * scale };
@@ -136,6 +169,21 @@ impl Minimap {
             let at = place(marker.at);
             p.circle(at.x, at.y, START_RADIUS + 1.5, rgba(SHADOW, 0.8));
             p.circle(at.x, at.y, START_RADIUS, rgba(marker.color, 1.0));
+        }
+        for group in &self.buildings {
+            let shown = &group.items[..group.items.len().min(MAX_ICONS)];
+            let half = ICON * shown.len() as f32 / 2.0;
+            let at = place(group.at);
+            // Whole inside the picture, however near its edge the place is.
+            let x = at.x.clamp(r.left + half + 2.0, (r.right - half - 2.0).max(r.left + half + 2.0)) - half;
+            let y = at.y.clamp(r.top + ICON / 2.0 + 2.0, r.bottom - ICON / 2.0 - 2.0) - ICON / 2.0;
+            let back = rect(x - 1.0, y - 1.0, x + half * 2.0 + 1.0, y + ICON + 1.0);
+            p.fill_round(back, 3.0, rgba(BG, 0.8));
+            p.stroke_round(back, 3.0, rgba(lighter(group.color), 0.9), 1.0);
+            for (i, &item) in shown.iter().enumerate() {
+                let left = x + i as f32 * ICON;
+                crate::ui::view::item_image(p, item, rect(left + 1.0, y + 1.0, left + ICON - 1.0, y + ICON - 1.0), group.color, 1.0);
+            }
         }
     }
 }
@@ -182,7 +230,7 @@ fn lighter(color: u32) -> u32 {
 }
 
 /// Whether the ways of the map were recorded.
-fn has_ways(game: &Game<'_>) -> bool {
+pub(super) fn has_ways(game: &Game<'_>) -> bool {
     let bases = &game.map().bases;
     bases.iter().any(|a| bases.iter().any(|b| game.path(a.number, b.number, data::worker(Race::Terran)).is_some()))
 }
@@ -240,7 +288,7 @@ mod tests {
     fn minimap(data: &[u8]) -> Minimap {
         let sections = replay::container::read_sections(data).unwrap();
         let game = Game::from_sections(&sections, maps::Table::builtin()).unwrap();
-        Minimap::new(Rc::new(Overview::of_replay(&sections).unwrap()), game.as_ref(), &replay::parse(data).unwrap())
+        Minimap::new(&Overview::of_replay(&sections).unwrap(), game.as_ref(), &replay::parse(data).unwrap())
     }
 
     #[test]

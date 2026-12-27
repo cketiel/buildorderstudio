@@ -1,9 +1,10 @@
 //! Build orders saved from a replay.
 
-use replay::build_order::{BuildOrder, Item};
+use replay::build_order::{BuildOrder, Item, PlayerBuild};
 use replay::data;
+use replay::position::TilePosition;
 
-use super::{BoFile, Origin, Step, default_name};
+use super::{BoFile, Origin, Place, Step, default_name};
 
 impl BoFile {
     /// The build order of one player of a replay, faithful to it: every
@@ -44,9 +45,18 @@ impl BoFile {
                     status: e.status,
                     end_frame: e.end_frame,
                     anchor: None,
+                    place: None,
                 })
                 .collect(),
             ..Default::default()
+        }
+    }
+
+    /// Says where the buildings of steps just read from `player` went; `place_of` names the place of a tile,
+    /// if it has one.
+    pub fn set_places(&mut self, player: &PlayerBuild, place_of: impl Fn(TilePosition) -> Option<Place>) {
+        for (step, event) in self.steps.iter_mut().zip(&player.events) {
+            step.place = event.tile.and_then(&place_of);
         }
     }
 

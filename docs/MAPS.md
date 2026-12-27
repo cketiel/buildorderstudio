@@ -111,5 +111,8 @@ The colours of the minimap are not map data: `tile_colors.bin` holds the average
 game's eight tilesets, generated from the installation by `cargo run --release -p sc-data --example tile_colors`.
 With it, the terrain a replay carries can be drawn on any map.
 
+`pictures.bin` keeps the picture of the maps that have ways, one colour a tile, so that a build order can be
+shown on them without a replay. The other maps are drawn with their start locations only.
+
 When a new season comes, its maps are measured and their rows added; a map that leaves the ladder keeps its
 rows, since its replays still exist.

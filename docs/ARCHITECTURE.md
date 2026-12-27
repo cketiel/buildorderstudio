@@ -191,7 +191,7 @@ specified in [docs/engine](engine/README.md).
 
 The ladder maps the program knows, recognised by the fingerprint of their terrain, with their bases and the
 travel times measured on them beforehand ([MAPS.md](MAPS.md)). The data is four tab-separated tables and
-the colours of the game's tiles in `data/`, embedded in the program and read once.
+the colours of the game's tiles and pictures of some maps in `data/`, embedded in the program and read once.
 
 | Module | Responsibility |
 | --- | --- |
@@ -270,7 +270,7 @@ right, and a status bar.
 | `panels.rs` | The Study and Database panels: commands, clicks, keys, the search box, downloading the official database on a background thread, the suggestion form. |
 | `layout.rs`, `layout/` | Card positions in both orientations, computed once per change (replay, filters, zoom, size), never per frame (`build`). No drawing. |
 | `view.rs`, `view/` | Painting of the viewer, in its own coordinates: toolbar (`toolbar`), header (`header`), timeline (`timeline`), cards and tooltips (`cards`). |
-| `editor.rs`, `editor/` | The build order editor panel (Steps, Properties, Help): the text field drawn by the application (`field`), the database keys (`keys`), positions (`layout`), painting (`paint`) and the item palette. For a replay, the map section (`map_section`) and its minimap (`minimap`). |
+| `editor.rs`, `editor/` | The build order editor panel (Steps, Properties, Help): the text field drawn by the application (`field`), the database keys (`keys`), positions (`layout`), painting (`paint`) and the item palette. For a replay, the map section (`map_section`) and its minimap (`minimap`); for a build order, the Map tab (`plan`). |
 | `dialog.rs`, `dialog/` | Dialogs drawn in the middle of the window: saving a build order, the players of a new build order, how far to show (`layout`, `paint`). |
 | `print.rs` | The printable page of a build order or replay, opened in the browser. |
 | `theme.rs` | Colour palette. |

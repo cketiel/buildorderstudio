@@ -3,7 +3,7 @@
 //! One part a player: where it starts, the fastest order to look for the enemy, how its first scout did
 //! and how long an enemy scout takes to reach its main. For a 1v1, the attack times between the two.
 
-use maps::{Game, Outcome, Relation, Route, Side, Travel};
+use maps::{Game, KnownMap, Outcome, Relation, Route, Side, Travel};
 use replay::build_order::BuildOrder;
 use replay::data;
 use replay::header::Race;
@@ -37,8 +37,7 @@ pub(crate) fn lines(game: Option<&Game<'_>>, bo: &BuildOrder) -> Vec<MapLine> {
         return out;
     };
     let map = game.map();
-    let title = if map.aka.is_empty() { map.title.clone() } else { format!("{} ({})", map.title, map.aka) };
-    out.push(MapLine::new(title, MapLineKind::Title));
+    out.push(MapLine::new(map_title(map), MapLineKind::Title));
     let players: Vec<Player<'_>> = (0..bo.players.len())
         .filter_map(|i| {
             let side = game.side(bo.players[i].player.slot_index)?;
@@ -51,11 +50,7 @@ pub(crate) fn lines(game: Option<&Game<'_>>, bo: &BuildOrder) -> Vec<MapLine> {
     if let [a, b] = players.as_slice()
         && let Some(relation) = game.relation(a.base, b.base)
     {
-        out.push(MapLine::text(match relation {
-            Relation::Horizontal => t.map_horizontal,
-            Relation::Vertical => t.map_vertical,
-            Relation::Diagonal => t.map_diagonal,
-        }));
+        out.push(MapLine::text(relation_text(relation)));
     }
     // The enemy is known only in a 1v1.
     let enemy = |k: usize| if players.len() == 2 { players.get(1 - k) } else { None };
@@ -69,6 +64,21 @@ pub(crate) fn lines(game: Option<&Game<'_>>, bo: &BuildOrder) -> Vec<MapLine> {
         attack(&mut out, game, a, b);
     }
     out
+}
+
+/// A map's name, with the one players know it by.
+pub(super) fn map_title(map: &KnownMap) -> String {
+    if map.aka.is_empty() { map.title.clone() } else { format!("{} ({})", map.title, map.aka) }
+}
+
+/// How two start locations lie, in words.
+pub(super) fn relation_text(relation: Relation) -> &'static str {
+    let t = s::tr();
+    match relation {
+        Relation::Horizontal => t.map_horizontal,
+        Relation::Vertical => t.map_vertical,
+        Relation::Diagonal => t.map_diagonal,
+    }
 }
 
 /// How a player can find the enemy, and how its scout did.
@@ -169,7 +179,7 @@ fn time_or_why(trip: Option<&Travel>, frames: impl Fn(&Travel) -> Option<u32>) -
 }
 
 /// A base by its clock position, as players name it ("5 o'clock").
-fn clock(game: &Game<'_>, base: u8) -> String {
+pub(super) fn clock(game: &Game<'_>, base: u8) -> String {
     game.base(base).map_or_else(String::new, |b| clock_name(b.clock))
 }
 

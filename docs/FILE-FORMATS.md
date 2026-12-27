@@ -126,6 +126,14 @@ opponent-color = red
 - **Anchors**: a step written by hand can wait for something, written after its item:
   `@done(Spawning Pool)` (until it finishes), `@pct(50 Lair)` (until it is half done), `@gas(100)` and
   `@min(300)` (until the player holds that much). **Edit → Recalculate times** uses them.
+- **Places**: a step that puts a building somewhere can say where, after its item and its anchor:
+  `Hatchery @at(natural)`. The places are `main`, `natural`, `middle` (of the map), `enemy natural` and
+  `enemy main`: words and not coordinates, so the same build order can be put on any map. A building saved
+  from a 1v1 replay on a [known map](MAPS.md) gets the nearest of them, when its centre is within 20 tiles;
+  other expansions have no name. Buildings made from another one or added to it (Lair, Sunken Colony, Machine
+  Shop...) are where that one is.
+- A file with places is written as version 2 (`BuildOrderStudio build-order 2`), which applications before
+  the places do not open; they say it is a newer version. A file without them is still version 1.
 - **Variations** are the ChessBase-like tree: other lines that branch off the main one.
 
   ```text

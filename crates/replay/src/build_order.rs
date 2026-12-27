@@ -142,6 +142,8 @@ pub struct Event {
     pub end_frame: Option<u32>,
     /// The author's note on the step, for build orders written by hand; empty in a replay.
     pub note: String,
+    /// Where a building was placed (its top left tile); only in a replay, and not for add-ons or morphs.
+    pub tile: Option<TilePosition>,
 }
 
 impl Event {
@@ -161,6 +163,7 @@ impl Event {
             status: Status::Ok,
             end_frame: None,
             note: String::new(),
+            tile: None,
         }
     }
 

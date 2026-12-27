@@ -6,12 +6,12 @@ use std::fmt::Write as _;
 use super::supply::half;
 use crate::field::escape;
 
-use super::{BoFile, MAGIC, Step, VERSION, Variation, clock, color_name, item_name, race_name};
+use super::{BoFile, MAGIC, Step, VERSION_PLACES, Variation, clock, color_name, item_name, race_name};
 
 impl BoFile {
     /// Text of the file.
     pub fn to_text(&self) -> String {
-        let mut out = format!("{MAGIC} {VERSION}\n");
+        let mut out = format!("{MAGIC} {}\n", self.needed_version());
         write_key(&mut out, "origin", self.origin.key());
         write_key(&mut out, "title", &self.title);
         write_key(&mut out, "race", self.race.map_or("", race_name));
@@ -54,6 +54,14 @@ impl BoFile {
         }
         out
     }
+
+    /// The oldest version of the format that holds everything in the file.
+    fn needed_version(&self) -> u32 {
+        let opponent = self.opponent.iter().flat_map(|o| &o.steps);
+        let variations = self.variations.iter().flat_map(|v| v.steps.iter().chain(&v.opponent_steps));
+        let places = self.steps.iter().chain(opponent).chain(variations).any(|s| s.place.is_some());
+        if places { VERSION_PLACES } else { 1 }
+    }
 }
 
 /// Writes a header key, unless it has no value.
@@ -91,7 +99,7 @@ fn write_help(out: &mut String, lang: &str, text: &str) {
     }
 }
 
-/// Writes step lines: `time frame supply item [status] | note`.
+/// Writes step lines: `time frame supply item @anchor @at(place) [status] | note`.
 fn write_steps(out: &mut String, steps: &[Step]) {
     for st in steps {
         let manual = if st.manual_supply { "*" } else { "" };
@@ -99,6 +107,9 @@ fn write_steps(out: &mut String, steps: &[Step]) {
         let mut line = format!("{:<7} {:<6} {:<7} {}", clock(st.frame), st.frame, supply, item_name(st.item, st.level));
         if let Some(a) = st.anchor {
             let _ = write!(line, " {}", a.text());
+        }
+        if let Some(place) = st.place {
+            let _ = write!(line, " @at({})", place.name());
         }
         if let Some(tag) = status_tag(st.status, st.end_frame) {
             let _ = write!(line, " [{tag}]");

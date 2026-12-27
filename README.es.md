@@ -420,7 +420,8 @@ cargo test --workspace
 - [x] Tiempos de viaje en los mapas de ladder de la temporada: de main a main, de natural a natural y de main a natural, por unidad (`--map-times`, ver [MAPS.md](docs/MAPS.md))
 - [x] Sección Mapa en el visor de replays: posiciones de salida, orden de exploración, el explorador del replay frente al camino directo, de dónde viene el explorador rival, tiempos de ataque
 - [x] Minimapa en la sección Mapa, en cualquier mapa: posiciones de salida y, en los mapas con rutas registradas, los caminos de los exploradores
-- [ ] Analizador dibujado sobre el mapa: las rutas en todos los mapas de la temporada, el build order sobre un mapa elegido
+- [x] Un build order sobre el mapa que elijas: tiempos de exploración y de llegada, y edificios por lugar
+- [ ] Analizador de mapas: el terreno y las rutas de todos los mapas de la temporada
 - [x] Editar el árbol de variantes desde el menú Edición: añadir, mover el punto de salida, promover, borrar
 - [x] Editar los pasos de una variante en su propia columna
 - [x] Cambiar un id en todas partes desde el panel del editor

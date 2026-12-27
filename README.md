@@ -404,7 +404,8 @@ cargo test --workspace
 - [x] Travel times of the season's ladder maps: main to main, natural to natural and main to natural, by unit (`--map-times`, see [MAPS.md](docs/MAPS.md))
 - [x] Map section in the replay viewer: start positions, scouting order, the replay's scout against the straight trip, where the enemy scout comes from, attack times
 - [x] Minimap in the Map section, on any map: start positions and, on the maps whose ways are recorded, the scouts' ways
-- [ ] Map analyzer drawn on the map: the ways on every map of the season, the build order on a chosen map
+- [x] A build order on the map you choose: scouting and arrival times, and buildings by place
+- [ ] Map analyzer: the ground and the ways of every map of the season
 - [x] Editing the variation tree from the Edit menu: add, move the branch point, promote, delete
 - [x] Editing the steps of a variation in its own column
 - [x] Changing an id everywhere from the editor panel

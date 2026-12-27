@@ -19,8 +19,9 @@
 //! | `keys` | The database keys of the format |
 //! | `layout` | Where everything of the panel goes |
 //! | `map_section` | The map section of a replay's panel |
-//! | `minimap` | The minimap of a replay's panel |
+//! | `minimap` | The minimap of a replay's panel and of the Map tab |
 //! | `paint` | Drawing the panel |
+//! | `plan` | The Map tab: a build order on a chosen map |
 
 mod field;
 mod keys;
@@ -28,11 +29,13 @@ mod layout;
 mod map_section;
 mod minimap;
 mod paint;
-pub(crate) use keys::{DB_KEYS, key_choices, key_problem, key_separator, key_single};
+mod plan;
+pub(crate) use keys::{DB_KEYS, field_choices, key_problem, key_separator, key_single};
 pub(crate) use layout::{help_blocks, layout, layout_locked, layout_replay};
 pub(crate) use map_section::lines as map_lines;
 pub(crate) use minimap::{Minimap, Overview};
 pub(crate) use paint::{Edited, paint};
+pub(crate) use plan::{MapChoice, Plan, layout_plan};
 
 use replay::build_order::Item;
 use replay::data::{self, Kind};
@@ -59,7 +62,7 @@ const CELL_RESEARCH: f32 = 40.0;
 /// Height of the warnings under the step card (two lines).
 const WARN_H: f32 = 36.0;
 /// The selected step's card: its height, the big icon and the labels of its fields.
-const CARD_H: f32 = 34.0 + 4.0 * (ROW_H + 4.0) + 14.0;
+const CARD_H: f32 = 34.0 + 5.0 * (ROW_H + 4.0) + 14.0;
 const CARD_ICON: f32 = 92.0;
 const CARD_LABEL_W: f32 = 66.0;
 /// Height of the selected step's part (card, warnings, buttons).
@@ -87,6 +90,8 @@ pub(crate) enum Field {
     Frame,
     Supply,
     Note,
+    /// Where the step's building goes.
+    Place,
     /// The frames and seconds calculator (nothing of the file).
     Calc,
     /// A key of the database format, kept as written in the file
@@ -138,6 +143,12 @@ pub(crate) enum Hit {
     Scrollbar,
     /// Opens the help page in an editor.
     EditHelp,
+    /// The Map tab: the list of maps, one of them (its place in the table), and each player's start
+    /// location by its number.
+    MapList,
+    MapPick(usize),
+    OwnBase(u8),
+    EnemyBase(u8),
     /// Anywhere else in the panel.
     Panel,
 }
@@ -147,17 +158,19 @@ pub(crate) enum Hit {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Tab {
     Steps,
+    Map,
     Properties,
     Help,
 }
 
 impl Tab {
-    const ALL: [Tab; 3] = [Tab::Steps, Tab::Properties, Tab::Help];
+    const ALL: [Tab; 4] = [Tab::Steps, Tab::Map, Tab::Properties, Tab::Help];
 
     fn label(self) -> &'static str {
         let t = s::tr();
         match self {
             Tab::Steps => t.editor_tab_steps,
+            Tab::Map => t.editor_tab_map,
             Tab::Properties => t.editor_tab_properties,
             Tab::Help => t.editor_tab_help,
         }
@@ -213,6 +226,8 @@ pub(crate) struct Editor {
     pub help_source: String,
     /// What was typed in the frames and seconds calculator.
     pub calc: String,
+    /// The map chosen in the Map tab.
+    pub map: MapChoice,
 }
 
 /// How a line of the help preview is drawn.
@@ -243,6 +258,7 @@ impl Default for Editor {
             help_lines: Vec::new(),
             help_source: String::new(),
             calc: String::new(),
+            map: MapChoice::default(),
         }
     }
 }
@@ -284,8 +300,11 @@ pub(crate) struct Rects {
     help_source: Option<(String, f32)>,
     /// The map section of a replay: its lines and where each goes.
     map: Vec<(MapLine, D2D_RECT_F)>,
-    /// The minimap of a replay and where it goes.
+    /// The minimap and where it goes.
     minimap: Option<(Minimap, D2D_RECT_F)>,
+    /// The Map tab: its labels, and what each of its buttons says.
+    buttons: Vec<(&'static str, D2D_RECT_F)>,
+    choices: Vec<plan::Choice>,
 }
 
 /// A read-only row of the panel.
@@ -423,6 +442,7 @@ pub(crate) fn value(f: &BoFile, side: &BoFile, step: Option<usize>, field: Field
         Field::Frame => st.map_or(String::new(), |s| s.frame.to_string()),
         Field::Supply => st.map_or(String::new(), |s| bo::supply_text(s.supply_x2, s.cap_x2)),
         Field::Note => st.map_or(String::new(), |s| s.note.clone()),
+        Field::Place => st.and_then(|s| s.place).map_or(String::new(), |p| p.name().to_owned()),
         Field::Calc => String::new(),
         Field::Key(k) => f.values(k).collect::<Vec<_>>().join(&format!("{} ", key_separator(k))),
     }

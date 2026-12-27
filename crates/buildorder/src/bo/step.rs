@@ -1,8 +1,11 @@
 //! A step of a build order: an order given at a moment, and what it waits for.
 
-use replay::build_order::{Item, Status};
+use replay::build_order::{Item, Source, Status};
+use replay::data;
+use replay::header::Race;
 
-use super::{item_from_name, item_name};
+use super::names::source_of;
+use super::{Place, item_from_name, item_name};
 
 /// One step: an order given at a moment.
 #[derive(Clone, Debug, PartialEq)]
@@ -30,6 +33,8 @@ pub struct Step {
     /// What the order waits for, when it is written that way ("when the
     /// Spawning Pool finishes"): its moment can be worked out from it.
     pub anchor: Option<Anchor>,
+    /// Where the building goes, when it is said (`@at(natural)`).
+    pub place: Option<Place>,
 }
 
 impl Step {
@@ -46,6 +51,17 @@ impl Step {
             status: Status::Ok,
             end_frame: None,
             anchor: None,
+            place: None,
+        }
+    }
+
+    /// Whether the step puts a building somewhere: not the ones made from another (a Lair, a Sunken Colony)
+    /// or added to it (a Machine Shop), which are where that one is.
+    pub fn goes_somewhere(&self) -> bool {
+        const NO_RACE: Race = Race::Other(u8::MAX);
+        match self.item {
+            Item::Building(id) => !data::ADDONS.contains(&id) && source_of(self.item, NO_RACE) == Source::Build,
+            _ => false,
         }
     }
 

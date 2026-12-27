@@ -1,5 +1,8 @@
 //! The database keys of the format: how their values are separated, offered and checked.
 
+use buildorder::bo::Place;
+
+use super::Field;
 use crate::strings as s;
 
 /// Keys of the database format shown as fields, in order. The credits
@@ -27,7 +30,7 @@ pub(crate) fn key_separator(key: &str) -> char {
 }
 
 /// Values a key accepts, when it has a fixed list.
-pub(crate) fn key_choices(key: &str) -> Option<&'static [&'static str]> {
+fn key_choices(key: &str) -> Option<&'static [&'static str]> {
     match key {
         "type" => Some(&["cheese", "aggressive", "all-in", "balanced", "economic", "defensive"]),
         "difficulty" => Some(&["beginner", "intermediate", "advanced"]),
@@ -36,9 +39,32 @@ pub(crate) fn key_choices(key: &str) -> Option<&'static [&'static str]> {
     }
 }
 
+/// Names of the places, as a file writes them.
+const PLACES: [&str; Place::ALL.len()] = {
+    let mut names = [""; Place::ALL.len()];
+    let mut i = 0;
+    while i < names.len() {
+        names[i] = Place::ALL[i].name();
+        i += 1;
+    }
+    names
+};
+
+/// Values a field accepts, when it is a list to choose from.
+pub(crate) fn field_choices(field: Field) -> Option<&'static [&'static str]> {
+    match field {
+        Field::Key(key) => key_choices(key),
+        Field::Place => Some(&PLACES),
+        _ => None,
+    }
+}
+
 /// How a fixed value is shown: in capitals, in the interface's language.
 pub(crate) fn choice_label(value: &str) -> String {
     let t = s::tr();
+    if let Some(place) = Place::from_name(value) {
+        return s::place_name(place).to_uppercase();
+    }
     let text = match value {
         "cheese" => t.type_cheese,
         "aggressive" => t.type_aggressive,

@@ -18,6 +18,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   how long a worker takes to see each main and the fastest order to look for the enemy, when the replay's first
   scout left, where it went and when it saw the enemy main against going straight, how long an enemy scout takes
   to get into each main, and the attack times of a 1v1. The panel of a replay now scrolls.
+- **A build order on a map**: the editor's new Map tab puts a `.bo` on any map of the season, with the start
+  location you choose for each player. It shows when each scout sees the enemy's main, when the first unit of
+  each kind can be there, and the buildings by place, on the minimap (the ground and the scout's way on Fighting
+  Spirit, KnockOut, Octagon and Radeon).
+- **Places** in a build order: a building can say where it goes (main, natural, middle, enemy natural, enemy
+  main), in its step's Place field or in the file (`@at(natural)`). Saving a 1v1 replay on a map of the season
+  fills them in. A file with places is version 2 of the format, which earlier versions of the application do not
+  open; files without them do not change.
 - A **minimap** in the Map section, for a replay on any map: the ground, the resources, the start locations and
   each player's own, in its colour. On Fighting Spirit, KnockOut, Octagon and Radeon it also draws the way of each
   player's first scout from base to base and, in a 1v1, the straight trip to the enemy (dashed). It needs no

@@ -106,6 +106,14 @@ impl App {
             });
             return true;
         }
+        if field == Field::Place {
+            self.edit_side(false, |f, sel| {
+                if let Some(st) = sel.and_then(|i| f.steps.get_mut(i)) {
+                    st.place = bo::Place::from_name(&text);
+                }
+            });
+            return true;
+        }
         self.edit(false, |f, _| match field {
             Field::Title => f.title = text,
             Field::Matchup => f.matchup = text,
@@ -119,7 +127,7 @@ impl App {
                 let values: Vec<&str> = values.into_iter().filter(|v| !v.is_empty()).collect();
                 f.set_values(k, &values);
             }
-            Field::Time | Field::Frame | Field::Supply | Field::Note | Field::Calc => {}
+            Field::Time | Field::Frame | Field::Supply | Field::Note | Field::Place | Field::Calc => {}
         });
         true
     }
@@ -134,7 +142,7 @@ impl App {
             editor::value(f, &edited_side(d).expect("bo doc"), d.selected, field)
         };
         self.editor.begin(field, text);
-        if matches!(field, Field::Key(k) if editor::key_choices(k).is_some()) {
+        if editor::field_choices(field).is_some() {
             self.editor.update_suggestions("");
             self.layout_editor();
         }
@@ -156,7 +164,7 @@ impl App {
     pub(crate) fn editor_click(&mut self, h: Hit, x: f32, shift: bool) -> Option<Deferred> {
         match h {
             // A second click on an open list closes it.
-            Hit::Field(Field::Key(k)) if self.editor.focus == Some(Field::Key(k)) && editor::key_choices(k).is_some() => {
+            Hit::Field(field) if self.editor.focus == Some(field) && editor::field_choices(field).is_some() => {
                 self.editor.end();
                 self.layout_editor();
             }
@@ -201,8 +209,27 @@ impl App {
                 self.layout_editor();
             }
             Hit::EditHelp => self.edit_help(),
+            Hit::MapList => {
+                self.editor.map.open = !self.editor.map.open;
+                self.layout_editor();
+            }
+            Hit::MapPick(i) => {
+                self.editor.map.pick_map(i);
+                self.layout_editor();
+            }
+            Hit::OwnBase(base) | Hit::EnemyBase(base) => {
+                let view = self.bo_doc().and_then(|d| self.editor.map.view(d.file.as_ref()?));
+                if let Some(view) = view {
+                    if matches!(h, Hit::OwnBase(_)) {
+                        self.editor.map.pick_own(&view, base);
+                    } else {
+                        self.editor.map.pick_enemy(&view, base);
+                    }
+                }
+                self.layout_editor();
+            }
             Hit::Suggest(i) => {
-                let choice = matches!(self.editor.focus, Some(Field::Key(k)) if editor::key_choices(k).is_some());
+                let choice = self.editor.focus.and_then(editor::field_choices).is_some();
                 self.editor.accept_suggestion(i);
                 if choice {
                     self.commit_field();
@@ -238,7 +265,7 @@ impl App {
                 VK_DOWN => self.editor.pick = (self.editor.pick + 1) % n,
                 VK_UP => self.editor.pick = (self.editor.pick + n - 1) % n,
                 VK_RETURN | VK_TAB => {
-                    let choice = matches!(field, Field::Key(k) if editor::key_choices(k).is_some());
+                    let choice = editor::field_choices(field).is_some();
                     self.editor.accept_suggestion(self.editor.pick);
                     if choice {
                         self.commit_field();
@@ -246,7 +273,7 @@ impl App {
                     self.layout_editor();
                 }
                 VK_ESCAPE => {
-                    if matches!(field, Field::Key(k) if editor::key_choices(k).is_some()) {
+                    if editor::field_choices(field).is_some() {
                         self.editor.end();
                     }
                     self.editor.suggestions.clear();

@@ -196,6 +196,8 @@ in the game**, never a number. On a map that is not in the table the section say
 4. Choose **where**: on your PC, in a folder of the open study or in your database.
 5. Type the name and press **Save**.
 
+If it was a 1v1 on a map of the season, each building also keeps its place (main, natural...).
+
 The file starts **faithful to the replay**: it keeps the orders as they happened. As soon as you change
 it, it becomes **edited**; a build order written by hand is **written step by step**. The origin is shown
 in the header.
@@ -221,7 +223,7 @@ With a one-player build order: **+ Opponent** in the header, **+ Add opponent…
 
 ## 6. The editor
 
-The editor appears on the right when the document is a `.bo`. It has three tabs.
+The editor appears on the right when the document is a `.bo`. It has four tabs.
 
 ### Steps tab
 
@@ -244,6 +246,7 @@ Click a player to edit their steps.
 | **Frame** | The exact value behind the time. Changing it changes the time. |
 | **Supply** | The supply at that step. |
 | **Note** | Free text: what the player should know at that step. |
+| **Place** | Only for a building: main, natural, middle of the map, enemy natural or enemy main. The Map tab uses it. |
 
 **Delete** (`Del`) removes the step and **Duplicate** repeats it. `Esc` clears the selection.
 
@@ -283,6 +286,22 @@ last cell of Units adds a **scout**.
 
 **Recalculate times** (**Edit → Recalculate times**) works out the time of every step again with the game's production
 rules: workers, queues and walking.
+
+### Map tab
+
+Shows the build order on a map of the season. Choose the **Map** and where **You** and the **Enemy** start, by
+the clock; choosing the other player's base swaps the two. It starts with the map the build order names, if it
+is one of them.
+
+- **On the map**: you in your colour, the enemy in red, and the buildings placed outside your main. The solid
+  line is the fastest order to look for the enemy and the dashed one the straight way.
+- **Scouting**: when each scout sees each base, counted from its Scouting step.
+- **First units in the enemy main**: when the first unit of each kind is ready and when it can arrive, leaving
+  its main at once and without speed upgrades.
+- **Buildings by place**, and how many have none: choose it in the Steps tab.
+
+The ground and the lines are recorded for Fighting Spirit, KnockOut, Octagon and Radeon; the other maps show
+their bases and times. The choice changes nothing in the file.
 
 ### Properties tab
 

@@ -136,6 +136,11 @@ impl<'t> Game<'t> {
         Game { table, map, sides }
     }
 
+    /// A known map with no game on it, to look at its trips.
+    pub fn on_map(table: &'t Table, map: &'t KnownMap) -> Game<'t> {
+        Game { table, map, sides: Vec::new() }
+    }
+
     /// The map.
     pub fn map(&self) -> &'t KnownMap {
         self.map

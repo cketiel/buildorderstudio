@@ -10,7 +10,7 @@ use crate::ui::theme::{ACCENT, BG, BORDER, CARD, CARD_HOVER, DANGER, FAINT, MUTE
 use crate::ui::view::PlayerLabel;
 use buildorder::bo::{self, BoFile};
 
-use super::keys::{choice_label, key_choices};
+use super::keys::{choice_label, field_choices};
 use super::{
     CARD_ICON, CARD_LABEL_W, Credit, Editor, Field, HelpLine, HelpRow, Hit, InfoRow, LABEL_W, MapLineKind, Note, PAD, PaletteContext,
     ROW_H, Rects, SidePlayer, StepCard, calc_answer, value,
@@ -54,6 +54,9 @@ pub(crate) fn paint(p: &Painter, g: &Gfx, r: &Rects, edited: Edited<'_>, ed: &Ed
     for InfoRow { label: lab, value: val, top: y } in &r.rows {
         p.text(lab, &fonts.small, rect(x0, *y + 4.0, x0 + LABEL_W, *y + ROW_H - 4.0), rgba(MUTED, 1.0));
         p.text(val, &fonts.body, rect(x0 + LABEL_W + 8.0, *y + 2.0, x1, *y + ROW_H - 4.0), rgba(TEXT, 1.0));
+    }
+    for (text, b) in &r.buttons {
+        p.text(text, &fonts.small, rect(b.left, b.top + 5.0, b.right, b.bottom), rgba(MUTED, 1.0));
     }
     for (text, b) in &r.hints {
         crate::ui::shell::paint_wrapped(p, g, text, *b);
@@ -206,7 +209,7 @@ pub(crate) fn paint(p: &Painter, g: &Gfx, r: &Rects, edited: Edited<'_>, ed: &Ed
                     p.fill(rect(b.left, b.top, b.left + 2.0, b.bottom), rgba(ACCENT, 1.0));
                 }
                 let w = b.right - b.left;
-                if matches!(ed.focus, Some(Field::Key(k)) if key_choices(k).is_some()) {
+                if ed.focus.and_then(field_choices).is_some() {
                     p.text(&choice_label(id), &fonts.small, rect(b.left + 8.0, b.top, b.right - 6.0, b.bottom), rgba(TEXT, 1.0));
                     continue;
                 }
@@ -238,6 +241,29 @@ pub(crate) fn paint(p: &Painter, g: &Gfx, r: &Rects, edited: Edited<'_>, ed: &Ed
                 p.fill_round(b, 5.0, rgba(if on { CARD_HOVER } else { CARD }, 1.0));
                 p.stroke_round(rect(b.left + 0.5, b.top + 0.5, b.right - 0.5, b.bottom - 0.5), 5.0, rgba(BORDER, 1.0), 1.0);
                 crate::ui::view::centered(p, g, t.editor_edit_help, &fonts.body, b, rgba(TEXT, 1.0));
+            }
+            Hit::MapList | Hit::MapPick(_) | Hit::OwnBase(_) | Hit::EnemyBase(_) => {
+                let Some(choice) = r.choices.iter().find(|c| c.hit == h) else { continue };
+                p.fill_round(b, 4.0, rgba(if on || choice.chosen { CARD_HOVER } else { CARD }, 1.0));
+                let inset = rect(b.left + 0.5, b.top + 0.5, b.right - 0.5, b.bottom - 0.5);
+                p.stroke_round(inset, 4.0, rgba(if choice.chosen { ACCENT } else { BORDER }, 1.0), 1.0);
+                if matches!(h, Hit::OwnBase(_) | Hit::EnemyBase(_)) {
+                    crate::ui::view::centered(p, g, &choice.text, &fonts.body, b, rgba(if choice.chosen { TEXT } else { MUTED }, 1.0));
+                    continue;
+                }
+                let middle = f32::midpoint(b.top, b.bottom);
+                p.text(&choice.text, &fonts.small, rect(b.left + 8.0, middle - 9.0, b.right - 24.0, b.bottom), rgba(TEXT, 1.0));
+                if choice.list {
+                    let arrow = if ed.map.open { "\u{E70E}" } else { "\u{E70D}" };
+                    crate::ui::view::centered(
+                        p,
+                        g,
+                        arrow,
+                        &fonts.icons,
+                        rect(b.right - 22.0, b.top, b.right - 4.0, b.bottom),
+                        rgba(MUTED, 1.0),
+                    );
+                }
             }
             Hit::Panel | Hit::Scrollbar | Hit::PlayerColor(_) => {}
         }
@@ -369,10 +395,10 @@ pub(super) struct FieldDoc<'a> {
 pub(super) fn paint_field(p: &Painter, g: &Gfx, b: D2D_RECT_F, field: Field, doc: FieldDoc<'_>, ed: &Editor, hovered: bool) {
     let FieldDoc { file: f, side, step } = doc;
     let fonts = &g.fonts;
-    let lw = if matches!(field, Field::Time | Field::Frame | Field::Supply | Field::Note) { CARD_LABEL_W } else { LABEL_W };
+    let lw = if matches!(field, Field::Time | Field::Frame | Field::Supply | Field::Note | Field::Place) { CARD_LABEL_W } else { LABEL_W };
     p.text(label(field), &fonts.small, rect(b.left - lw, b.top + 4.0, b.left - 6.0, b.bottom), rgba(MUTED, 1.0));
     let editing = ed.focus == Some(field);
-    let choice = matches!(field, Field::Key(k) if key_choices(k).is_some());
+    let choice = field_choices(field).is_some();
     p.fill_round(b, 4.0, rgba(if editing { BG } else { CARD }, 1.0));
     let border = if editing && ed.invalid {
         DANGER
@@ -435,6 +461,7 @@ pub(super) fn label(field: Field) -> &'static str {
         Field::Frame => t.editor_frame,
         Field::Supply => t.editor_supply,
         Field::Note => t.editor_note,
+        Field::Place => t.editor_place,
         Field::Calc => t.calc_label,
         Field::Key("id") => "id",
         Field::Key("type") => t.key_type,

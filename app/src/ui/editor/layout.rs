@@ -87,7 +87,7 @@ pub(crate) fn layout_replay(panel: D2D_RECT_F, scroll: f32, map: Vec<MapLine>, m
 }
 
 /// Places a line of the map section at `y`, wrapped; returns where the next one goes.
-fn map_line(r: &mut Rects, line: MapLine, y: f32, x0: f32, x1: f32) -> f32 {
+pub(super) fn map_line(r: &mut Rects, line: MapLine, y: f32, x0: f32, x1: f32) -> f32 {
     // About 5.8 pixels a character in the small font.
     let per_line = ((x1 - x0) / 5.8).max(10.0) as usize;
     let top = y + if line.kind == MapLineKind::Subheading { 8.0 } else { 0.0 };
@@ -161,26 +161,32 @@ pub(crate) fn layout(
     ctx: &PaletteContext,
 ) -> Rects {
     let mut r = Rects { panel, ctx: ctx.clone(), ..Default::default() };
-    let top = panel.top + 12.0 - ed.scroll;
-    let (x0, x1) = (panel.left + PAD, panel.right - PAD);
-    let third = (x1 - x0) / 3.0;
-    for (k, tab) in Tab::ALL.into_iter().enumerate() {
-        let left = x0 + k as f32 * third;
-        r.hits.push((Hit::Tab(tab), rect(left, top, left + third, top + 26.0)));
-    }
-    let y = top + 36.0;
+    let y = layout_tabs(&mut r, ed.scroll);
     let end = match ed.tab {
         Tab::Help => layout_help(&mut r, ed, y),
         Tab::Properties => layout_properties(&mut r, f, ed, y),
-        Tab::Steps => layout_steps(&mut r, sf, step, warnings, ctx, ed.group, y),
+        // The Map tab has its own layout ([`super::layout_plan`]); without a map to show, the steps.
+        Tab::Steps | Tab::Map => layout_steps(&mut r, sf, step, warnings, ed, y),
     };
     finish_scroll(&mut r, end, ed.scroll);
     r
 }
 
+/// Places the tabs; returns where what is under them starts.
+pub(super) fn layout_tabs(r: &mut Rects, scroll: f32) -> f32 {
+    let top = r.panel.top + 12.0 - scroll;
+    let (x0, x1) = (r.panel.left + PAD, r.panel.right - PAD);
+    let width = (x1 - x0) / Tab::ALL.len() as f32;
+    for (k, tab) in Tab::ALL.into_iter().enumerate() {
+        let left = x0 + k as f32 * width;
+        r.hits.push((Hit::Tab(tab), rect(left, top, left + width, top + 26.0)));
+    }
+    top + 36.0
+}
+
 /// The height of the content, which ends at `end`, and the scroll bar when it
 /// is taller than the panel.
-fn finish_scroll(r: &mut Rects, end: f32, scroll: f32) {
+pub(super) fn finish_scroll(r: &mut Rects, end: f32, scroll: f32) {
     let panel = r.panel;
     r.content_h = end + scroll - panel.top;
     let view = panel.bottom - panel.top;
@@ -270,18 +276,12 @@ pub(super) fn layout_properties(r: &mut Rects, f: &BoFile, ed: &Editor, mut y: f
 }
 
 /// The Steps tab: whose steps are edited, the selected step and the palette.
-pub(super) fn layout_steps(
-    r: &mut Rects,
-    sf: &BoFile,
-    step: Option<usize>,
-    warnings: &[(String, u32)],
-    ctx: &PaletteContext,
-    group: Group,
-    mut y: f32,
-) -> f32 {
+pub(super) fn layout_steps(r: &mut Rects, sf: &BoFile, step: Option<usize>, warnings: &[(String, u32)], ed: &Editor, mut y: f32) -> f32 {
     let t = s::tr();
+    let group = ed.group;
+    let ctx = r.ctx.clone();
     let (x0, x1) = (r.panel.left + PAD, r.panel.right - PAD);
-    y = layout_players(r, ctx, y);
+    y = layout_players(r, &ctx, y);
 
     y += 10.0;
     if let Some((i, st)) = step.and_then(|i| sf.steps.get(i).map(|st| (i, st))) {
@@ -297,7 +297,22 @@ pub(super) fn layout_steps(
             r.hits.push((Hit::Field(field), rect(fx0, fy, x1 - 10.0, fy + ROW_H - 4.0)));
             fy += ROW_H + 4.0;
         }
-        y += CARD_H + 8.0;
+        let mut card_h = CARD_H;
+        if st.goes_somewhere() {
+            r.hits.push((Hit::Field(Field::Place), rect(fx0, fy, x1 - 10.0, fy + ROW_H - 4.0)));
+            if ed.focus == Some(Field::Place) {
+                let list = fy + ROW_H - 5.0;
+                for i in 0..ed.suggestions.len() {
+                    let top = list + i as f32 * SUGGEST_H;
+                    r.hits.push((Hit::Suggest(i), rect(fx0, top, x1 - 10.0, top + SUGGEST_H - 1.0)));
+                }
+                card_h += ed.suggestions.len() as f32 * SUGGEST_H;
+            }
+        }
+        if let Some(card) = &mut r.step_card {
+            card.rect.bottom = y + card_h;
+        }
+        y += card_h + 8.0;
         // Each warning in full, as tall as its text needs.
         let mut wy = y;
         for (text, color) in warnings {

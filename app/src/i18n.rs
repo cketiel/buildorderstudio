@@ -975,6 +975,58 @@ pub(crate) struct Catalog {
     pub map_no_time: &'static str,
     /// A trip the measurement never finished.
     pub map_unreached: &'static str,
+    /// The panel's Map tab.
+    pub editor_tab_map: &'static str,
+    /// Label of the place of a building.
+    pub editor_place: &'static str,
+    /// A place: the player's main base.
+    pub place_main: &'static str,
+    /// A place: the player's natural expansion.
+    pub place_natural: &'static str,
+    /// A place: the middle of the map.
+    pub place_middle: &'static str,
+    /// A place: the enemy's natural expansion.
+    pub place_enemy_natural: &'static str,
+    /// A place: the enemy's main base.
+    pub place_enemy_main: &'static str,
+    /// Map tab: label of the map chosen.
+    pub plan_map: &'static str,
+    /// Map tab: label of the player's start location.
+    pub plan_you: &'static str,
+    /// Map tab: label of the enemy's start location.
+    pub plan_enemy: &'static str,
+    /// Map tab: what the numbers of the start locations are.
+    pub plan_clock_hint: &'static str,
+    /// Map tab: what the lines of the minimap are.
+    pub plan_ways: &'static str,
+    /// Map tab: what the line of the minimap is when the scout goes straight to the enemy.
+    pub plan_way_straight: &'static str,
+    /// Map tab: the ground and the ways of the map are not recorded.
+    pub plan_no_ground: &'static str,
+    /// Map tab: heading of the scouting.
+    pub plan_scouting: &'static str,
+    /// Map tab: no step sends a scout.
+    pub plan_no_scout: &'static str,
+    /// Map tab: {0} = time of a worker's straight trip.
+    pub plan_scout_trip: &'static str,
+    /// Map tab: {0} = when the scout leaves, {1} = bases and when it sees each.
+    pub plan_scout_order: &'static str,
+    /// Map tab: {0} = when the scout leaves, {1} = when it sees the enemy.
+    pub plan_scout_straight: &'static str,
+    /// Map tab: {0} = when the scout leaves; its trip has no time.
+    pub plan_scout_no_time: &'static str,
+    /// Map tab: heading of the arrival of the first units.
+    pub plan_attack: &'static str,
+    /// Map tab: {0} = unit, {1} = when it is ready, {2} = when it arrives.
+    pub plan_arrival: &'static str,
+    /// Map tab: {0} = unit, {1} = when it is ready; its trip has no time.
+    pub plan_arrival_unknown: &'static str,
+    /// Map tab: what the arrival times take for granted.
+    pub plan_attack_note: &'static str,
+    /// Map tab: heading of the buildings by place.
+    pub plan_buildings: &'static str,
+    /// Map tab: {0} = number of buildings with no place.
+    pub plan_no_place: &'static str,
 }
 
 #[cfg(test)]
@@ -1536,6 +1588,32 @@ mod tests {
             ("map_main_main", c.map_main_main),
             ("map_no_time", c.map_no_time),
             ("map_unreached", c.map_unreached),
+            ("editor_tab_map", c.editor_tab_map),
+            ("editor_place", c.editor_place),
+            ("place_main", c.place_main),
+            ("place_natural", c.place_natural),
+            ("place_middle", c.place_middle),
+            ("place_enemy_natural", c.place_enemy_natural),
+            ("place_enemy_main", c.place_enemy_main),
+            ("plan_map", c.plan_map),
+            ("plan_you", c.plan_you),
+            ("plan_enemy", c.plan_enemy),
+            ("plan_clock_hint", c.plan_clock_hint),
+            ("plan_ways", c.plan_ways),
+            ("plan_way_straight", c.plan_way_straight),
+            ("plan_no_ground", c.plan_no_ground),
+            ("plan_scouting", c.plan_scouting),
+            ("plan_no_scout", c.plan_no_scout),
+            ("plan_scout_trip", c.plan_scout_trip),
+            ("plan_scout_order", c.plan_scout_order),
+            ("plan_scout_straight", c.plan_scout_straight),
+            ("plan_scout_no_time", c.plan_scout_no_time),
+            ("plan_attack", c.plan_attack),
+            ("plan_arrival", c.plan_arrival),
+            ("plan_arrival_unknown", c.plan_arrival_unknown),
+            ("plan_attack_note", c.plan_attack_note),
+            ("plan_buildings", c.plan_buildings),
+            ("plan_no_place", c.plan_no_place),
         ]
     }
 

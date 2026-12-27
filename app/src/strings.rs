@@ -457,3 +457,15 @@ pub(crate) fn describe_suggestion(s: &corrections::Suggestion, steps: &[bo::Step
     };
     format!("{what} [{}]", fill(t.sug_evidence, &[&s.replays.len(), &s.total]))
 }
+/// Name of a place of a build order.
+pub(crate) fn place_name(place: buildorder::bo::Place) -> &'static str {
+    use buildorder::bo::Place;
+    let t = tr();
+    match place {
+        Place::Main => t.place_main,
+        Place::Natural => t.place_natural,
+        Place::Middle => t.place_middle,
+        Place::EnemyNatural => t.place_enemy_natural,
+        Place::EnemyMain => t.place_enemy_main,
+    }
+}

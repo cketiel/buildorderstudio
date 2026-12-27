@@ -19,6 +19,11 @@ const ID_BYTES: usize = 8;
 pub struct MapId([u8; ID_BYTES]);
 
 impl MapId {
+    /// The fingerprint with these bytes.
+    pub(crate) fn from_bytes(bytes: [u8; ID_BYTES]) -> MapId {
+        MapId(bytes)
+    }
+
     /// The fingerprint of a map's `CHK` (from a map file or from a replay).
     pub fn of_chk(chk: &[u8]) -> MapId {
         let mut kept = Vec::new();

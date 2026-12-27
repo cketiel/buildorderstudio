@@ -230,6 +230,7 @@ impl State {
             level,
             supply_x2: self.used_x2,
             supply_cap_x2: self.supply_cap_x2(frame),
+            tile: pos.filter(|_| !is_addon(item)),
             ..Event::new(start, item, source)
         };
         let mut producer = None;

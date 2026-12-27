@@ -192,6 +192,26 @@ id = zvp-9-pool
 }
 
 #[test]
+fn places_are_kept_and_raise_the_version() {
+    let text =
+        "BuildOrderStudio build-order 2\n[steps]\n2:00 2857 12/18 Hatchery @done(Spawning Pool) @at(natural) [lost 9000] | in base\n";
+    let mut f = BoFile::parse(text).unwrap();
+    assert_eq!(f.steps[0].place, Some(Place::Natural));
+    assert_eq!(f.steps[0].anchor, Some(Anchor::Done(Item::Building(UnitType::SPAWNING_POOL), 0)));
+    assert_eq!((f.steps[0].status, f.steps[0].note.as_str()), (Status::Lost, "in base"));
+    assert!(f.to_text().starts_with("BuildOrderStudio build-order 2\n"));
+    assert_eq!(BoFile::parse(&f.to_text()).unwrap(), f);
+    // Without places the file is still one an older version reads.
+    f.steps[0].place = None;
+    assert!(f.to_text().starts_with("BuildOrderStudio build-order 1\n"));
+    for place in Place::ALL {
+        assert_eq!(Place::from_name(place.name()), Some(place));
+    }
+    let bad = text.replace("natural", "moon");
+    assert_eq!(BoFile::parse(&bad), Err(Error::BadStep(3)));
+}
+
+#[test]
 fn errors_name_the_line() {
     assert_eq!(BoFile::parse("hello"), Err(Error::NotBuildOrder));
     assert_eq!(BoFile::parse("BuildOrderStudio build-order 9"), Err(Error::NewerVersion(9)));

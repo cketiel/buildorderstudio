@@ -5,7 +5,7 @@ use replay::build_order::Status;
 use crate::field::unescape;
 
 use super::supply::parse_half;
-use super::{Anchor, BoFile, Error, MAGIC, Origin, Step, VERSION, Variation, color_from_name, item_from_name, race_from_name};
+use super::{Anchor, BoFile, Error, MAGIC, Origin, Place, Step, VERSION, Variation, color_from_name, item_from_name, race_from_name};
 
 /// The part of the file a line belongs to.
 enum Section {
@@ -218,12 +218,17 @@ fn parse_step(line: &str, number: usize) -> Result<Step, Error> {
     let (used, cap) = supply.split_once('/').ok_or_else(bad)?;
     let (supply_x2, cap_x2) = (parse_half(used).ok_or_else(bad)?, parse_half(cap).ok_or_else(bad)?);
     let mut rest = parts.collect::<Vec<_>>().join(" ");
-    // What the step waits for: "Zergling @done(Spawning Pool)".
-    let mut anchor = None;
-    if let Some(at) = rest.find('@')
+    // What the step waits for and where it goes: "Hatchery @done(Spawning Pool) @at(natural)".
+    let (mut anchor, mut place) = (None, None);
+    while let Some(at) = rest.find('@')
         && let Some(close) = rest[at..].find(')')
     {
-        anchor = Some(Anchor::parse(&rest[at..=(at + close)]).ok_or_else(bad)?);
+        let mark = &rest[at..=(at + close)];
+        if let Some(name) = mark.strip_prefix("@at(").and_then(|m| m.strip_suffix(')')) {
+            place = Some(Place::from_name(name).ok_or_else(bad)?);
+        } else {
+            anchor = Some(Anchor::parse(mark).ok_or_else(bad)?);
+        }
         rest.replace_range(at..=(at + close), "");
     }
     // The item, then what happened to it in brackets: "Nexus [lost 14520]".
@@ -239,7 +244,7 @@ fn parse_step(line: &str, number: usize) -> Result<Step, Error> {
         Some(tag) => parse_status_tag(tag).ok_or_else(bad)?,
         None => (Status::Ok, None),
     };
-    Ok(Step { supply_x2, cap_x2, manual_supply, note, status, end_frame, anchor, ..Step::new(frame, item, level) })
+    Ok(Step { supply_x2, cap_x2, manual_supply, note, status, end_frame, anchor, place, ..Step::new(frame, item, level) })
 }
 
 /// Reads a variation's section head: `variation 2.1 "vs 2 Gateway" from 4`.

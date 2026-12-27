@@ -244,6 +244,16 @@ impl App {
             (Some(r), Some(d)) if d.file.is_some() && locked(d) => {
                 editor::layout_locked(r, &reference_id(d), &Self::palette_context(d, self.editor.group))
             }
+            (Some(r), Some(d)) if self.editor.tab == editor::Tab::Map && self.plan(d).is_some() => {
+                let mut rects = editor::layout_plan(r, &self.editor, self.plan(d).expect("checked"));
+                // Keep the scroll inside the content.
+                let max = (rects.content_h - (r.bottom - r.top)).max(0.0);
+                if self.editor.scroll > max {
+                    self.editor.scroll = max;
+                    rects = editor::layout_plan(r, &self.editor, self.plan(d).expect("checked"));
+                }
+                rects
+            }
             (Some(r), Some(d)) if d.file.is_some() => {
                 let f = d.file.as_ref().expect("checked");
                 let warnings = Self::step_warnings(d);
@@ -259,7 +269,7 @@ impl App {
             }
             (Some(r), Some(d)) => {
                 let lines = || editor::map_lines(d.map.as_ref(), &d.bo);
-                let minimap = || Some(editor::Minimap::new(d.overview.clone()?, d.map.as_ref(), &d.bo));
+                let minimap = || Some(editor::Minimap::new(d.overview.as_deref()?, d.map.as_ref(), &d.bo));
                 let mut rects = editor::layout_replay(r, self.editor.scroll, lines(), minimap());
                 // Keep the scroll inside the content.
                 let max = (rects.content_h - (r.bottom - r.top)).max(0.0);
@@ -271,6 +281,13 @@ impl App {
             }
             _ => editor::Rects::default(),
         };
+    }
+
+    /// The build order being edited on the map chosen.
+    fn plan(&self, d: &Doc) -> Option<editor::Plan> {
+        let side = edited_side(d)?;
+        let view = self.editor.map.view(d.file.as_ref()?)?;
+        Some(editor::Plan::new(view, &side, d.bo.players.get(d.side)?, crate::ui::view::pcolor(&d.bo, d.side)))
     }
 
     /// What the palette needs: the moment a new step would get, whether each

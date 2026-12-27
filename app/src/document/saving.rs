@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use replay::header::Race;
 
 use crate::app::{Answer, App, Deferred, Doc, Focus};
+use crate::document::places;
 use crate::settings::{self, Panel};
 use crate::strings as s;
 use crate::ui::dialog::{By, ColorForm, Dest, Dialog, Form, Outcome, PlayerSpec, PlayersForm, RangeForm, SaveForm, What};
@@ -280,8 +281,17 @@ impl App {
             return Some(f.clone());
         }
         Some(match what {
-            What::Player(i) if i < d.bo.players.len() => BoFile::from_replay(&d.bo, i, &d.file_name),
-            What::Both if d.bo.players.len() == 2 => BoFile::from_replay_both(&d.bo, 0, 1, &d.file_name),
+            What::Player(i) if i < d.bo.players.len() => {
+                let mut file = BoFile::from_replay(&d.bo, i, &d.file_name);
+                places::fill(&mut file, &d.bo, i, d.map.as_ref());
+                file
+            }
+            What::Both if d.bo.players.len() == 2 => {
+                let mut file = BoFile::from_replay_both(&d.bo, 0, 1, &d.file_name);
+                places::fill(&mut file, &d.bo, 0, d.map.as_ref());
+                places::fill(file.opponent_mut(), &d.bo, 1, d.map.as_ref());
+                file
+            }
             _ => return None,
         })
     }

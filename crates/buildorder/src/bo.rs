@@ -29,6 +29,7 @@ mod contributor;
 mod from_replay;
 mod lines;
 mod names;
+mod place;
 mod read;
 mod rules;
 mod step;
@@ -45,6 +46,7 @@ pub use names::{
     COLORS, SCOUTING, build_time, color_from_name, color_name, default_name, file_name, generic_player, item_from_name, item_name,
     race_from_name, race_name,
 };
+pub use place::Place;
 pub use rules::{StepMove, VariationMoves};
 pub use step::{Anchor, Step};
 pub use supply::{SupplyWarning, parse_supply, supply_text};
@@ -54,8 +56,11 @@ pub(crate) use supply::supply_delta;
 
 /// Signature on the first line.
 const MAGIC: &str = "BuildOrderStudio build-order";
-/// Version written by this application; it reads this one and older ones.
-pub const VERSION: u32 = 1;
+/// Newest version of the format: it is read, and so are the older ones. A file is written in the oldest one
+/// that holds it, so an older application still opens it when it can.
+pub const VERSION: u32 = 2;
+/// The version that added the places of the steps.
+const VERSION_PLACES: u32 = 2;
 /// File extension.
 pub const EXTENSION: &str = "bo";
 

@@ -2,10 +2,12 @@
 //!
 //! The colours come from a table that ships with the program (`data/tile_colors.bin`): the average colour of
 //! every tile of the eight tilesets, generated from the game's files by `sc-data`'s `tile_colors` example. A
-//! map is drawn from its own `CHK`, so any replay has a picture, on a known map or not.
+//! map is drawn from its own `CHK`, so any replay has a picture, on a known map or not. For the known maps
+//! whose file was at hand, `data/pictures.bin` keeps that picture, to draw them without a replay.
 
 use crate::MapId;
 use crate::chk::sections;
+use crate::table::KnownMap;
 use replay::position::{Position, TILE_SIZE};
 use std::sync::OnceLock;
 
@@ -80,6 +82,14 @@ impl Terrain {
         Some(terrain)
     }
 
+    /// A map of the table, without a replay of it. Its ground is known only for some maps: for the others
+    /// [`Self::pixels`] is empty.
+    pub fn of_known(map: &KnownMap) -> Terrain {
+        let pixels = pictures().iter().find(|p| p.id == map.id).map(|p| p.pixels.clone()).unwrap_or_default();
+        let starts = map.bases.iter().map(|b| b.main).collect();
+        Terrain { id: map.id, width: map.width, height: map.height, pixels, starts }
+    }
+
     /// The map's fingerprint.
     pub fn id(&self) -> MapId {
         self.id
@@ -95,7 +105,8 @@ impl Terrain {
         self.height
     }
 
-    /// One colour a tile, row by row from the top, with the resources painted over the ground.
+    /// One colour a tile, row by row from the top, with the resources painted over the ground; empty when the
+    /// ground is not known (see [`Self::of_known`]).
     pub fn pixels(&self) -> &[Rgb] {
         &self.pixels
     }
@@ -157,9 +168,52 @@ fn read_tilesets(packed: &[u8]) -> Option<Vec<Vec<Rgb>>> {
     Some(out)
 }
 
+/// The picture of a known map.
+struct Picture {
+    id: MapId,
+    pixels: Vec<Rgb>,
+}
+
+/// The pictures that ship with the program.
+fn pictures() -> &'static [Picture] {
+    static PICTURES: OnceLock<Vec<Picture>> = OnceLock::new();
+    PICTURES.get_or_init(|| read_pictures(include_bytes!("../data/pictures.bin")).unwrap_or_default())
+}
+
+/// Reads the pictures: for each map its fingerprint (8 bytes), its width and height in tiles (`u16`), then a
+/// colour a tile.
+fn read_pictures(packed: &[u8]) -> Option<Vec<Picture>> {
+    let data = miniz_oxide::inflate::decompress_to_vec(packed).ok()?;
+    let mut rest = data.as_slice();
+    let mut out = Vec::new();
+    while let Some((id, after)) = rest.split_first_chunk::<8>() {
+        let (size, after) = after.split_first_chunk::<4>()?;
+        let tiles = usize::from(u16_at(size, 0)) * usize::from(u16_at(size, 2));
+        let (pixels, after) = after.split_at_checked(tiles * 3)?;
+        out.push(Picture { id: MapId::from_bytes(*id), pixels: pixels.as_chunks::<3>().0.to_vec() });
+        rest = after;
+    }
+    Some(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn known_maps_have_a_picture_of_their_size_or_none() {
+        assert_ne!(pictures().len(), 0);
+        let maps = crate::Table::builtin().maps();
+        for picture in pictures() {
+            assert!(maps.iter().any(|m| m.id == picture.id), "a picture of a map not in the table");
+        }
+        for map in maps {
+            let terrain = Terrain::of_known(map);
+            let tiles = usize::from(map.width) * usize::from(map.height);
+            assert!([0, tiles].contains(&terrain.pixels().len()), "{}", map.title);
+            assert_eq!(terrain.starts().len(), map.bases.len());
+        }
+    }
 
     fn section(name: &[u8], data: &[u8]) -> Vec<u8> {
         [name, &u32::try_from(data.len()).unwrap().to_le_bytes(), data].concat()

@@ -8,7 +8,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 use crate::platform::clipboard;
 use crate::platform::gfx::Gfx;
 
-use super::keys::key_choices;
+use super::keys::field_choices;
 use super::{Editor, Field, KeyResult, MAX_SUGGESTIONS};
 
 impl Editor {
@@ -33,13 +33,13 @@ impl Editor {
     pub(crate) fn update_suggestions(&mut self, own: &str) {
         self.suggestions.clear();
         self.pick = 0;
-        let Some(Field::Key(k)) = self.focus else { return };
-        if let Some(choices) = key_choices(k) {
+        if let Some(choices) = self.focus.and_then(field_choices) {
             // Every value, with the empty one first to clear the field.
             self.suggestions = [""].iter().chain(choices).map(|v| (v.to_string(), String::new())).collect();
             self.pick = self.suggestions.iter().position(|(v, _)| *v == self.text.trim()).unwrap_or(0);
             return;
         }
+        let Some(Field::Key(k)) = self.focus else { return };
         if !matches!(k, "id" | "counters" | "counters-soft" | "main-vs") {
             return;
         }
@@ -59,7 +59,7 @@ impl Editor {
     /// Takes a suggestion into the field, in place of the part being typed.
     pub(crate) fn accept_suggestion(&mut self, i: usize) -> bool {
         let Some((id, _)) = self.suggestions.get(i).cloned() else { return false };
-        if matches!(self.focus, Some(Field::Key(k)) if key_choices(k).is_some()) {
+        if self.focus.and_then(field_choices).is_some() {
             self.text = id;
             self.caret = self.text.len();
             self.anchor = self.caret;
@@ -95,7 +95,7 @@ impl Editor {
 
     /// Types a character, replacing the selection.
     pub(crate) fn on_char(&mut self, c: char) {
-        if c.is_control() || matches!(self.focus, Some(Field::Key(k)) if key_choices(k).is_some()) {
+        if c.is_control() || self.focus.and_then(field_choices).is_some() {
             return;
         }
         self.delete_selection();

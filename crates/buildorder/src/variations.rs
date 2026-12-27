@@ -2,16 +2,33 @@
 //! point and promote a variation to main line. Ids stay `1`, `2`, `1.1`…:
 //! whenever a branch changes place, it and its descendants are renumbered.
 
+use std::fmt;
+
 use crate::bo::{BoFile, Variation};
 
 /// Why an operation was refused.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum TreeError {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Error {
+    /// There is no variation with this id.
     NoSuchVariation,
+    /// The line to leave does not exist.
     NoSuchLine,
     /// The branch point is outside the line it leaves.
     BadStep,
 }
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Error::NoSuchVariation => "there is no such variation",
+            Error::NoSuchLine => "there is no such line",
+            Error::BadStep => "the step is outside the line",
+        })
+    }
+}
+
+impl std::error::Error for Error {}
 
 fn parent_of(id: &str) -> Option<&str> {
     id.rsplit_once('.').map(|(p, _)| p)
@@ -39,13 +56,17 @@ impl BoFile {
 
     /// Adds an empty variation that leaves `line` at step `from` (from 1).
     /// Its steps start as a copy of the line's from that step, ready to edit.
-    pub fn add_variation(&mut self, line: Option<&str>, from: usize, name: &str) -> Result<String, TreeError> {
+    ///
+    /// # Errors
+    ///
+    /// An [`Error`] if the line does not exist or is shorter than that.
+    pub fn add_variation(&mut self, line: Option<&str>, from: usize, name: &str) -> Result<String, Error> {
         if line.is_some_and(|l| self.variation(l).is_none()) {
-            return Err(TreeError::NoSuchLine);
+            return Err(Error::NoSuchLine);
         }
         let steps = self.line(line);
         if from == 0 || from > steps.len() + 1 {
-            return Err(TreeError::BadStep);
+            return Err(Error::BadStep);
         }
         let id = self.next_id(line);
         self.variations.push(Variation {
@@ -60,9 +81,13 @@ impl BoFile {
     }
 
     /// Deletes a variation and every variation of it. Returns how many went.
-    pub fn delete_variation(&mut self, id: &str) -> Result<usize, TreeError> {
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NoSuchVariation`].
+    pub fn delete_variation(&mut self, id: &str) -> Result<usize, Error> {
         if self.variation(id).is_none() {
-            return Err(TreeError::NoSuchVariation);
+            return Err(Error::NoSuchVariation);
         }
         let before = self.variations.len();
         self.variations.retain(|v| !is_within(&v.id, id));
@@ -72,15 +97,20 @@ impl BoFile {
     /// Moves the step where a variation leaves its line. The steps of the
     /// line between the old and new points are taken into the variation or
     /// given back, so the variation's whole line does not change.
-    pub fn move_branch(&mut self, id: &str, from: usize) -> Result<(), TreeError> {
-        let v = self.variation(id).ok_or(TreeError::NoSuchVariation)?.clone();
+    ///
+    /// # Errors
+    ///
+    /// An [`Error`] if it does not exist, or its line and the one it leaves are
+    /// not the same up to that step.
+    pub fn move_branch(&mut self, id: &str, from: usize) -> Result<(), Error> {
+        let v = self.variation(id).ok_or(Error::NoSuchVariation)?.clone();
         let parent = self.line(v.parent());
         let whole = self.line(Some(id));
         if from == 0 || from > parent.len() + 1 || from > whole.len() + 1 || parent[..from - 1] != whole[..from - 1] {
-            return Err(TreeError::BadStep);
+            return Err(Error::BadStep);
         }
         // Its own variations count steps of its whole line, which is unchanged.
-        let c = self.variations.iter_mut().find(|c| c.id == id).ok_or(TreeError::NoSuchVariation)?;
+        let c = self.variations.iter_mut().find(|c| c.id == id).ok_or(Error::NoSuchVariation)?;
         c.from = from;
         c.steps = whole[from - 1..].to_vec();
         Ok(())
@@ -90,8 +120,12 @@ impl BoFile {
     /// variations. The variation's whole line and the old line's both stay as
     /// they were; only which one is "main" changes. Returns the id the old
     /// line now has. `main_name` names the old main line when it is demoted.
-    pub fn promote(&mut self, id: &str, main_name: &str) -> Result<String, TreeError> {
-        let v = self.variation(id).ok_or(TreeError::NoSuchVariation)?.clone();
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NoSuchVariation`].
+    pub fn promote(&mut self, id: &str, main_name: &str) -> Result<String, Error> {
+        let v = self.variation(id).ok_or(Error::NoSuchVariation)?.clone();
         let parent = v.parent().map(str::to_owned);
         let old_line = self.line(parent.as_deref());
         let new_line = self.line(Some(id));
@@ -109,7 +143,7 @@ impl BoFile {
         for (i, m) in moving.iter().enumerate() {
             renames.push((m.clone(), format!("{demoted_tmp}.#{}", i + 1)));
         }
-        for c in self.variations.iter_mut() {
+        for c in &mut self.variations {
             if let Some((from_p, to_p)) = renames.iter().find(|(f, _)| is_within(&c.id, f)) {
                 c.id = reprefix(&c.id, from_p, to_p);
             }
@@ -120,7 +154,7 @@ impl BoFile {
         match parent.as_deref() {
             None => self.steps = new_line,
             Some(p) => {
-                let pv = self.variations.iter_mut().find(|x| x.id == p).ok_or(TreeError::NoSuchLine)?;
+                let pv = self.variations.iter_mut().find(|x| x.id == p).ok_or(Error::NoSuchLine)?;
                 pv.steps = new_line[pv.from - 1..].to_vec();
             }
         }
@@ -196,8 +230,8 @@ mod tests {
         let mut f = file();
         assert_eq!(f.add_variation(None, 2, "New").unwrap(), "3");
         assert_eq!(f.add_variation(Some("1"), 2, "Sub").unwrap(), "1.2");
-        assert_eq!(f.add_variation(Some("9"), 1, "x"), Err(TreeError::NoSuchLine));
-        assert_eq!(f.add_variation(None, 99, "x"), Err(TreeError::BadStep));
+        assert_eq!(f.add_variation(Some("9"), 1, "x"), Err(Error::NoSuchLine));
+        assert_eq!(f.add_variation(None, 99, "x"), Err(Error::BadStep));
         assert_eq!(f.delete_variation("1").unwrap(), 3);
         assert!(f.variation("1.1").is_none());
     }
@@ -209,7 +243,7 @@ mod tests {
         f.move_branch("2", 2).unwrap();
         assert_eq!(f.variation("2").unwrap().from, 2);
         assert_eq!(names(&f, Some("2")), before);
-        assert_eq!(f.move_branch("2", 5), Err(TreeError::BadStep));
+        assert_eq!(f.move_branch("2", 5), Err(Error::BadStep));
     }
 
     #[test]
@@ -236,9 +270,9 @@ mod tests {
         let mut view = f.variation_view("2").unwrap();
         assert_eq!(view.steps.len(), 4);
         view.steps.pop();
-        assert!(f.set_variation_line("2", view.steps.clone()));
-        assert!(f.variation("2").unwrap().steps.is_empty());
+        assert!(f.set_variation_line("2", &view.steps));
+        assert_eq!(f.variation("2").unwrap().steps, []);
         view.steps.remove(0);
-        assert!(!f.set_variation_line("2", view.steps));
+        assert!(!f.set_variation_line("2", &view.steps));
     }
 }

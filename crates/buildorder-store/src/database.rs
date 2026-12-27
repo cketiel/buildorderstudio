@@ -3,26 +3,67 @@
 //! user's local ones share the format. See docs/STUDIES-AND-DATABASE.md.
 
 use std::collections::HashSet;
+use std::fmt;
+use std::fmt::Write as _;
+use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::bo::{BoFile, escape, unescape};
+use buildorder::bo::{self, BoFile};
+use buildorder::field::{escape, unescape};
+use replay::header::Race;
+
+use crate::files::files_with_extension;
 
 const MAGIC: &str = "BuildOrderBase database";
 const VERSION: u32 = 1;
+/// Name of the manifest, at the root of a database.
 pub const MANIFEST: &str = "database.txt";
+/// Folder of the build orders.
 pub const BUILDS: &str = "builds";
 
-#[derive(Debug, PartialEq, Eq)]
+/// Why a database could not be read or written.
+#[derive(Debug)]
+#[non_exhaustive]
 pub enum Error {
+    /// The manifest is not one of a database.
     NotDatabase,
+    /// Written by a newer version of the format.
     NewerVersion(u32),
-    Io(String),
+    /// A file could not be read or written.
+    Io(io::Error),
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Error::NotDatabase => f.write_str("not a build order database"),
+            Error::NewerVersion(version) => write!(f, "written by a newer version (format {version})"),
+            Error::Io(error) => error.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for Error {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Error::Io(error) => Some(error),
+            Error::NotDatabase | Error::NewerVersion(_) => None,
+        }
+    }
+}
+
+impl From<io::Error> for Error {
+    fn from(error: io::Error) -> Self {
+        Error::Io(error)
+    }
 }
 
 /// The manifest, `database.txt`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Manifest {
+    /// Its id, `buildorderstudio-official`.
     pub id: String,
+    /// Its name.
     pub title: String,
     /// Release of the content, `2026.12.04`.
     pub version: String,
@@ -30,17 +71,20 @@ pub struct Manifest {
     pub updated: String,
     /// Number of build orders, as published (the loaded count is what is shown).
     pub build_orders: usize,
+    /// License of the content.
     pub license: String,
+    /// Where to find it.
     pub homepage: String,
     extra_keys: Vec<(String, String)>,
 }
 
 impl Manifest {
+    /// Text of the file.
     pub fn to_text(&self) -> String {
         let mut out = format!("{MAGIC} {VERSION}\n");
         let mut key = |k: &str, v: &str| {
             if !v.is_empty() {
-                out += &format!("{k} = {}\n", escape(v));
+                let _ = writeln!(out, "{k} = {}", escape(v));
             }
         };
         key("id", &self.id);
@@ -51,11 +95,16 @@ impl Manifest {
         key("license", &self.license);
         key("homepage", &self.homepage);
         for (k, v) in &self.extra_keys {
-            out += &format!("{k} = {v}\n");
+            let _ = writeln!(out, "{k} = {v}");
         }
         out
     }
 
+    /// Reads the manifest from its text.
+    ///
+    /// # Errors
+    ///
+    /// An [`Error`] if it is not a manifest, or a newer version wrote it.
     pub fn parse(text: &str) -> Result<Manifest, Error> {
         let mut lines = text.trim_start_matches('\u{feff}').lines();
         let first = lines.next().unwrap_or("").trim();
@@ -85,7 +134,9 @@ impl Manifest {
 /// How strongly one build order beats another.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Strength {
+    /// It wins most of the time.
     Hard,
+    /// It has the advantage.
     Soft,
 }
 
@@ -94,11 +145,14 @@ pub enum Strength {
 pub struct Entry {
     /// Stable id (`zvt-2-hatch-muta`): the `id` key, or the file name.
     pub id: String,
+    /// Where its file is.
     pub path: PathBuf,
+    /// The build order.
     pub bo: BoFile,
 }
 
 impl Entry {
+    /// Its other names.
     pub fn aliases(&self) -> Vec<String> {
         self.bo.values("alias").collect()
     }
@@ -123,43 +177,55 @@ impl Entry {
 pub enum Problem {
     /// A file that is not a readable build order (path, reason).
     Unreadable(PathBuf, String),
+    /// An id two files share.
     DuplicateId(String),
     /// A counter link to an id that does not exist (from, to).
     UnknownCounter(String, String),
 }
 
+/// A database folder and what it holds.
 #[derive(Clone, Debug, Default)]
 pub struct Database {
+    /// Its folder.
     pub root: PathBuf,
+    /// Its manifest.
     pub manifest: Manifest,
+    /// Its build orders, by path.
     pub entries: Vec<Entry>,
+    /// What is wrong in it.
     pub problems: Vec<Problem>,
 }
 
 impl Database {
     /// Creates an empty local database in `root`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Io`] if the folder cannot be written.
     pub fn create(root: &Path, id: &str, title: &str) -> Result<Database, Error> {
         let manifest = Manifest { id: id.to_owned(), title: title.to_owned(), ..Manifest::default() };
-        std::fs::create_dir_all(root.join(BUILDS)).map_err(io)?;
-        std::fs::write(root.join(MANIFEST), manifest.to_text()).map_err(io)?;
+        std::fs::create_dir_all(root.join(BUILDS))?;
+        std::fs::write(root.join(MANIFEST), manifest.to_text())?;
         Ok(Database { root: root.to_owned(), manifest, ..Database::default() })
     }
 
     /// Reads a database folder: the manifest and every `.bo` under `builds/`.
+    ///
+    /// # Errors
+    ///
+    /// An [`Error`] if the manifest cannot be read. A build order that cannot
+    /// is one of the [`Database::problems`].
     pub fn load(root: &Path) -> Result<Database, Error> {
-        let text = std::fs::read_to_string(root.join(MANIFEST)).map_err(io)?;
+        let text = std::fs::read_to_string(root.join(MANIFEST))?;
         let manifest = Manifest::parse(&text)?;
         let mut db = Database { root: root.to_owned(), manifest, ..Database::default() };
-        let mut files = Vec::new();
-        collect(&root.join(BUILDS), &mut files);
-        files.sort();
         let mut seen = HashSet::new();
-        for path in files {
+        for path in files_with_extension(&root.join(BUILDS), bo::EXTENSION) {
             let bo = match std::fs::read_to_string(&path) {
                 Ok(t) => match BoFile::parse(&t) {
                     Ok(bo) => bo,
                     Err(e) => {
-                        db.problems.push(Problem::Unreadable(path, format!("{e:?}")));
+                        db.problems.push(Problem::Unreadable(path, e.to_string()));
                         continue;
                     }
                 },
@@ -184,6 +250,7 @@ impl Database {
         Ok(db)
     }
 
+    /// The build order with this id.
     pub fn get(&self, id: &str) -> Option<&Entry> {
         self.entries.iter().find(|e| e.id == id)
     }
@@ -195,22 +262,27 @@ impl Database {
 
     /// Writes a build order into the database, under
     /// `builds/<race>/<matchup>/<id>.bo`, replacing one with the same id.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Io`] if it cannot be written.
     pub fn save(&mut self, id: &str, bo: BoFile) -> Result<(), Error> {
         let race = bo.race.map_or("other", |r| match r {
-            replay::header::Race::Protoss => "protoss",
-            replay::header::Race::Terran => "terran",
-            replay::header::Race::Zerg => "zerg",
-            replay::header::Race::Other(_) => "other",
+            Race::Protoss => "protoss",
+            Race::Terran => "terran",
+            Race::Zerg => "zerg",
+            Race::Other(_) => "other",
         });
         let matchup = if bo.matchup.is_empty() { "any".to_owned() } else { bo.matchup.to_lowercase() };
         let dir = self.root.join(BUILDS).join(race).join(matchup);
-        std::fs::create_dir_all(&dir).map_err(io)?;
-        let path = dir.join(format!("{id}.{}", crate::bo::EXTENSION));
-        std::fs::write(&path, bo.to_text()).map_err(io)?;
+        std::fs::create_dir_all(&dir)?;
+        let path = dir.join(format!("{id}.{}", bo::EXTENSION));
+        std::fs::write(&path, bo.to_text())?;
         self.entries.retain(|e| e.id != id);
         self.entries.push(Entry { id: id.to_owned(), path, bo });
         self.manifest.build_orders = self.entries.len();
-        std::fs::write(self.root.join(MANIFEST), self.manifest.to_text()).map_err(io)
+        std::fs::write(self.root.join(MANIFEST), self.manifest.to_text())?;
+        Ok(())
     }
 }
 
@@ -225,21 +297,6 @@ pub fn make_id(matchup: &str, title: &str) -> String {
         }
     }
     out.trim_end_matches('-').to_owned()
-}
-
-fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
-    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            collect(&path, out);
-        } else if path.extension().is_some_and(|e| e.eq_ignore_ascii_case(crate::bo::EXTENSION)) {
-            out.push(path);
-        }
-    }
-}
-
-fn io(e: std::io::Error) -> Error {
-    Error::Io(e.to_string())
 }
 
 #[cfg(test)]
@@ -258,8 +315,8 @@ mod tests {
         .unwrap();
         assert_eq!(m.build_orders, 2);
         assert_eq!(Manifest::parse(&m.to_text()).unwrap(), m);
-        assert_eq!(Manifest::parse("BuildOrderBase database 2\n"), Err(Error::NewerVersion(2)));
-        assert_eq!(Manifest::parse("hello\n"), Err(Error::NotDatabase));
+        assert!(matches!(Manifest::parse("BuildOrderBase database 2\n"), Err(Error::NewerVersion(2))));
+        assert!(matches!(Manifest::parse("hello\n"), Err(Error::NotDatabase)));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/replay", "crates/support", "crates/buildorder", "crates/sc-data", "crates/engine", "app"]
+members = ["crates/replay", "crates/support", "crates/buildorder", "crates/buildorder-store", "crates/sc-data", "crates/engine", "app"]
 
 [workspace.package]
 version = "0.4.0"
@@ -8,6 +8,25 @@ edition = "2024"
 rust-version = "1.88"
 license = "MIT"
 repository = "https://github.com/cketiel/buildorderstudio"
+
+[workspace.lints.rust]
+missing_docs = "warn"
+unreachable_pub = "warn"
+unsafe_op_in_unsafe_fn = "warn"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+dbg_macro = "warn"
+todo = "warn"
+undocumented_unsafe_blocks = "warn"
+unwrap_used = "warn"
+# More noise than help.
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+similar_names = "allow"
+too_many_lines = "allow"
 
 # Smallest and fastest executable: whole-program optimisation, no unwinding.
 [profile.release]

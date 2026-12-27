@@ -6,10 +6,14 @@
 //! inside that one (`PvZ repertoire\Openings\`). See docs/FILE-FORMATS.md and
 //! docs/STUDIES-AND-DATABASE.md.
 
+use std::fmt;
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use crate::bo::{escape, race_from_name, race_name, unescape};
 use replay::header::Race;
+
+use crate::bo::{race_from_name, race_name};
+use crate::field::{escape, unescape};
 
 const MAGIC: &str = "BuildOrderStudio study";
 const VERSION: u32 = 1;
@@ -17,18 +21,35 @@ const VERSION: u32 = 1;
 pub const EXTENSION: &str = "bos";
 
 /// Why a `.bos` file could not be read.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Error {
+    /// The first line is not a study signature.
     NotStudy,
+    /// Written by a newer version of the format.
     NewerVersion(u32),
     /// A line that cannot be understood (line number, from 1).
     BadLine(usize),
 }
 
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Error::NotStudy => f.write_str("not a study file"),
+            Error::NewerVersion(version) => write!(f, "written by a newer version (format {version})"),
+            Error::BadLine(line) => write!(f, "line {line} cannot be understood"),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
 /// What an entry refers to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
+    /// A `.bo` file.
     BuildOrder,
+    /// A `.rep` file.
     Replay,
 }
 
@@ -45,7 +66,9 @@ impl Kind {
 /// with `/` as separator.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entry {
+    /// What it is.
     pub kind: Kind,
+    /// Where it is.
     pub path: String,
 }
 
@@ -53,15 +76,20 @@ pub struct Entry {
 /// in the order shown.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Folder {
+    /// Its path in the study.
     pub path: String,
+    /// Its files.
     pub entries: Vec<Entry>,
 }
 
+/// A repertoire of build orders.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Study {
+    /// Its title.
     pub title: String,
     /// The race the repertoire is for, if it is for one.
     pub race: Option<Race>,
+    /// Notes on the whole study.
     pub notes: String,
     /// The root first, then the folders in the order shown.
     pub folders: Vec<Folder>,
@@ -69,6 +97,7 @@ pub struct Study {
 }
 
 impl Study {
+    /// A study with nothing in it yet.
     pub fn new(title: &str, race: Option<Race>) -> Study {
         Study { title: title.to_owned(), race, folders: vec![Folder::default()], ..Study::default() }
     }
@@ -83,36 +112,34 @@ impl Study {
         if self.folders.is_empty() {
             self.folders.push(Folder::default());
         }
-        let i = match self.folders.iter().position(|f| f.path == path) {
-            Some(i) => i,
-            None => {
-                self.folders.push(Folder { path: path.to_owned(), entries: Vec::new() });
-                self.folders.len() - 1
-            }
+        let i = if let Some(i) = self.folders.iter().position(|f| f.path == path) {
+            i
+        } else {
+            self.folders.push(Folder { path: path.to_owned(), entries: Vec::new() });
+            self.folders.len() - 1
         };
         &mut self.folders[i]
     }
 
     /// Removes a folder, its subfolders and their entries.
-    #[allow(dead_code)] // folder editing and links, not offered in the panel yet
     pub fn remove_folder(&mut self, path: &str) {
         let prefix = format!("{path}/");
         self.folders.retain(|f| f.path.is_empty() || (f.path != path && !f.path.starts_with(&prefix)));
     }
 
     /// Renames a folder and its subfolders.
-    #[allow(dead_code)] // folder editing and links, not offered in the panel yet
     pub fn rename_folder(&mut self, from: &str, to: &str) {
         let prefix = format!("{from}/");
         for f in &mut self.folders {
             if f.path == from {
-                f.path = to.to_owned();
+                to.clone_into(&mut f.path);
             } else if let Some(rest) = f.path.strip_prefix(&prefix) {
                 f.path = format!("{to}/{rest}");
             }
         }
     }
 
+    /// Every file of the study, with its folder.
     pub fn entries(&self) -> impl Iterator<Item = (&Folder, &Entry)> {
         self.folders.iter().flat_map(|f| f.entries.iter().map(move |e| (f, e)))
     }
@@ -138,78 +165,14 @@ impl Study {
     }
 
     /// Entry path of a file in a study folder.
-    fn entry_path(study_file: &Path, folder: &str, name: &str) -> String {
+    pub fn entry_path(study_file: &Path, folder: &str, name: &str) -> String {
         let dir = Self::content_dir(study_file);
         let dir_name = dir.file_name().and_then(|s| s.to_str()).unwrap_or_default();
         let folder = folder.trim_matches('/');
         if folder.is_empty() { format!("{dir_name}/{name}") } else { format!("{dir_name}/{folder}/{name}") }
     }
 
-    /// A file name not taken in `dir`: `stem.ext`, `stem (2).ext`…
-    fn free_name(dir: &Path, stem: &str, ext: &str) -> String {
-        let mut name = format!("{stem}.{ext}");
-        let mut n = 2;
-        while dir.join(&name).exists() {
-            name = format!("{stem} ({n}).{ext}");
-            n += 1;
-        }
-        name
-    }
-
-    /// Adds a build order to a folder by copying it into that folder of the
-    /// study on disk (a free name is chosen if one is taken). Returns the entry.
-    pub fn add_copy(&mut self, study_file: &Path, folder: &str, source: &Path) -> std::io::Result<Entry> {
-        let data = std::fs::read(source)?;
-        let stem = source.file_stem().and_then(|s| s.to_str()).unwrap_or("build order");
-        let ext = source.extension().and_then(|s| s.to_str()).unwrap_or(crate::bo::EXTENSION);
-        self.add_new(study_file, folder, stem, ext, &data)
-    }
-
-    /// Adds a new file to a folder, written with `data`. Returns the entry.
-    pub fn add_new(&mut self, study_file: &Path, folder: &str, stem: &str, ext: &str, data: &[u8]) -> std::io::Result<Entry> {
-        let dir = Self::folder_dir(study_file, folder);
-        std::fs::create_dir_all(&dir)?;
-        let name = Self::free_name(&dir, stem, ext);
-        std::fs::write(dir.join(&name), data)?;
-        let kind = if ext.eq_ignore_ascii_case("rep") { Kind::Replay } else { Kind::BuildOrder };
-        let entry = Entry { kind, path: Self::entry_path(study_file, folder, &name) };
-        self.folder_mut(folder).entries.push(entry.clone());
-        Ok(entry)
-    }
-
-    /// Makes the folders real: each folder of the study exists on disk, and
-    /// each file copied into the study sits in its folder's directory (files
-    /// of studies made before, all in the top directory, are moved there).
-    pub fn organize(&mut self, study_file: &Path) -> std::io::Result<()> {
-        for k in 0..self.folders.len() {
-            let path = self.folders[k].path.clone();
-            std::fs::create_dir_all(Self::folder_dir(study_file, &path))?;
-            for e in &mut self.folders[k].entries {
-                if !Self::is_own(study_file, e) {
-                    continue;
-                }
-                let name = e.path.rsplit('/').next().unwrap_or_default().to_owned();
-                let want = Self::entry_path(study_file, &path, &name);
-                if e.path == want {
-                    continue;
-                }
-                let from = Self::resolve(study_file, e);
-                if !from.exists() {
-                    continue;
-                }
-                let dir = Self::folder_dir(study_file, &path);
-                let stem = from.file_stem().and_then(|s| s.to_str()).unwrap_or("build order").to_owned();
-                let ext = from.extension().and_then(|s| s.to_str()).unwrap_or(crate::bo::EXTENSION).to_owned();
-                let free = Self::free_name(&dir, &stem, &ext);
-                std::fs::rename(&from, dir.join(&free))?;
-                e.path = Self::entry_path(study_file, &path, &free);
-            }
-        }
-        Ok(())
-    }
-
     /// Adds a reference to a file kept elsewhere (shown with a link icon).
-    #[allow(dead_code)] // folder editing and links, not offered in the panel yet
     pub fn add_link(&mut self, study_file: &Path, folder: &str, kind: Kind, target: &Path) -> Entry {
         let base = study_file.parent().unwrap_or(Path::new(""));
         let entry = Entry { kind, path: relative(base, target) };
@@ -225,32 +188,39 @@ impl Study {
         entry.path.starts_with(&format!("{name}/"))
     }
 
+    /// Text of the file.
     pub fn to_text(&self) -> String {
         let mut out = format!("{MAGIC} {VERSION}\n");
         let mut key = |k: &str, v: &str| {
             if !v.is_empty() {
-                out += &format!("{k} = {}\n", escape(v));
+                let _ = writeln!(out, "{k} = {}", escape(v));
             }
         };
         key("title", &self.title);
         key("race", self.race.map_or("", race_name));
         key("notes", &self.notes);
         for (k, v) in &self.extra_keys {
-            out += &format!("{k} = {v}\n");
+            let _ = writeln!(out, "{k} = {v}");
         }
         for f in &self.folders {
             if !f.path.is_empty() {
-                out += &format!("\n[folder \"{}\"]\n", f.path.replace('"', "'"));
+                let _ = writeln!(out, "\n[folder \"{}\"]", f.path.replace('"', "'"));
             } else if !f.entries.is_empty() {
                 out.push('\n');
             }
             for e in &f.entries {
-                out += &format!("{} = {}\n", e.kind.key(), e.path);
+                let _ = writeln!(out, "{} = {}", e.kind.key(), e.path);
             }
         }
         out
     }
 
+    /// Reads a study from its text.
+    ///
+    /// # Errors
+    ///
+    /// An [`Error`] if it is not a study, a newer version wrote it, or a line
+    /// cannot be understood.
     pub fn parse(text: &str) -> Result<Study, Error> {
         let mut lines = text.trim_start_matches('\u{feff}').lines().enumerate();
         let first = lines.next().map_or("", |(_, l)| l.trim());
@@ -288,7 +258,6 @@ impl Study {
 }
 
 /// `target` relative to `base`, with `/` as separator (`..` where needed).
-#[allow(dead_code)] // folder editing and links, not offered in the panel yet
 fn relative(base: &Path, target: &Path) -> String {
     let b: Vec<_> = base.components().collect();
     let t: Vec<_> = target.components().collect();
@@ -352,38 +321,12 @@ replay = ../Replays/Krasnov - Apolo - 1.rep
     }
 
     #[test]
-    fn copies_and_links() {
-        let dir = std::env::temp_dir().join(format!("buildorderstudio-study-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(dir.join("Build orders")).unwrap();
-        let src = dir.join("Build orders").join("Forge FE.bo");
-        std::fs::write(&src, "BuildOrderStudio build-order 1\n").unwrap();
-        let file = dir.join("Studies").join("PvZ.bos");
+    fn links_are_relative_to_the_study() {
+        let file = Path::new("docs/Studies/PvZ.bos");
         let mut s = Study::new("PvZ", Some(Race::Protoss));
-        let a = s.add_copy(&file, "Openings", &src).unwrap();
-        let b = s.add_copy(&file, "Openings", &src).unwrap();
-        assert_eq!(a.path, "PvZ/Openings/Forge FE.bo");
-        assert_eq!(b.path, "PvZ/Openings/Forge FE (2).bo");
-        assert!(Study::resolve(&file, &b).exists());
-        assert!(Study::is_own(&file, &a));
-        let l = s.add_link(&file, "", Kind::BuildOrder, &src);
+        let l = s.add_link(file, "", Kind::BuildOrder, Path::new("docs/Build orders/Forge FE.bo"));
         assert_eq!(l.path, "../Build orders/Forge FE.bo");
-        assert!(!Study::is_own(&file, &l));
-        assert!(Study::resolve(&file, &l).exists());
-        // A study from before real folders: its copies move into their folder.
-        let old = s.folder_mut("Games");
-        std::fs::write(
-            dir.join("Studies").join("PvZ").join("game.bo"),
-            "BuildOrderStudio build-order 1
-",
-        )
-        .unwrap();
-        old.entries.push(Entry { kind: Kind::BuildOrder, path: "PvZ/game.bo".into() });
-        s.organize(&file).unwrap();
-        let moved = &s.folders.iter().find(|f| f.path == "Games").unwrap().entries[0];
-        assert_eq!(moved.path, "PvZ/Games/game.bo");
-        assert!(Study::resolve(&file, moved).exists());
-        assert!(Study::folder_dir(&file, "Openings").is_dir());
-        let _ = std::fs::remove_dir_all(&dir);
+        assert!(!Study::is_own(file, &l));
+        assert!(Study::is_own(file, &Entry { kind: Kind::BuildOrder, path: Study::entry_path(file, "Openings", "Forge FE.bo") }));
     }
 }

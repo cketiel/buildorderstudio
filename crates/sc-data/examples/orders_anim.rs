@@ -1,24 +1,25 @@
 //! Lists every order of `orders.dat` with its name and the animation it plays.
+//!
+//! Usage: `cargo run -p sc-data --example orders_anim`
 
-use sc_data::dat::{Column, Dat};
+use std::error::Error;
+use std::path::Path;
+
+use sc_data::casc::{DEFAULT_INSTALLATION, Storage};
+use sc_data::dat::{Dat, orders};
 use sc_data::iscript::ANIMATIONS;
 
-const LABEL: Column = Column { offset: 0, size: 2, first: 0, count: 189 };
-const INTERRUPTABLE: Column = Column { offset: 1323, size: 1, first: 0, count: 189 };
-const QUEUEABLE: Column = Column { offset: 1701, size: 1, first: 0, count: 189 };
-const ANIMATION: Column = Column { offset: 3024, size: 1, first: 0, count: 189 };
-
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let s = sc_data::casc::Storage::open(std::path::Path::new(r"C:\Program Files (x86)\StarCraft"))?;
-    let o = Dat::new(s.read("arr/orders.dat")?, 4158)?;
-    let tbl = sc_data::tbl::parse(&s.read("rez/stat_txt.tbl")?)?;
-    for i in 0..189 {
-        let label = o.get(LABEL, i).unwrap() as usize;
-        // Labels are 1-based string numbers; 0 means none.
-        let name = if label == 0 { "-" } else { tbl.get(label - 1).map(String::as_str).unwrap_or("?") };
-        let anim = o.get(ANIMATION, i).unwrap() as usize;
-        let a = ANIMATIONS.get(anim).copied().unwrap_or("none");
-        println!("{i:3} {name:32} anim {anim:3} {a:14} int {} queue {}", o.get(INTERRUPTABLE, i).unwrap(), o.get(QUEUEABLE, i).unwrap());
+fn main() -> Result<(), Box<dyn Error>> {
+    let storage = Storage::open(Path::new(DEFAULT_INSTALLATION))?;
+    let table = Dat::new(storage.read("arr/orders.dat")?, orders::SIZE)?;
+    let strings = sc_data::tbl::parse(&storage.read("rez/stat_txt.tbl")?)?;
+    for id in 0..orders::ENTRIES {
+        let label = table.value(orders::LABEL, id)? as usize;
+        let name = if label == 0 { "-" } else { strings.get(label - 1).map_or("?", String::as_str) };
+        let animation = table.value(orders::ANIMATION, id)? as usize;
+        let animation_name = ANIMATIONS.get(animation).copied().unwrap_or("none");
+        let (interruptable, queueable) = (table.value(orders::INTERRUPTABLE, id)?, table.value(orders::QUEUEABLE, id)?);
+        println!("{id:3} {name:32} anim {animation:3} {animation_name:14} int {interruptable} queue {queueable}");
     }
     Ok(())
 }

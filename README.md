@@ -313,14 +313,17 @@ above, but it makes reading, debugging and profiling the code much easier.
 ```
 buildorderstudio/
 ├─ crates/
-│  ├─ replay/         Replay reader and build order extraction (no Windows dependencies)
-│  ├─ buildorder/     Build order files, studies, databases, retiming and replay analysis
-│  └─ support/        Utilities: zip, SHA-256, JSON, text merge, message templates
+│  ├─ replay/            Replay reader and build order extraction (no Windows dependencies)
+│  ├─ buildorder/        Build order files, studies, proposals, retiming and replay analysis
+│  ├─ buildorder-store/  Build orders on disk: databases, study folders, replay identification
+│  ├─ engine/            Game simulator
+│  ├─ sc-data/           Reader of the game's own files, for the development tools
+│  └─ support/           Utilities: zip, SHA-256, JSON, text merge, message templates
 ├─ app/               Windows application: Win32 + Direct2D + DirectWrite
 │  ├─ build.rs        Icon, version information and manifest embedded in the executable
-│  └─ src/            platform (window, graphics, network), ui, document, services, i18n
+│  └─ src/            app, platform (window, graphics, dialogs, network), ui, document, services, i18n
 ├─ assets/            Application icon and unit icon atlas
-├─ docs/              Architecture, file formats, test corpus, metrics and screenshots
+├─ docs/              Architecture, Rust guide, file formats, test corpus, metrics and screenshots
 ├─ worker/            Key service for contributors without a GitHub account
 ├─ scripts/           Asset generation, benchmarks and screenshots (PowerShell)
 └─ tests/             Test corpus, downloaded locally (not versioned)

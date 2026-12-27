@@ -27,6 +27,7 @@ pub enum Format {
 /// The decompressed sections the reader needs.
 #[derive(Debug)]
 pub struct Sections {
+    /// Replay family.
     pub format: Format,
     /// Game header, always [`HEADER_SIZE`] bytes.
     pub header: Vec<u8>,
@@ -52,6 +53,8 @@ const LMTS_UNITS: usize = 12;
 
 /// Size of the Remastered long names table (12 slots of 96 bytes).
 pub const NAMES_SIZE: usize = 1152;
+/// First byte of every zlib stream of a replay.
+const ZLIB_FIRST_BYTE: u8 = 0x78;
 /// Maximum decompressed size of a single chunk.
 const CHUNK_OUT: usize = 8192;
 /// Defensive limit for declared section sizes. The commands of a very long
@@ -66,8 +69,13 @@ struct Reader<'a> {
 
 impl<'a> Reader<'a> {
     fn u32(&mut self) -> Result<usize> {
-        let b = self.bytes(4)?;
-        Ok(u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize)
+        Ok(u32::from_le_bytes(self.array()?) as usize)
+    }
+
+    fn array<const N: usize>(&mut self) -> Result<[u8; N]> {
+        let bytes = self.data.get(self.pos..).and_then(|b| b.first_chunk()).ok_or(Error::Truncated)?;
+        self.pos += N;
+        Ok(*bytes)
     }
 
     fn bytes(&mut self, n: usize) -> Result<&'a [u8]> {
@@ -125,7 +133,7 @@ impl<'a> Reader<'a> {
 
     /// Tells whether the next section is a size section (one raw 4-byte chunk).
     fn next_is_size_section(&self) -> bool {
-        let at = |i: usize| self.data.get(self.pos + i..self.pos + i + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+        let at = |i: usize| self.data.get(self.pos + i..).and_then(|b| b.first_chunk()).map(|b| u32::from_le_bytes(*b));
         at(4) == Some(1) && at(8) == Some(4)
     }
 
@@ -137,6 +145,10 @@ impl<'a> Reader<'a> {
 }
 
 /// Reads the sections the build order needs from a complete replay in memory.
+///
+/// # Errors
+///
+/// An [`Error`] if it is not a replay, or a section the build order needs is damaged.
 pub fn read_sections(data: &[u8]) -> Result<Sections> {
     let mut r = Reader { data, pos: 0 };
 
@@ -153,9 +165,9 @@ pub fn read_sections(data: &[u8]) -> Result<Sections> {
     // the first header chunk: zlib streams start with 0x78.
     if format == Format::Legacy {
         let first = data.get(r.pos + 12).copied().ok_or(Error::Truncated)?;
-        let len = data.get(r.pos + 8..r.pos + 12).ok_or(Error::Truncated)?;
-        let len = u32::from_le_bytes([len[0], len[1], len[2], len[3]]) as usize;
-        if first == 0x78 && len != HEADER_SIZE {
+        let len = data.get(r.pos + 8..).and_then(|b| b.first_chunk()).ok_or(Error::Truncated)?;
+        let len = u32::from_le_bytes(*len) as usize;
+        if first == ZLIB_FIRST_BYTE && len != HEADER_SIZE {
             format = Format::Scr118;
         }
     }
@@ -184,14 +196,16 @@ pub fn read_sections(data: &[u8]) -> Result<Sections> {
             r.pos = r.pos.max(off);
         }
         // Extensions are optional: a damaged one ends the reading without failing the replay.
-        while let (Ok(id), Ok(raw)) = (r.bytes(4).map(|b| [b[0], b[1], b[2], b[3]]), r.u32()) {
+        while let (Ok(id), Ok(raw)) = (r.array::<4>(), r.u32()) {
             let ext = match EXTENSIONS.iter().find(|(name, _)| **name == id) {
                 Some(&(_, size)) => r.section(size, format),
-                None => r.bytes(raw).map(|b| b.to_vec()),
+                None => r.bytes(raw).map(<[u8]>::to_vec),
             };
             let Ok(ext) = ext else { break };
-            if &id == b"LMTS" && ext.len() >= LMTS_UNITS + 4 {
-                unit_limit = u32::from_le_bytes([ext[12], ext[13], ext[14], ext[15]]);
+            if &id == b"LMTS"
+                && let Some(units) = ext.get(LMTS_UNITS..).and_then(|b| b.first_chunk())
+            {
+                unit_limit = u32::from_le_bytes(*units);
             }
         }
     }

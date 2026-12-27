@@ -11,13 +11,13 @@
 use std::path::{Path, PathBuf};
 
 /// Height of a row, in logical pixels.
-pub const ROW_H: f32 = 22.0;
+pub(crate) const ROW_H: f32 = 22.0;
 /// Indentation per level.
-pub const INDENT: f32 = 14.0;
+pub(crate) const INDENT: f32 = 14.0;
 
 /// What a row of the tree is.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Kind {
+pub(crate) enum Kind {
     Folder,
     /// A StarCraft replay (`.rep`).
     Replay,
@@ -29,7 +29,7 @@ pub enum Kind {
 
 impl Kind {
     /// Kind of a file from its extension, if the application deals with it.
-    pub fn of_file(path: &Path) -> Option<Kind> {
+    pub(crate) fn of_file(path: &Path) -> Option<Kind> {
         let ext = path.extension()?.to_string_lossy().to_ascii_lowercase();
         match ext.as_str() {
             "rep" => Some(Kind::Replay),
@@ -40,7 +40,7 @@ impl Kind {
     }
 }
 
-pub struct Node {
+pub(crate) struct Node {
     pub path: PathBuf,
     pub name: String,
     pub kind: Kind,
@@ -52,7 +52,7 @@ pub struct Node {
 
 /// Movement keys of the tree.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Key {
+pub(crate) enum Key {
     Up,
     Down,
     Left,
@@ -64,7 +64,7 @@ pub enum Key {
     Enter,
 }
 
-pub struct Explorer {
+pub(crate) struct Explorer {
     nodes: Vec<Node>,
     /// Root nodes, top to bottom; the first is the replays folder.
     roots: Vec<usize>,
@@ -78,7 +78,7 @@ pub struct Explorer {
 
 impl Explorer {
     /// A tree with these roots (at least one), expanded.
-    pub fn new(roots: Vec<PathBuf>) -> Self {
+    pub(crate) fn new(roots: Vec<PathBuf>) -> Self {
         let mut ex = Self { nodes: Vec::new(), roots: Vec::new(), rows: Vec::new(), selected: None, scroll: 0.0 };
         for root in roots {
             let name = root.file_name().map_or_else(|| root.display().to_string(), |n| n.to_string_lossy().into_owned());
@@ -93,38 +93,38 @@ impl Explorer {
     }
 
     /// Folder at the root of the tree (the first root: the replays folder).
-    pub fn root(&self) -> &Path {
+    pub(crate) fn root(&self) -> &Path {
         &self.nodes[0].path
     }
 
     /// Paths of the roots.
-    pub fn root_paths(&self) -> Vec<PathBuf> {
+    pub(crate) fn root_paths(&self) -> Vec<PathBuf> {
         self.roots.iter().map(|&r| self.nodes[r].path.clone()).collect()
     }
 
     /// Changes the roots, keeping what was expanded and selected.
-    pub fn set_roots(&mut self, roots: Vec<PathBuf>) {
+    pub(crate) fn set_roots(&mut self, roots: Vec<PathBuf>) {
         if roots != self.root_paths() {
             self.refresh_with(roots);
         }
     }
 
     /// The first root folder exists.
-    pub fn exists(&self) -> bool {
+    pub(crate) fn exists(&self) -> bool {
         self.nodes[0].path.is_dir()
     }
 
-    pub fn node(&self, i: usize) -> &Node {
+    pub(crate) fn node(&self, i: usize) -> &Node {
         &self.nodes[i]
     }
 
     /// The selected node, if any.
-    pub fn selection(&self) -> Option<&Node> {
+    pub(crate) fn selection(&self) -> Option<&Node> {
         self.selected.map(|i| &self.nodes[i])
     }
 
     /// Number of entries a folder holds (once read).
-    pub fn child_count(&self, i: usize) -> usize {
+    pub(crate) fn child_count(&self, i: usize) -> usize {
         self.nodes[i].children.len()
     }
 
@@ -176,12 +176,12 @@ impl Explorer {
     }
 
     /// Row of a node, if it is visible.
-    pub fn row_of(&self, node: usize) -> Option<usize> {
+    pub(crate) fn row_of(&self, node: usize) -> Option<usize> {
         self.rows.iter().position(|&n| n == node)
     }
 
     /// Expands or collapses a folder.
-    pub fn toggle(&mut self, i: usize) {
+    pub(crate) fn toggle(&mut self, i: usize) {
         if self.nodes[i].kind != Kind::Folder {
             return;
         }
@@ -194,7 +194,7 @@ impl Explorer {
     }
 
     /// Collapses every folder but the roots.
-    pub fn collapse_all(&mut self) {
+    pub(crate) fn collapse_all(&mut self) {
         for n in self.nodes.iter_mut().filter(|n| n.depth > 0) {
             n.expanded = false;
         }
@@ -207,7 +207,7 @@ impl Explorer {
 
     /// Reads every expanded folder again, keeping what was expanded and
     /// selected (by path).
-    pub fn refresh(&mut self) {
+    pub(crate) fn refresh(&mut self) {
         self.refresh_with(self.root_paths());
     }
 
@@ -230,7 +230,7 @@ impl Explorer {
     }
 
     /// Selects a row.
-    pub fn select_row(&mut self, row: usize) {
+    pub(crate) fn select_row(&mut self, row: usize) {
         if let Some(&n) = self.rows.get(row) {
             self.selected = Some(n);
         }
@@ -238,7 +238,7 @@ impl Explorer {
 
     /// Selects a file by path, expanding the folders above it, if it is in
     /// the tree.
-    pub fn reveal(&mut self, path: &Path) -> bool {
+    pub(crate) fn reveal(&mut self, path: &Path) -> bool {
         let Some((mut at, rest)) = self.roots.iter().find_map(|&r| Some((r, path.strip_prefix(&self.nodes[r].path).ok()?.to_path_buf())))
         else {
             return false;
@@ -257,7 +257,7 @@ impl Explorer {
     }
 
     /// Scrolls so a row is inside a tree view of height `view_h`.
-    pub fn ensure_visible(&mut self, row: usize, view_h: f32) {
+    pub(crate) fn ensure_visible(&mut self, row: usize, view_h: f32) {
         let top = row as f32 * ROW_H;
         if top < self.scroll {
             self.scroll = top;
@@ -268,13 +268,13 @@ impl Explorer {
     }
 
     /// Keeps the scroll offset inside the tree.
-    pub fn clamp_scroll(&mut self, view_h: f32) {
+    pub(crate) fn clamp_scroll(&mut self, view_h: f32) {
         let max = (self.rows.len() as f32 * ROW_H - view_h).max(0.0);
         self.scroll = self.scroll.clamp(0.0, max);
     }
 
     /// Handles a movement key. Returns the file to open (Enter on a file).
-    pub fn key(&mut self, key: Key, view_h: f32) -> Option<PathBuf> {
+    pub(crate) fn key(&mut self, key: Key, view_h: f32) -> Option<PathBuf> {
         let last = self.rows.len().saturating_sub(1);
         let row = self.selected.and_then(|s| self.row_of(s));
         let page = ((view_h / ROW_H) as usize).max(1);
@@ -288,10 +288,9 @@ impl Explorer {
                     return Some(self.nodes[n].path.clone());
                 }
             }
-            (_, None) => Some(0),
             (Key::Up, Some(r)) => Some(r.saturating_sub(1)),
             (Key::Down, Some(r)) => Some((r + 1).min(last)),
-            (Key::Home, _) => Some(0),
+            (_, None) | (Key::Home, _) => Some(0),
             (Key::End, _) => Some(last),
             (Key::PageUp, Some(r)) => Some(r.saturating_sub(page)),
             (Key::PageDown, Some(r)) => Some((r + page).min(last)),

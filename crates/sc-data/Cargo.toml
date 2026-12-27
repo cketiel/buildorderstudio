@@ -14,3 +14,6 @@ miniz_oxide = { version = "0.9", default-features = false, features = ["with-all
 
 [dev-dependencies]
 replay = { path = "../replay" }
+
+[lints]
+workspace = true

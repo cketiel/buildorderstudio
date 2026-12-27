@@ -1,24 +1,33 @@
 //! Prints each player's gathered minerals and gas every 720 frames: "replay slot frame minerals gas".
-//! Usage: income <file.rep>...
-fn main() {
+//!
+//! Usage: `cargo run --release -p engine --example income -- <file.rep>...`
+
+use std::error::Error;
+use std::path::Path;
+
+/// Frames between two lines.
+const INTERVAL: u32 = 720;
+/// Last frame printed: about ten minutes.
+const LAST_FRAME: u32 = 14_400;
+
+fn main() -> Result<(), Box<dyn Error>> {
     for path in std::env::args().skip(1) {
-        let name = std::path::Path::new(&path).file_name().unwrap().to_string_lossy().to_string();
-        let data = std::fs::read(&path).unwrap();
-        let Ok(s) = replay::container::read_sections(&data) else { continue };
-        let Ok(h) = replay::header::parse_header(&s) else { continue };
-        let mut g = engine::Game::new(&h, &s.map, s.unit_limit);
+        let name = Path::new(&path).file_name().unwrap_or_default().to_string_lossy();
+        let Ok(sections) = replay::container::read_sections(&std::fs::read(&path)?) else { continue };
+        let Ok(header) = replay::header::parse_header(&sections) else { continue };
+        let mut game = engine::Game::new(&header, &sections.map, sections.unit_limit);
         let mut last = 0;
-        for c in replay::commands::commands(&s.commands) {
-            last = c.frame;
-            g.feed(&c);
+        for command in replay::commands::commands(&sections.commands) {
+            last = command.frame;
+            game.feed(&command);
         }
-        let mut f = 720;
-        while f <= last.min(14400) {
-            g.run_to(f);
-            for p in &g.world.players {
-                println!("{name} {} {f} {} {}", h.players[p.slot].slot_id, p.gathered.0, p.gathered.1);
+        for frame in (INTERVAL..=last.min(LAST_FRAME)).step_by(INTERVAL as usize) {
+            game.run_to(frame);
+            for player in &game.world().players {
+                let slot = header.players[player.header_index].slot_id;
+                println!("{name} {slot} {frame} {} {}", player.gathered.minerals, player.gathered.gas);
             }
-            f += 720;
         }
     }
+    Ok(())
 }

@@ -6,7 +6,8 @@
 //! at its repository path: `builds/<race>/<matchup>/<id>.bo` or
 //! `help/<lang>/builds/<id>.md`. Nothing else is accepted.
 
-use std::path::Path;
+use std::fmt;
+use std::fmt::Write as _;
 
 use support::zip;
 
@@ -14,7 +15,12 @@ use crate::bo;
 
 const MAGIC: &str = "BuildOrderStudio proposal";
 const VERSION: u32 = 1;
+/// The file that says who, why and against which release.
+const HEADER: &str = "proposal.txt";
+/// The file that lists what is taken out.
+const DELETED: &str = "deleted.txt";
 
+/// Changes to the official database, and who proposes them.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Proposal {
     /// The name to credit.
@@ -25,12 +31,59 @@ pub struct Proposal {
     pub comment: String,
     /// The database release the changes were made against.
     pub base_version: String,
+    /// The version of the application that packed it.
     pub app_version: String,
-    /// `YYYY-MM-DD`.
+    /// When, as `YYYY-MM-DD`.
     pub date: String,
+    /// The files added or changed, at their repository paths.
     pub files: Vec<zip::File>,
+    /// Repository paths of the files taken out.
     pub deleted: Vec<String>,
 }
+
+/// Why a proposal could not be packed or read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Error {
+    /// Not a zip archive, or a damaged one.
+    Archive(zip::ReadError),
+    /// `proposal.txt` is not one.
+    NotProposal,
+    /// Made by a newer version of the format.
+    NewerVersion(u32),
+    /// The archive has no `proposal.txt`.
+    NoHeader,
+    /// `proposal.txt` names no contributor.
+    NoContributor,
+    /// A file outside the folders a proposal may change.
+    ForeignPath(String),
+    /// A file that is not UTF-8 text.
+    NotText(String),
+    /// A build order that cannot be read.
+    BuildOrder {
+        /// Its path.
+        path: String,
+        /// What is wrong in it.
+        error: bo::Error,
+    },
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Error::Archive(error) => error.fmt(f),
+            Error::NotProposal => f.write_str("not a proposal"),
+            Error::NewerVersion(version) => write!(f, "made by a newer version (format {version})"),
+            Error::NoHeader => f.write_str("proposal.txt is missing"),
+            Error::NoContributor => f.write_str("proposal.txt names no contributor"),
+            Error::ForeignPath(path) => write!(f, "{path}: not a database path"),
+            Error::NotText(path) => write!(f, "{path}: not UTF-8"),
+            Error::BuildOrder { path, error } => write!(f, "{path}: {error}"),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
 
 /// A path the proposal may touch.
 pub fn allowed_path(path: &str) -> bool {
@@ -39,42 +92,30 @@ pub fn allowed_path(path: &str) -> bool {
     }
     let parts: Vec<&str> = path.split('/').collect();
     match parts.as_slice() {
-        ["builds", race, matchup, file] => {
-            ["protoss", "terran", "zerg"].contains(race) && matchup.len() == 3 && file.ends_with(".bo") && file.len() > 3
-        }
-        ["help", lang, "builds", file] => !lang.is_empty() && file.ends_with(".md") && file.len() > 3,
+        ["builds", race, matchup, file] => ["protoss", "terran", "zerg"].contains(race) && matchup.len() == 3 && has_stem(file, ".bo"),
+        ["help", lang, "builds", file] => !lang.is_empty() && has_stem(file, ".md"),
         _ => false,
     }
 }
 
-/// Today as `YYYY-MM-DD` (UTC).
-pub fn today() -> String {
-    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-    civil_date(secs / 86_400)
+/// A file name with this extension and something before it.
+fn has_stem(file: &str, extension: &str) -> bool {
+    file.strip_suffix(extension).is_some_and(|stem| !stem.is_empty())
 }
 
-/// Days since 1970-01-01 as `YYYY-MM-DD` (Howard Hinnant's algorithm).
-fn civil_date(days: u64) -> String {
-    let z = days as i64 + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = yoe + era * 400 + i64::from(m <= 2);
-    format!("{y:04}-{m:02}-{d:02}")
-}
-
-fn one_line(s: &str) -> String {
-    s.replace(['\r', '\n'], " ").trim().to_owned()
+/// The file is a build order, by its name.
+fn is_build_order(path: &str) -> bool {
+    path.rsplit_once('.').is_some_and(|(_, extension)| extension == bo::EXTENSION)
 }
 
 impl Proposal {
     /// Packs the proposal. Every build order that does not credit the
     /// contributor yet gets a `contributor` line.
-    pub fn to_bytes(&self) -> Result<Vec<u8>, String> {
+    ///
+    /// # Errors
+    ///
+    /// An [`Error`] if one of its files is not one a proposal may hold.
+    pub fn to_bytes(&self) -> Result<Vec<u8>, Error> {
         let mut out = vec![];
         let mut text = format!("{MAGIC} {VERSION}\n");
         for (k, v) in [
@@ -86,21 +127,21 @@ impl Proposal {
             ("date", &self.date),
         ] {
             if !v.is_empty() {
-                text += &format!("{k} = {}\n", one_line(v));
+                let _ = writeln!(text, "{k} = {}", one_line(v));
             }
         }
-        out.push(zip::File { path: "proposal.txt".into(), data: text.into_bytes() });
+        out.push(zip::File { path: HEADER.into(), data: text.into_bytes() });
         if !self.deleted.is_empty() {
-            out.push(zip::File { path: "deleted.txt".into(), data: (self.deleted.join("\n") + "\n").into_bytes() });
+            out.push(zip::File { path: DELETED.into(), data: (self.deleted.join("\n") + "\n").into_bytes() });
         }
         for f in &self.files {
             if !allowed_path(&f.path) {
-                return Err(format!("{}: not a database path", f.path));
+                return Err(Error::ForeignPath(f.path.clone()));
             }
             let mut data = f.data.clone();
-            if f.path.ends_with(".bo") {
-                let text = String::from_utf8(data).map_err(|_| format!("{}: not UTF-8", f.path))?;
-                let mut file = bo::BoFile::parse(&text).map_err(|e| format!("{}: {e:?}", f.path))?;
+            if is_build_order(&f.path) {
+                let text = String::from_utf8(data).map_err(|_| Error::NotText(f.path.clone()))?;
+                let mut file = bo::BoFile::parse(&text).map_err(|error| Error::BuildOrder { path: f.path.clone(), error })?;
                 if !self.contributor.is_empty() && !file.contributors().iter().any(|c| c.name == self.contributor) {
                     let what = if self.comment.is_empty() { "proposal".to_owned() } else { one_line(&self.comment) };
                     file.add_contributor(&bo::Contributor {
@@ -118,166 +159,83 @@ impl Proposal {
     }
 
     /// Reads and checks a proposal file.
-    pub fn from_bytes(bytes: &[u8]) -> Result<Proposal, String> {
-        let entries = zip::read(bytes).ok_or("not a zip archive")?;
+    ///
+    /// # Errors
+    ///
+    /// An [`Error`] if it is not a proposal, or it holds anything a proposal
+    /// may not.
+    pub fn from_bytes(bytes: &[u8]) -> Result<Proposal, Error> {
         let mut p = Proposal::default();
         let mut seen_header = false;
-        for e in entries {
-            match e.path.as_str() {
-                "proposal.txt" => {
-                    let text = String::from_utf8_lossy(&e.data);
-                    let mut lines = text.trim_start_matches('\u{feff}').lines();
-                    let version: u32 = lines
-                        .next()
-                        .unwrap_or("")
-                        .trim()
-                        .strip_prefix(MAGIC)
-                        .and_then(|v| v.trim().parse().ok())
-                        .ok_or("not a proposal")?;
-                    if version > VERSION {
-                        return Err(format!("made by a newer version (format {version})"));
-                    }
-                    for line in lines {
-                        let Some((k, v)) = line.split_once('=') else { continue };
-                        let v = v.trim().to_owned();
-                        match k.trim() {
-                            "contributor" => p.contributor = v,
-                            "contact" => p.contact = v,
-                            "comment" => p.comment = v,
-                            "base-version" => p.base_version = v,
-                            "app-version" => p.app_version = v,
-                            "date" => p.date = v,
-                            _ => {}
-                        }
-                    }
+        for file in zip::read(bytes).map_err(Error::Archive)? {
+            match file.path.as_str() {
+                HEADER => {
+                    p.read_header(&String::from_utf8_lossy(&file.data))?;
                     seen_header = true;
                 }
-                "deleted.txt" => {
-                    for line in String::from_utf8_lossy(&e.data).lines().map(str::trim).filter(|l| !l.is_empty()) {
+                DELETED => {
+                    for line in String::from_utf8_lossy(&file.data).lines().map(str::trim).filter(|l| !l.is_empty()) {
                         if !allowed_path(line) {
-                            return Err(format!("{line}: not a database path"));
+                            return Err(Error::ForeignPath(line.to_owned()));
                         }
                         p.deleted.push(line.to_owned());
                     }
                 }
+                // A folder.
                 path if path.ends_with('/') => {}
                 path => {
-                    if !allowed_path(path) {
-                        return Err(format!("{path}: not a database path"));
-                    }
-                    let text = std::str::from_utf8(&e.data).map_err(|_| format!("{path}: not UTF-8"))?;
-                    if path.ends_with(".bo") {
-                        bo::BoFile::parse(text).map_err(|err| format!("{path}: {err:?}"))?;
-                    }
-                    p.files.push(e);
+                    check_file(path, &file.data)?;
+                    p.files.push(file);
                 }
             }
         }
         if !seen_header {
-            return Err("proposal.txt is missing".into());
+            return Err(Error::NoHeader);
         }
         if p.contributor.is_empty() {
-            return Err("proposal.txt names no contributor".into());
+            return Err(Error::NoContributor);
         }
         Ok(p)
     }
 
-    /// What applying it to a database checkout would do, one line per file.
-    pub fn changes(&self, root: &Path) -> Vec<String> {
-        let mut out = vec![];
-        for f in &self.files {
-            let old = std::fs::read(root.join(&f.path)).ok();
-            out.push(match old {
-                None => format!("new      {}", f.path),
-                Some(o) if o == f.data => format!("same     {}", f.path),
-                Some(_) => format!("changed  {}", f.path),
-            });
+    /// Takes the fields of `proposal.txt`.
+    fn read_header(&mut self, text: &str) -> Result<(), Error> {
+        let mut lines = text.trim_start_matches('\u{feff}').lines();
+        let first = lines.next().unwrap_or("").trim();
+        let version: u32 = first.strip_prefix(MAGIC).and_then(|v| v.trim().parse().ok()).ok_or(Error::NotProposal)?;
+        if version > VERSION {
+            return Err(Error::NewerVersion(version));
         }
-        out.extend(self.deleted.iter().map(|d| format!("deleted  {d}")));
-        out
-    }
-
-    /// Writes the files into a database checkout.
-    pub fn apply(&self, root: &Path) -> std::io::Result<()> {
-        for f in &self.files {
-            let path = root.join(&f.path);
-            if let Some(dir) = path.parent() {
-                std::fs::create_dir_all(dir)?;
-            }
-            std::fs::write(path, &f.data)?;
-        }
-        for d in &self.deleted {
-            let path = root.join(d);
-            if path.exists() {
-                std::fs::remove_file(path)?;
+        for (key, value) in lines.filter_map(|l| l.split_once('=')) {
+            let value = value.trim().to_owned();
+            match key.trim() {
+                "contributor" => self.contributor = value,
+                "contact" => self.contact = value,
+                "comment" => self.comment = value,
+                "base-version" => self.base_version = value,
+                "app-version" => self.app_version = value,
+                "date" => self.date = value,
+                _ => {}
             }
         }
         Ok(())
     }
 }
 
-/// The database checkout a file belongs to: the nearest folder above it with
-/// a `database.txt` and a `builds` folder.
-pub fn database_root(path: &Path) -> Option<std::path::PathBuf> {
-    path.ancestors().skip(1).find(|d| d.join("database.txt").is_file() && d.join("builds").is_dir()).map(Path::to_path_buf)
-}
-
-/// Name to credit when the app exports a proposal: the Windows user name
-/// until the editor has a field for it.
-pub fn default_contributor() -> String {
-    std::env::var("USERNAME").unwrap_or_default()
-}
-
-/// Packs one build order of a database checkout, with its help pages in every
-/// language, into a proposal file. Returns the number of files packed.
-pub fn export_build_order(bo_path: &Path, out: &Path, name: &str) -> Result<usize, String> {
-    let p = build_order_proposal(bo_path, name)?;
-    let n = p.files.len();
-    std::fs::write(out, p.to_bytes()?).map_err(|e| e.to_string())?;
-    Ok(n)
-}
-
-/// One build order of a database checkout with its help pages in every
-/// language, as a proposal.
-pub fn build_order_proposal(bo_path: &Path, name: &str) -> Result<Proposal, String> {
-    let root = database_root(bo_path).ok_or("the build order is not inside a copy of the database")?;
-    let rel = bo_path.strip_prefix(&root).map_err(|e| e.to_string())?.to_string_lossy().replace('\\', "/");
-    let stem = bo_path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-    let mut p = Proposal {
-        contributor: name.to_owned(),
-        base_version: base_version(&root),
-        app_version: env!("CARGO_PKG_VERSION").into(),
-        date: today(),
-        ..Default::default()
-    };
-    p.files.push(zip::File { path: rel, data: std::fs::read(bo_path).map_err(|e| e.to_string())? });
-    if let Ok(langs) = std::fs::read_dir(root.join("help")) {
-        for lang in langs.flatten() {
-            let page = lang.path().join("builds").join(format!("{stem}.md"));
-            if let Ok(data) = std::fs::read(&page) {
-                p.files.push(zip::File { path: format!("help/{}/builds/{stem}.md", lang.file_name().to_string_lossy()), data });
-            }
-        }
+/// Checks a file of a proposal: its place and, for a build order, its text.
+fn check_file(path: &str, data: &[u8]) -> Result<(), Error> {
+    if !allowed_path(path) {
+        return Err(Error::ForeignPath(path.to_owned()));
     }
-    Ok(p)
-}
-
-/// What a proposal holds, for the confirmation before importing it.
-pub fn describe(p: &Proposal, root: &Path) -> String {
-    let mut out = format!("{}\n{}\n{} → {}\n\n", p.contributor, p.comment, p.base_version, base_version(root));
-    for line in p.changes(root) {
-        out += &line;
-        out.push('\n');
+    let text = std::str::from_utf8(data).map_err(|_| Error::NotText(path.to_owned()))?;
+    if is_build_order(path) {
+        bo::BoFile::parse(text).map_err(|error| Error::BuildOrder { path: path.to_owned(), error })?;
     }
-    out
+    Ok(())
 }
 
-pub fn base_version(root: &Path) -> String {
-    std::fs::read_to_string(root.join("database.txt"))
-        .ok()
-        .and_then(|t| crate::database::Manifest::parse(&t).ok())
-        .map(|m| m.version)
-        .unwrap_or_default()
+fn one_line(s: &str) -> String {
+    s.replace(['\r', '\n'], " ").trim().to_owned()
 }
 
 #[cfg(test)]
@@ -286,12 +244,6 @@ mod tests {
 
     const BO: &str =
         "BuildOrderStudio build-order 1\ntitle = Test\nrace = Protoss\nmatchup = PvZ\n\n[steps]\n0:00    0      4/9     Probe\n";
-
-    #[test]
-    fn dates() {
-        assert_eq!(civil_date(0), "1970-01-01");
-        assert_eq!(civil_date(20_792), "2026-12-05");
-    }
 
     #[test]
     fn paths() {

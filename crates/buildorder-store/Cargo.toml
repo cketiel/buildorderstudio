@@ -1,0 +1,17 @@
+[package]
+name = "buildorder-store"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Build orders on disk: databases, study folders, proposals and replay folders"
+publish = false
+
+[dependencies]
+buildorder = { path = "../buildorder" }
+replay = { path = "../replay" }
+support = { path = "../support" }
+
+[lints]
+workspace = true

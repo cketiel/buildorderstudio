@@ -19,43 +19,54 @@ This document explains how Build Order Studio is put together and why. It is mea
 ```
 buildorderstudio/
 ├── crates/
-│   ├── replay/       Replay (.rep) reader and build order extraction
-│   ├── buildorder/   Build order domain: .bo files, studies, databases, analysis
-│   └── support/      Self-contained utilities: zip, SHA-256, JSON, text merge, templates
-├── app/              The Windows application
-│   ├── build.rs      Windows resources (icon, version information, manifest)
+│   ├── replay/           Replay (.rep) reader and build order extraction
+│   ├── buildorder/       Build order domain: .bo files, studies, proposals, analysis (no disk access)
+│   ├── buildorder-store/ Build orders on disk: databases, study folders, identification, maintainer tools
+│   ├── engine/           Game simulator: a replay's build order frame by frame
+│   ├── sc-data/          Reader of StarCraft's own game files (CASC, DAT, TBL, iscript)
+│   └── support/          Self-contained utilities: zip, SHA-256, JSON, text merge, templates
+├── app/                  The Windows application
+│   ├── build.rs          Windows resources (icon, version information, manifest)
 │   └── src/
-│       ├── platform/ Win32 window, Direct2D/DirectWrite, WinHTTP
-│       ├── ui/       Panels, views, editor, menus, dialogs, printing, theme, icons
-│       ├── document/ Editing and saving open documents
-│       ├── services/ Library, official database, GitHub, collaborator keys
-│       └── i18n/     Interface languages
-├── assets/icons/     The embedded icon atlas and the extra icons it is built from
-├── scripts/          Development scripts (corpus, references, icons, captures, benchmarks)
-├── worker/           Key service for contributors without a GitHub account (Cloudflare Worker)
-├── docs/             Documentation
-└── tests/            Replay corpus and reference output (downloaded, not committed)
+│       ├── app/          Application state: commands, input, files, drawing a frame
+│       ├── platform/     Windows: window, Direct2D/DirectWrite, dialogs, clipboard, credentials, WinHTTP
+│       ├── ui/           Panels, views, editor, menus, dialogs, printing, theme, icons
+│       ├── document/     Editing and saving open documents
+│       ├── services/     Library, official database, GitHub, collaborator keys
+│       └── i18n/         Interface languages
+├── assets/icons/         The embedded icon atlas and the extra icons it is built from
+├── scripts/              Development scripts (corpus, references, icons, captures, benchmarks)
+├── worker/               Key service for contributors without a GitHub account (Cloudflare Worker)
+├── docs/                 Documentation
+└── tests/                Replay corpus and reference output (downloaded, not committed)
 ```
 
 ### Dependency direction
 
 Dependencies point one way only; there are no cycles:
 
-```
-                 app
-               /  |  \
-              v   v   v
-     buildorder   |   support
-          |   \   |
-          v    v  v
-       replay   support
-```
+| Crate | Depends on |
+| --- | --- |
+| `app` | `buildorder-store`, `buildorder`, `replay`, `support` |
+| `buildorder-store` | `buildorder`, `replay`, `support` |
+| `buildorder` | `replay`, `support` |
+| `engine` | `replay` |
+| `replay`, `sc-data`, `support` | no crate of the workspace |
+
+### Invariants
+
+These are the rules the code keeps; they are hard to see by reading it, so they are written here.
 
 - `replay` knows nothing about build order files, databases or windows.
-- `buildorder` knows nothing about windows: everything it does can run from the command line and is covered
-  by unit tests.
+- `buildorder` reads and writes text, never the disk: everything it does is tested without files.
+- `buildorder-store` is the only crate that walks folders of build orders.
+- `engine` and `sc-data` know nothing about the application.
 - `support` knows nothing about StarCraft or Windows.
-- `app` is the only crate that depends on the `windows` crate.
+- `app` is the only crate that depends on the `windows` crate, and inside it only `platform/` and a few
+  drawing and menu modules call Win32 directly.
+- Game data is never typed from memory: it comes from the game's own files (`game_tables.rs`) or from a
+  documented source.
+- Readers never panic on bad input: they return a typed error.
 
 ## Dependencies
 
@@ -104,7 +115,7 @@ bytes ─► container ─► header ─► commands ─► build_order ─► B
 | `data.rs` | Static tables of units, buildings, techs and upgrades for the three races (names and kinds shown by the program; upgrade costs, times and levels read from `game_tables.rs`). |
 | `game_tables.rs`, `game_types.rs` | The game's own data, generated from the installation by `sc-data/examples/extract_tables.rs`: every entry of `units.dat`, `upgrades.dat` and `techdata.dat`, and what their flags mean. |
 | `build_order.rs` | Turns commands into a build order: production queues, an estimated economy and the filtering of what the game would have rejected. |
-| `scout.rs` | Finds the first worker each player sent to scout, from selections, hotkey groups and orders. |
+| `scout.rs` | Finds the first worker each player sent to scout, from selections, hotkey groups and orders. `build_order::scouting` runs it over a whole replay. |
 | `tech.rs` | The tech tree, a check of a build order against it, and `bounds`: for each order the earliest legal frame (requirements finished, a building of its kind finished and free, a larva) and the event that decides it. Used by the editor's warnings, by `BoFile::move_step_pushing` to push dependent steps, and by the replay reader. |
 
 `examples/` holds small command-line tools for development (`build`, `header`, `bench`, `techcheck`), and
@@ -126,21 +137,63 @@ what a build order is about. Time is `frame × 42 ms` (Fastest speed), and the f
 
 ## `crates/buildorder`: the build order domain
 
-Everything Build Order Studio knows about build orders, independent of the window. The application and
-the command-line tools are thin layers over it.
+Everything Build Order Studio knows about build orders, independent of the window and of the disk. The
+application and the command-line tools are thin layers over it.
 
 | Module | Responsibility |
 | --- | --- |
-| `bo.rs` | `.bo` files: reading and writing, conversion from a replay player, the supply worked out from the steps, variations, anchors, help sections and credits. Format in [FILE-FORMATS.md](FILE-FORMATS.md). |
-| `retime.rs` | Recalculate times: the frame of each step of a hand-written build order, from the game's costs, supply, larvae and the steps' anchors. |
+| `bo.rs`, `bo/` | `.bo` files: reading (`read`) and writing (`write`), steps, supply, variations and lines, credits, the names of items, conversion from a replay player (`from_replay`), moving steps with the game's rules (`rules`) and the view the viewer shows. Format in [FILE-FORMATS.md](FILE-FORMATS.md). |
+| `retime.rs`, `retime/` | Recalculate times: the frame of each step of a hand-written build order, from the game's costs, supply, larvae and the steps' anchors. |
 | `variations.rs` | Edits the variation tree: add, delete, move the branch point and promote to main line, renumbering ids. |
-| `study.rs` | `.bos` studies: folders (real folders inside the study's own), build orders copied into the study's folder or linked. |
-| `database.rs` | Build order databases (a folder with `database.txt` and `builds/`): loading, checks (ids, counter links), search, reverse counter links, saving to a local database. See [STUDIES-AND-DATABASE.md](STUDIES-AND-DATABASE.md). |
+| `study.rs` | `.bos` studies: virtual folders of build orders, copied into the study's folder or linked. |
 | `proposal.rs` | Proposal files (`.bop`): changes to the official database packed in a zip, with their checks. |
-| `identify.rs` | Which build order (and which line of it) each player of each replay followed, with a score, and an index so a folder is read once. |
+| `similarity.rs` | How much a replay's orders look like a line of a build order. |
 | `corrections.rs` | Correction suggestions for a line from the replays that follow it: times, missing and rare steps, changes of order, new variations. |
-| `maintainer.rs` | Tools for a clone of the official database: change an id everywhere, list missing help pages. |
+| `field.rs` | Values written on one line of a file. |
 | `suggest.rs` | Id suggestions while an id is typed. |
+
+## `crates/buildorder-store`: build orders on disk
+
+Everything that reads or writes folders of build orders. See [STUDIES-AND-DATABASE.md](STUDIES-AND-DATABASE.md).
+
+| Module | Responsibility |
+| --- | --- |
+| `database.rs` | Build order databases (a folder with `database.txt` and `builds/`): loading, checks (ids, counter links), search, reverse counter links, saving to a local database. |
+| `study_folder.rs` | The files a study keeps in its own folder. |
+| `identify.rs` | Which build order (and which line of it) each player of each replay followed, with a score, and an index so a folder is read once. |
+| `corrections.rs` | Correction suggestions for a line of a database, from a folder of replays. |
+| `checkout.rs` | Proposals and a copy of the official database on disk. |
+| `maintainer.rs` | Tools for a clone of the official database: change an id everywhere, list missing help pages. |
+| `files.rs` | Finding files in folders. |
+
+## `crates/engine`: the game simulator
+
+Plays a replay's commands frame by frame to compute its build order with the game's own rules. It is
+specified in [docs/engine](engine/README.md).
+
+| Module | Responsibility |
+| --- | --- |
+| `game.rs`, `game/` | The frame loop: the start of a game (`setup`), the commands that make or cancel something (`orders`, `cancel`) and what happens on each frame (`systems`). |
+| `world.rs` | The state of a game: players and units. |
+| `map.rs` | The map a replay was played on: its size, resources and start locations. |
+| `economy.rs`, `gather.rs` | Income: a rate model, and gathering worker by worker. |
+| `select.rs`, `slots.rs` | Selections and hotkey groups; the game's unit table and the tags commands name units by. |
+| `rules.rs` | Rules about types of units that several systems share. |
+| `rng.rs` | The game's random number generator. |
+| `build_order.rs` | The simulated build order, in the types the application shows. |
+
+## `crates/sc-data`: the game's files
+
+Reads StarCraft's own files from the user's installation, to generate and check our tables. It is used by
+development tools only, never at run time.
+
+| Module | Responsibility |
+| --- | --- |
+| `casc.rs` | CASC storage of StarCraft: Remastered. |
+| `dat.rs` | DAT tables (`units.dat`, `upgrades.dat`, `techdata.dat`…). |
+| `tbl.rs` | TBL string tables. |
+| `iscript.rs` | `iscript.bin`, the animation scripts. |
+| `md5.rs` | MD5, which CASC names files by. |
 
 ## `crates/support`: utilities
 
@@ -162,7 +215,7 @@ about StarCraft or Windows.
 | Module | Responsibility |
 | --- | --- |
 | `main.rs` | Entry point: command-line tools, language, window, graphics, message loop. |
-| `app.rs` | Application state (`App`) and input handling: mouse, keyboard, scrolling and zoom. |
+| `app.rs`, `app/` | Application state (`App`): commands (`commands`), opening and saving files (`files`), mouse and keyboard (`input`) and drawing a frame (`render`). |
 | `cli.rs` | Command-line tools that run without a window (`--retime`, `--identify`, `--suggest`, `--rename-id`, `--missing-help`, `--export-proposal`, `--import-proposal`). |
 | `settings.rs` | Settings kept between sessions (`%APPDATA%\Build Order Studio\settings.ini`) and the folders used, found through `SHGetKnownFolderPath`. |
 | `strings.rs` | The text API the interface uses (see [Languages](#languages)). |
@@ -174,9 +227,13 @@ Everything that calls Win32, Direct2D, DirectWrite or WinHTTP directly.
 
 | Module | Responsibility |
 | --- | --- |
-| `window.rs` | Window creation, the window procedure, popup menus, the file and folder dialogs (`IFileOpenDialog`) and the work run once the application state is released. |
-| `gfx.rs` | Direct2D and DirectWrite resources, the text layout cache and painting helpers. |
-| `net.rs` | HTTPS requests through WinHTTP (part of Windows). |
+| `window.rs`, `window/` | Window creation and the window procedure; the work run once the application state is released (`deferred`), proposals to the official database (`proposals`) and the maintainer's tools (`reviews`). |
+| `gfx.rs`, `gfx/` | Direct2D and DirectWrite resources, the text layout cache, and the painter every frame draws with (`painter`). |
+| `dialogs.rs` | Message boxes and the system's file and folder dialogs (`IFileOpenDialog`). |
+| `clipboard.rs` | The clipboard, as text. |
+| `credentials.rs` | Secrets kept in the Windows Credential Manager. |
+| `launch.rs` | Opening things outside: the browser, Explorer, an editor, a new window. |
+| `net.rs` | HTTPS requests through WinHTTP (part of Windows), with a typed error. |
 
 ### `ui/`: what the window shows
 
@@ -187,23 +244,23 @@ right, and a status bar.
 
 | Module | Responsibility |
 | --- | --- |
-| `shell.rs` | The frame around the documents: activity bar, side bar with the details of the selected file, splitter, tabs, start page and status bar. |
-| `menu.rs` | Commands, the menus that hold them, their shortcuts and their native popup menus (dark through `uxtheme`). |
+| `shell.rs`, `shell/` | The frame around the documents: activity bar, side bar (`sidebar`), splitter, tabs, start page (`start`) and status bar. |
+| `menu.rs`, `menu/` | Commands, the menus that hold them, their shortcuts and their native popup menus, dark through `uxtheme` (`native`). |
 | `explorer.rs` | The folder tree of the side bar, with one or more roots (replays folder, library): folders read when expanded, refresh, keyboard movement. |
 | `panels.rs` | The Study and Database panels: commands, clicks, keys, the search box, downloading the official database on a background thread, the suggestion form. |
-| `layout.rs` | Card positions in both orientations, computed once per change (replay, filters, zoom, size), never per frame. No drawing. |
-| `view.rs` | Painting of the viewer, in its own coordinates: header, toolbar, timeline, cards, queue marks, scouting and tooltips. |
-| `editor.rs` | The build order editor panel (Steps, Properties, Help): layout, painting, the text field drawn by the application (caret, selection, clipboard) and the item palette. |
-| `dialog.rs` | Dialogs drawn in the middle of the window: saving a build order, the players of a new build order, how far to show. |
+| `layout.rs`, `layout/` | Card positions in both orientations, computed once per change (replay, filters, zoom, size), never per frame (`build`). No drawing. |
+| `view.rs`, `view/` | Painting of the viewer, in its own coordinates: toolbar (`toolbar`), header (`header`), timeline (`timeline`), cards and tooltips (`cards`). |
+| `editor.rs`, `editor/` | The build order editor panel (Steps, Properties, Help): the text field drawn by the application (`field`), the database keys (`keys`), positions (`layout`), painting (`paint`) and the item palette. |
+| `dialog.rs`, `dialog/` | Dialogs drawn in the middle of the window: saving a build order, the players of a new build order, how far to show (`layout`, `paint`). |
 | `print.rs` | The printable page of a build order or replay, opened in the browser. |
 | `theme.rs` | Colour palette. |
-| `icons.rs`, `icon_map.rs` | The embedded icon atlas and the id → slot table (generated by `scripts/make-icons.ps1`). |
+| `icons.rs`, `icon_map.rs`, `sprites.rs` | The embedded icon atlas, the id → slot table (generated by `scripts/make-icons.ps1`) and unit sprites. |
 
 ### `document/`: open documents
 
 | Module | Responsibility |
 | --- | --- |
-| `editing.rs` | The changes the editor and the Edit menu make to a `.bo` document: undo and redo, new build orders, saving and closing with unsaved changes. |
+| `editing.rs`, `editing/` | The changes the editor and the Edit menu make to a `.bo` document: steps (`steps`), fields (`fields`), work on a database copy (`database`), variations, Undo and Redo (`history`). |
 | `saving.rs` | Saving to a folder of the PC, a study folder or My database, and creating build orders with one or two players. |
 
 ### `services/`: library and online services
@@ -244,7 +301,7 @@ inverse.
 
 All visible text lives in **message catalogs**, one per language, in `app/src/i18n/`:
 
-- `mod.rs` defines the `Catalog` struct (one field per message), the `Lang` enum and language selection.
+- `app/src/i18n.rs` defines the `Catalog` struct (one field per message), the `Lang` enum and language selection.
   Placeholders are filled with `support::text::fill`.
 - `en.rs` is the default and reference catalog; `es.rs` is Spanish.
 - `strings.rs` is the API the interface uses: `s::tr().view_common` for plain messages and helpers such
@@ -264,6 +321,11 @@ edition.
 The simulator is specified in [docs/engine](engine/README.md): the game's data files, their formats, the
 model of a game and every mechanic, as numbered requirements with their sources.
 
+## Code style
+
+The rules the code follows (layout, naming, types, errors, documentation, tests, lints and `unsafe`)
+are in [RUST-GUIDE.md](RUST-GUIDE.md). The lints are set once for the whole workspace in `Cargo.toml`.
+
 ## Testing
 
 - **Differential tests** (`replay`) compare the header and the full command stream with screp's reference
@@ -279,4 +341,4 @@ model of a game and every mechanic, as numbered requirements with their sources.
 | --- | --- |
 | Estimated times | Mining and deaths are not in a replay; the times derived from them are shown as estimates. |
 | Supply drifts in long games | Commands do not record unit deaths. |
-| Windows only | `replay`, `buildorder` and `support` are portable; only `app` is tied to Windows. |
+| Windows only | Every crate but `app` is portable; only `app` is tied to Windows. |

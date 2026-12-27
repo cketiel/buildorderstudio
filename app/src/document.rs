@@ -5,5 +5,5 @@
 //! | [`editing`] | Changes to an open build order, with undo and redo |
 //! | [`saving`] | Saving and exporting: where to, in which format, with which players |
 
-pub mod editing;
-pub mod saving;
+pub(crate) mod editing;
+pub(crate) mod saving;

@@ -16,11 +16,12 @@
 use std::fmt::Write;
 
 use replay::build_order::Item;
+use replay::ids::{TechType, UnitType, UpgradeType};
 
 use crate::strings as s;
 
 /// One step on paper.
-pub struct Row {
+pub(crate) struct Row {
     /// Supply used and available, in half units.
     pub supply_x2: u16,
     pub cap_x2: u16,
@@ -32,7 +33,7 @@ pub struct Row {
 }
 
 /// A titled list of steps: a player's line, or a variation.
-pub struct Section {
+pub(crate) struct Section {
     pub title: String,
     /// What the section is for, under its title (a variation's trigger).
     pub note: String,
@@ -46,188 +47,183 @@ pub struct Section {
 /// Every letter comes from the game's own `stat_txt.tbl`, whose button
 /// strings start with their hotkey. The table and its sources are in
 /// `docs/HOTKEYS.md`; never add a key that is not there.
-pub fn hotkey(item: Item) -> &'static str {
+#[expect(clippy::match_same_arms, reason = "one arm per id, in the order of the table in docs/HOTKEYS.md")]
+pub(crate) fn hotkey(item: Item) -> &'static str {
     match item {
         Item::Unit(id) | Item::Building(id) => match id {
             // Terran units.
-            0 => "M",
-            1 => "G",
-            2 => "V",
-            3 => "G",
-            5 => "T",
-            7 => "S",
-            8 => "W",
-            9 => "V",
-            11 => "D",
-            12 => "B",
-            14 => "N",
-            32 => "F",
-            34 => "C",
-            58 => "Y",
+            UnitType::MARINE => "M",
+            UnitType::GHOST => "G",
+            UnitType::VULTURE => "V",
+            UnitType::GOLIATH => "G",
+            UnitType::SIEGE_TANK => "T",
+            UnitType::SCV => "S",
+            UnitType::WRAITH => "W",
+            UnitType::SCIENCE_VESSEL => "V",
+            UnitType::DROPSHIP => "D",
+            UnitType::BATTLECRUISER => "B",
+            UnitType::NUCLEAR_MISSILE => "N",
+            UnitType::FIREBAT => "F",
+            UnitType::MEDIC => "C",
+            UnitType::VALKYRIE => "Y",
             // Terran buildings: basic, advanced, add-ons.
-            106 => "BC",
-            109 => "BS",
-            110 => "BR",
-            111 => "BB",
-            112 => "BA",
-            122 => "BE",
-            124 => "BT",
-            125 => "BU",
-            113 => "VF",
-            114 => "VS",
-            116 => "VI",
-            123 => "VA",
-            107 | 115 | 117 | 120 => "C",
-            108 => "N",
-            118 => "P",
+            UnitType::COMMAND_CENTER => "BC",
+            UnitType::SUPPLY_DEPOT => "BS",
+            UnitType::REFINERY => "BR",
+            UnitType::BARRACKS => "BB",
+            UnitType::ACADEMY => "BA",
+            UnitType::ENGINEERING_BAY => "BE",
+            UnitType::MISSILE_TURRET => "BT",
+            UnitType::BUNKER => "BU",
+            UnitType::FACTORY => "VF",
+            UnitType::STARPORT => "VS",
+            UnitType::SCIENCE_FACILITY => "VI",
+            UnitType::ARMORY => "VA",
+            UnitType::COMSAT_STATION | UnitType::CONTROL_TOWER | UnitType::COVERT_OPS | UnitType::MACHINE_SHOP => "C",
+            UnitType::NUCLEAR_SILO => "N",
+            UnitType::PHYSICS_LAB => "P",
             // Zerg units (from larvae, then morphs).
-            37 => "Z",
-            38 => "H",
-            39 => "U",
-            41 => "D",
-            42 => "O",
-            43 => "M",
-            44 => "G",
-            45 => "Q",
-            46 => "F",
-            47 => "S",
-            50 => "I",
-            62 => "D",
-            103 => "L",
+            UnitType::ZERGLING => "Z",
+            UnitType::HYDRALISK => "H",
+            UnitType::ULTRALISK => "U",
+            UnitType::DRONE => "D",
+            UnitType::OVERLORD => "O",
+            UnitType::MUTALISK => "M",
+            UnitType::GUARDIAN => "G",
+            UnitType::QUEEN => "Q",
+            UnitType::DEFILER => "F",
+            UnitType::SCOURGE => "S",
+            UnitType::INFESTED_TERRAN => "I",
+            UnitType::DEVOURER => "D",
+            UnitType::LURKER => "L",
             // Zerg buildings: basic, advanced, morphs.
-            131 => "BH",
-            143 => "BC",
-            149 => "BE",
-            142 => "BS",
-            139 => "BV",
-            135 => "BD",
-            141 => "VS",
-            138 => "VQ",
-            134 => "VN",
-            140 => "VU",
-            136 => "VD",
-            132 => "L",
-            133 => "H",
-            137 => "G",
-            146 => "U",
-            144 => "S",
+            UnitType::HATCHERY => "BH",
+            UnitType::CREEP_COLONY => "BC",
+            UnitType::EXTRACTOR => "BE",
+            UnitType::SPAWNING_POOL => "BS",
+            UnitType::EVOLUTION_CHAMBER => "BV",
+            UnitType::HYDRALISK_DEN => "BD",
+            UnitType::SPIRE => "VS",
+            UnitType::QUEENS_NEST => "VQ",
+            UnitType::NYDUS_CANAL => "VN",
+            UnitType::ULTRALISK_CAVERN => "VU",
+            UnitType::DEFILER_MOUND => "VD",
+            UnitType::LAIR => "L",
+            UnitType::HIVE => "H",
+            UnitType::GREATER_SPIRE => "G",
+            UnitType::SUNKEN_COLONY => "U",
+            UnitType::SPORE_COLONY => "S",
             // Protoss units.
-            60 => "O",
-            61 => "K",
-            63 | 68 => "R",
-            64 => "P",
-            65 => "Z",
-            66 => "D",
-            67 => "T",
-            69 => "S",
-            70 => "S",
-            71 => "A",
-            72 => "C",
-            83 => "V",
-            84 => "O",
+            UnitType::CORSAIR => "O",
+            UnitType::DARK_TEMPLAR => "K",
+            UnitType::DARK_ARCHON | UnitType::ARCHON => "R",
+            UnitType::PROBE => "P",
+            UnitType::ZEALOT => "Z",
+            UnitType::DRAGOON => "D",
+            UnitType::HIGH_TEMPLAR => "T",
+            UnitType::SHUTTLE => "S",
+            UnitType::SCOUT => "S",
+            UnitType::ARBITER => "A",
+            UnitType::CARRIER => "C",
+            UnitType::REAVER => "V",
+            UnitType::OBSERVER => "O",
             // Protoss buildings: basic, advanced.
-            154 => "BN",
-            156 => "BP",
-            157 => "BA",
-            160 => "BG",
-            166 => "BF",
-            162 => "BC",
-            164 => "BY",
-            172 => "BB",
-            155 => "VR",
-            167 => "VS",
-            163 => "VC",
-            171 => "VB",
-            169 => "VF",
-            165 => "VT",
-            159 => "VO",
-            170 => "VA",
+            UnitType::NEXUS => "BN",
+            UnitType::PYLON => "BP",
+            UnitType::ASSIMILATOR => "BA",
+            UnitType::GATEWAY => "BG",
+            UnitType::FORGE => "BF",
+            UnitType::PHOTON_CANNON => "BC",
+            UnitType::CYBERNETICS_CORE => "BY",
+            UnitType::SHIELD_BATTERY => "BB",
+            UnitType::ROBOTICS_FACILITY => "VR",
+            UnitType::STARGATE => "VS",
+            UnitType::CITADEL_OF_ADUN => "VC",
+            UnitType::ROBOTICS_SUPPORT_BAY => "VB",
+            UnitType::FLEET_BEACON => "VF",
+            UnitType::TEMPLAR_ARCHIVES => "VT",
+            UnitType::OBSERVATORY => "VO",
+            UnitType::ARBITER_TRIBUNAL => "VA",
             _ => "",
         },
         Item::Tech(id) => match id {
-            0x00 => "T",
-            0x01 => "L",
-            0x02 => "E",
-            0x03 => "M",
-            0x05 => "S",
-            0x07 => "I",
-            0x08 => "Y",
-            0x09 => "C",
-            0x0a => "C",
-            0x0b => "B",
-            0x0d => "B",
-            0x0f => "G",
-            0x10 => "C",
-            0x11 => "E",
-            0x13 => "P",
-            0x14 => "H",
-            0x15 => "R",
-            0x16 => "S",
-            0x18 => "R",
-            0x19 => "D",
-            0x1b => "M",
-            0x1e => "F",
-            0x1f => "E",
-            0x20 => "L",
-            0x0c => "I",
-            0x0e => "S",
-            0x12 => "R",
-            0x17 => "A",
-            0x1c => "R",
+            TechType::STIM_PACKS => "T",
+            TechType::LOCKDOWN => "L",
+            TechType::EMP_SHOCKWAVE => "E",
+            TechType::SPIDER_MINES => "M",
+            TechType::TANK_SIEGE_MODE => "S",
+            TechType::IRRADIATE => "I",
+            TechType::YAMATO_GUN => "Y",
+            TechType::CLOAKING_FIELD => "C",
+            TechType::PERSONNEL_CLOAKING => "C",
+            TechType::BURROWING => "B",
+            TechType::SPAWN_BROODLINGS => "B",
+            TechType::PLAGUE => "G",
+            TechType::CONSUME => "C",
+            TechType::ENSNARE => "E",
+            TechType::PSIONIC_STORM => "P",
+            TechType::HALLUCINATION => "H",
+            TechType::RECALL => "R",
+            TechType::STASIS_FIELD => "S",
+            TechType::RESTORATION => "R",
+            TechType::DISRUPTION_WEB => "D",
+            TechType::MIND_CONTROL => "M",
+            TechType::OPTICAL_FLARE => "F",
+            TechType::MAELSTROM => "E",
+            TechType::LURKER_ASPECT => "L",
             _ => "",
         },
         Item::Upgrade(id) => match id {
-            0x00 => "A",
-            0x01 => "P",
-            0x02 => "H",
-            0x03 => "C",
-            0x04 => "C",
-            0x05 => "A",
-            0x06 => "A",
-            0x07 => "W",
-            0x08 => "W",
-            0x09 => "S",
-            0x0a => "M",
-            0x0b => "A",
-            0x0c => "A",
-            0x0d => "W",
-            0x0e => "W",
-            0x0f => "S",
-            0x10 => "U",
-            0x11 => "I",
-            0x13 => "T",
-            0x14 => "O",
-            0x15 => "M",
-            0x16 => "A",
-            0x17 => "C",
-            0x18 => "V",
-            0x19 => "A",
-            0x1a => "P",
-            0x1b => "M",
-            0x1c => "A",
-            0x1d => "M",
-            0x1e => "G",
-            0x1f => "G",
-            0x20 => "M",
-            0x21 => "S",
-            0x22 => "L",
-            0x23 => "S",
-            0x24 => "C",
-            0x25 => "G",
-            0x26 => "S",
-            0x27 => "G",
-            0x28 => "K",
-            0x29 => "A",
-            0x2a => "G",
-            0x2b => "C",
-            0x2c => "K",
-            0x2f => "J",
-            0x31 => "T",
-            0x33 => "D",
-            0x34 => "C",
-            0x35 => "A",
-            0x36 => "C",
-            0x12 => "B",
+            UpgradeType::TERRAN_INFANTRY_ARMOR => "A",
+            UpgradeType::TERRAN_VEHICLE_PLATING => "P",
+            UpgradeType::TERRAN_SHIP_PLATING => "H",
+            UpgradeType::ZERG_CARAPACE => "C",
+            UpgradeType::ZERG_FLYER_CARAPACE => "C",
+            UpgradeType::PROTOSS_GROUND_ARMOR => "A",
+            UpgradeType::PROTOSS_AIR_ARMOR => "A",
+            UpgradeType::TERRAN_INFANTRY_WEAPONS => "W",
+            UpgradeType::TERRAN_VEHICLE_WEAPONS => "W",
+            UpgradeType::TERRAN_SHIP_WEAPONS => "S",
+            UpgradeType::ZERG_MELEE_ATTACKS => "M",
+            UpgradeType::ZERG_MISSILE_ATTACKS => "A",
+            UpgradeType::ZERG_FLYER_ATTACKS => "A",
+            UpgradeType::PROTOSS_GROUND_WEAPONS => "W",
+            UpgradeType::PROTOSS_AIR_WEAPONS => "W",
+            UpgradeType::PROTOSS_PLASMA_SHIELDS => "S",
+            UpgradeType::U238_SHELLS => "U",
+            UpgradeType::ION_THRUSTERS => "I",
+            UpgradeType::TITAN_REACTOR => "T",
+            UpgradeType::OCULAR_IMPLANTS => "O",
+            UpgradeType::MOEBIUS_REACTOR => "M",
+            UpgradeType::APOLLO_REACTOR => "A",
+            UpgradeType::COLOSSUS_REACTOR => "C",
+            UpgradeType::VENTRAL_SACS => "V",
+            UpgradeType::ANTENNAE => "A",
+            UpgradeType::PNEUMATIZED_CARAPACE => "P",
+            UpgradeType::METABOLIC_BOOST => "M",
+            UpgradeType::ADRENAL_GLANDS => "A",
+            UpgradeType::MUSCULAR_AUGMENTS => "M",
+            UpgradeType::GROOVED_SPINES => "G",
+            UpgradeType::GAMETE_MEIOSIS => "G",
+            UpgradeType::METASYNAPTIC_NODE => "M",
+            UpgradeType::SINGULARITY_CHARGE => "S",
+            UpgradeType::LEG_ENHANCEMENTS => "L",
+            UpgradeType::SCARAB_DAMAGE => "S",
+            UpgradeType::REAVER_CAPACITY => "C",
+            UpgradeType::GRAVITIC_DRIVE => "G",
+            UpgradeType::SENSOR_ARRAY => "S",
+            UpgradeType::GRAVITIC_BOOSTERS => "G",
+            UpgradeType::KHAYDARIN_AMULET => "K",
+            UpgradeType::APIAL_SENSORS => "A",
+            UpgradeType::GRAVITIC_THRUSTERS => "G",
+            UpgradeType::CARRIER_CAPACITY => "C",
+            UpgradeType::KHAYDARIN_CORE => "K",
+            UpgradeType::ARGUS_JEWEL => "J",
+            UpgradeType::ARGUS_TALISMAN => "T",
+            UpgradeType::CADUCEUS_REACTOR => "D",
+            UpgradeType::CHITINOUS_PLATING => "C",
+            UpgradeType::ANABOLIC_SYNTHESIS => "A",
+            UpgradeType::CHARON_BOOSTERS => "C",
             _ => "",
         },
         Item::Scout => "",
@@ -235,7 +231,7 @@ pub fn hotkey(item: Item) -> &'static str {
 }
 
 /// The page: a heading, then each section in three columns.
-pub fn page(title: &str, subtitle: &str, sections: &[Section]) -> String {
+pub(crate) fn page(title: &str, subtitle: &str, sections: &[Section]) -> String {
     let t = s::tr();
     let mut icons: Vec<(Item, String)> = Vec::new();
     let mut body = String::new();
@@ -436,17 +432,17 @@ mod tests {
 
     #[test]
     fn hotkeys_follow_the_game() {
-        assert_eq!(hotkey(Item::Building(156)), "BP");
-        assert_eq!(hotkey(Item::Building(163)), "VC");
-        assert_eq!(hotkey(Item::Building(167)), "VS");
-        assert_eq!(hotkey(Item::Unit(66)), "D");
+        assert_eq!(hotkey(Item::Building(UnitType::PYLON)), "BP");
+        assert_eq!(hotkey(Item::Building(UnitType::CITADEL_OF_ADUN)), "VC");
+        assert_eq!(hotkey(Item::Building(UnitType::STARGATE)), "VS");
+        assert_eq!(hotkey(Item::Unit(UnitType::DRAGOON)), "D");
         // Checked against stat_txt.tbl: easy to get wrong from memory.
-        assert_eq!(hotkey(Item::Unit(60)), "O"); // Corsair
-        assert_eq!(hotkey(Item::Tech(0x03)), "M"); // Spider Mines
-        assert_eq!(hotkey(Item::Tech(0x05)), "S"); // Siege Tech
-        assert_eq!(hotkey(Item::Upgrade(0x14)), "O"); // Ocular Implants
-        assert_eq!(hotkey(Item::Upgrade(0x08)), "W"); // Vehicle Weapons
-        assert_eq!(hotkey(Item::Upgrade(0x33)), "D"); // Caduceus Reactor
+        assert_eq!(hotkey(Item::Unit(UnitType::CORSAIR)), "O"); // Corsair
+        assert_eq!(hotkey(Item::Tech(TechType::SPIDER_MINES)), "M"); // Spider Mines
+        assert_eq!(hotkey(Item::Tech(TechType::TANK_SIEGE_MODE)), "S"); // Siege Tech
+        assert_eq!(hotkey(Item::Upgrade(UpgradeType::OCULAR_IMPLANTS)), "O"); // Ocular Implants
+        assert_eq!(hotkey(Item::Upgrade(UpgradeType::TERRAN_VEHICLE_WEAPONS)), "W"); // Vehicle Weapons
+        assert_eq!(hotkey(Item::Upgrade(UpgradeType::CADUCEUS_REACTOR)), "D"); // Caduceus Reactor
         // Every item of the tables has a key.
         for d in replay::data::UNITS {
             assert!(!hotkey(Item::Unit(d.id)).is_empty(), "{}", d.name);
@@ -461,7 +457,7 @@ mod tests {
 
     #[test]
     fn page_has_supply_first_and_icons() {
-        let rows = vec![Row { supply_x2: 16, cap_x2: 18, item: Item::Building(156), level: 0, frame: 1200, scout: false }];
+        let rows = vec![Row { supply_x2: 16, cap_x2: 18, item: Item::Building(UnitType::PYLON), level: 0, frame: 1200, scout: false }];
         let html = page("2 Gateway", "PvZ", &[Section { title: "Main".into(), note: String::new(), rows }]);
         assert!(html.contains("<b>8</b><small>/9</small>"));
         assert!(!html.contains("<script>alert"));
@@ -472,7 +468,7 @@ mod tests {
 
     #[test]
     fn scouting_row_has_time_instead_of_supply() {
-        let rows = vec![Row { supply_x2: 0, cap_x2: 0, item: Item::Unit(64), level: 0, frame: 1659, scout: true }];
+        let rows = vec![Row { supply_x2: 0, cap_x2: 0, item: Item::Unit(UnitType::PROBE), level: 0, frame: 1659, scout: true }];
         let html = page("t", "s", &[Section { title: "p".into(), note: String::new(), rows }]);
         assert!(html.contains("<div class=\"r sc\"><span class=\"s\"><b>1:09</b></span><span class=\"d\">⇢</span>"));
     }

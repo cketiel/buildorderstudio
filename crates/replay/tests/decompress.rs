@@ -5,7 +5,7 @@ use replay::decompress::{decompress_dcl, decompress_zlib};
 const CORPUS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/corpus");
 
 fn u32_at(b: &[u8], i: usize) -> usize {
-    u32::from_le_bytes(b[i..i + 4].try_into().unwrap()) as usize
+    u32::from_le_bytes(b[i..i + 4].try_into().expect("four bytes")) as usize
 }
 
 /// Returns the single chunk of the header section that starts at `base`.

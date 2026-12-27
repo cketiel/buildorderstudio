@@ -20,6 +20,7 @@ Source: the PyMS file format definitions ([sources.md](../sources.md)).
 | FMT-CHK-001 | A CHK is a sequence of **sections**. Each starts with an 8-byte header: a 4-byte name (ASCII, padded with spaces, such as `DIM `) and a `u32` length, little-endian; the section's data follows. |
 | FMT-CHK-002 | Reading stops when fewer than 8 bytes remain. A section whose length runs past the end of the file is cut at the end of the file. |
 | FMT-CHK-003 | A name can appear more than once. The reader keeps the last occurrence, as PyMS does; how the game treats each repeated section is checked with real maps and recorded here. |
+| FMT-CHK-003a | `MTXM` is an exception: repeated `MTXM` sections are laid over each other in the order of the file, each writing its values from the first tile, so a shorter later section only replaces the start of the terrain. Protected maps use it (a copy of Fighting Spirit 1.4 has three). |
 | FMT-CHK-004 | Sections with unknown names are skipped. |
 | FMT-CHK-005 | Every value is little-endian. |
 

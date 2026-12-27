@@ -7,6 +7,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- [docs/RUST-GUIDE.md](docs/RUST-GUIDE.md): the rules of architecture, naming, types, errors, documentation, tests
+  and lints the code follows.
+
+### Changed
+
+- The code follows the Rust guide: everything that reads or writes folders of build orders moved to a new crate,
+  `buildorder-store`; unit, tech and upgrade ids are types of their own; every library returns typed errors;
+  large modules are split by concept; every `unsafe` block explains why it is sound; Clippy's pedantic lints are
+  on for the whole workspace.
+
+### Fixed
+
+- The simulator gives the same result on every run: the workers sent to gas were picked in a random order.
+
 ## [0.4.0] - 2026-12-16
 
 ### Added

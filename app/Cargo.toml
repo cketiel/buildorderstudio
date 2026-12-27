@@ -11,6 +11,7 @@ publish = false
 [dependencies]
 replay = { path = "../crates/replay" }
 buildorder = { path = "../crates/buildorder" }
+buildorder-store = { path = "../crates/buildorder-store" }
 support = { path = "../crates/support" }
 # Decompresses the icon atlas (already a replay dependency).
 miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
@@ -46,3 +47,6 @@ features = [
     "Win32_UI_Shell_Common",
     "Win32_UI_WindowsAndMessaging",
 ]
+
+[lints]
+workspace = true

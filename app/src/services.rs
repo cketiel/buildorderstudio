@@ -8,7 +8,7 @@
 //! | [`github`] | GitHub sign-in and proposals as pull requests |
 //! | [`keys`] | Proposals with a collaborator key, through the key service |
 
-pub mod github;
-pub mod keys;
-pub mod library;
-pub mod official;
+pub(crate) mod github;
+pub(crate) mod keys;
+pub(crate) mod library;
+pub(crate) mod official;

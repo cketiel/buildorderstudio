@@ -1,89 +1,118 @@
 //! A small JSON reader and writer, enough for GitHub's API: no extra library.
 
+use std::fmt::{self, Write as _};
+
 /// A JSON value.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
+    /// `null`.
     Null,
+    /// `true` or `false`.
     Bool(bool),
-    Num(f64),
-    Str(String),
-    Arr(Vec<Value>),
-    Obj(Vec<(String, Value)>),
+    /// A number; JSON does not tell integers apart.
+    Number(f64),
+    /// A string, with its escapes already resolved.
+    String(String),
+    /// A list of values.
+    Array(Vec<Value>),
+    /// Names and values, in the order of the text.
+    Object(Vec<(String, Value)>),
 }
+
+/// The text is not valid JSON.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ParseError {
+    /// Byte where reading stopped.
+    pub offset: usize,
+}
+
+impl fmt::Display for ParseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "invalid JSON at byte {}", self.offset)
+    }
+}
+
+impl std::error::Error for ParseError {}
 
 impl Value {
     /// A member of an object.
     pub fn get(&self, key: &str) -> Option<&Value> {
         match self {
-            Value::Obj(m) => m.iter().find(|(k, _)| k == key).map(|(_, v)| v),
+            Value::Object(m) => m.iter().find(|(k, _)| k == key).map(|(_, v)| v),
             _ => None,
         }
     }
 
+    /// A member of an object, when it is a string.
     pub fn str(&self, key: &str) -> Option<&str> {
         match self.get(key)? {
-            Value::Str(s) => Some(s),
+            Value::String(s) => Some(s),
             _ => None,
         }
     }
 
-    pub fn num(&self, key: &str) -> Option<f64> {
+    /// A member of an object, when it is a number.
+    pub fn number(&self, key: &str) -> Option<f64> {
         match self.get(key)? {
-            Value::Num(n) => Some(*n),
+            Value::Number(n) => Some(*n),
             _ => None,
         }
     }
 }
 
 /// Reads a JSON text.
-pub fn parse(text: &str) -> Option<Value> {
-    let mut p = Parser { s: text.as_bytes(), i: 0 };
-    let v = p.value()?;
-    p.ws();
-    (p.i == p.s.len()).then_some(v)
+///
+/// # Errors
+///
+/// [`ParseError`] if the text is not one JSON value, with nothing after it.
+pub fn parse(text: &str) -> Result<Value, ParseError> {
+    let mut parser = Parser { bytes: text.as_bytes(), at: 0 };
+    let value = parser.value();
+    parser.skip_whitespace();
+    value.filter(|_| parser.at == parser.bytes.len()).ok_or(ParseError { offset: parser.at })
 }
 
 struct Parser<'a> {
-    s: &'a [u8],
-    i: usize,
+    bytes: &'a [u8],
+    at: usize,
 }
 
 impl Parser<'_> {
-    fn ws(&mut self) {
-        while self.s.get(self.i).is_some_and(|c| c.is_ascii_whitespace()) {
-            self.i += 1;
+    fn skip_whitespace(&mut self) {
+        while self.bytes.get(self.at).is_some_and(u8::is_ascii_whitespace) {
+            self.at += 1;
         }
     }
 
     fn eat(&mut self, word: &str) -> bool {
-        let ok = self.s[self.i..].starts_with(word.as_bytes());
+        let ok = self.bytes[self.at..].starts_with(word.as_bytes());
         if ok {
-            self.i += word.len();
+            self.at += word.len();
         }
         ok
     }
 
     fn value(&mut self) -> Option<Value> {
-        self.ws();
-        match *self.s.get(self.i)? {
+        self.skip_whitespace();
+        match *self.bytes.get(self.at)? {
             b'{' => {
-                self.i += 1;
+                self.at += 1;
                 let mut m = Vec::new();
-                self.ws();
+                self.skip_whitespace();
                 if self.eat("}") {
-                    return Some(Value::Obj(m));
+                    return Some(Value::Object(m));
                 }
                 loop {
-                    self.ws();
+                    self.skip_whitespace();
                     let k = self.string()?;
-                    self.ws();
+                    self.skip_whitespace();
                     if !self.eat(":") {
                         return None;
                     }
                     m.push((k, self.value()?));
-                    self.ws();
+                    self.skip_whitespace();
                     if self.eat("}") {
-                        return Some(Value::Obj(m));
+                        return Some(Value::Object(m));
                     }
                     if !self.eat(",") {
                         return None;
@@ -91,40 +120,40 @@ impl Parser<'_> {
                 }
             }
             b'[' => {
-                self.i += 1;
+                self.at += 1;
                 let mut a = Vec::new();
-                self.ws();
+                self.skip_whitespace();
                 if self.eat("]") {
-                    return Some(Value::Arr(a));
+                    return Some(Value::Array(a));
                 }
                 loop {
                     a.push(self.value()?);
-                    self.ws();
+                    self.skip_whitespace();
                     if self.eat("]") {
-                        return Some(Value::Arr(a));
+                        return Some(Value::Array(a));
                     }
                     if !self.eat(",") {
                         return None;
                     }
                 }
             }
-            b'"' => self.string().map(Value::Str),
+            b'"' => self.string().map(Value::String),
             b't' if self.eat("true") => Some(Value::Bool(true)),
             b'f' if self.eat("false") => Some(Value::Bool(false)),
             b'n' if self.eat("null") => Some(Value::Null),
             _ => {
-                let start = self.i;
-                while self.s.get(self.i).is_some_and(|c| matches!(c, b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9')) {
-                    self.i += 1;
+                let start = self.at;
+                while self.bytes.get(self.at).is_some_and(|c| matches!(c, b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9')) {
+                    self.at += 1;
                 }
-                std::str::from_utf8(&self.s[start..self.i]).ok()?.parse().ok().map(Value::Num)
+                std::str::from_utf8(&self.bytes[start..self.at]).ok()?.parse().ok().map(Value::Number)
             }
         }
     }
 
     fn hex4(&mut self) -> Option<u32> {
-        let h = std::str::from_utf8(self.s.get(self.i..self.i + 4)?).ok()?;
-        self.i += 4;
+        let h = std::str::from_utf8(self.bytes.get(self.at..self.at + 4)?).ok()?;
+        self.at += 4;
         u32::from_str_radix(h, 16).ok()
     }
 
@@ -134,13 +163,13 @@ impl Parser<'_> {
         }
         let mut out = Vec::new();
         loop {
-            let c = *self.s.get(self.i)?;
-            self.i += 1;
+            let c = *self.bytes.get(self.at)?;
+            self.at += 1;
             match c {
                 b'"' => return String::from_utf8(out).ok(),
                 b'\\' => {
-                    let e = *self.s.get(self.i)?;
-                    self.i += 1;
+                    let e = *self.bytes.get(self.at)?;
+                    self.at += 1;
                     let ch = match e {
                         b'n' => '\n',
                         b't' => '\t',
@@ -155,7 +184,7 @@ impl Parser<'_> {
                             }
                             char::from_u32(u).unwrap_or('\u{FFFD}')
                         }
-                        other => other as char,
+                        other => char::from(other),
                     };
                     let mut b = [0u8; 4];
                     out.extend_from_slice(ch.encode_utf8(&mut b).as_bytes());
@@ -176,7 +205,9 @@ pub fn quote(s: &str) -> String {
             '\n' => out += "\\n",
             '\r' => out += "\\r",
             '\t' => out += "\\t",
-            c if (c as u32) < 0x20 => out += &format!("\\u{:04x}", c as u32),
+            c if c < ' ' => {
+                let _ = write!(out, "\\u{:04x}", u32::from(c));
+            }
             c => out.push(c),
         }
     }
@@ -186,13 +217,13 @@ pub fn quote(s: &str) -> String {
 
 /// Bytes in base64, as GitHub's contents API takes them.
 pub fn base64(data: &[u8]) -> String {
-    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const DIGITS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
     for chunk in data.chunks(3) {
         let n = (u32::from(chunk[0]) << 16) | (u32::from(*chunk.get(1).unwrap_or(&0)) << 8) | u32::from(*chunk.get(2).unwrap_or(&0));
         for k in 0..4 {
             if k <= chunk.len() {
-                out.push(A[(n >> (18 - 6 * k) & 63) as usize] as char);
+                out.push(char::from(DIGITS[(n >> (18 - 6 * k) & 63) as usize]));
             } else {
                 out.push('=');
             }
@@ -206,13 +237,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reading_and_writing() {
+    fn reads_what_it_quotes() {
         let v = parse(r#"{"a": "x\"yé", "n": 5, "b": [true, null, {"c": -1.5e2}]}"#).unwrap();
         assert_eq!(v.str("a"), Some("x\"yé"));
-        assert_eq!(v.num("n"), Some(5.0));
-        assert!(parse("{\"a\":}").is_none());
+        assert_eq!(v.number("n"), Some(5.0));
+        assert!(parse("{\"a\":}").is_err());
         assert_eq!(quote("a\"b\n"), "\"a\\\"b\\n\"");
-        assert_eq!(parse(&quote("tab\there é")).unwrap(), Value::Str("tab\there é".into()));
+        assert_eq!(parse(&quote("tab\there é")).unwrap(), Value::String("tab\there é".into()));
         assert_eq!(base64(b"Man"), "TWFu");
         assert_eq!(base64(b"Ma"), "TWE=");
         assert_eq!(base64(b"M"), "TQ==");

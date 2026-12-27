@@ -4,17 +4,23 @@
 //! economy) runs in a fixed phase of the frame. A system that does not yet follow the game exactly says so:
 //! every event it reports carries a [`Precision`].
 
+#![forbid(unsafe_code)]
+
 pub mod build_order;
-pub mod economy;
+mod economy;
 pub mod game;
-pub mod gather;
+mod gather;
 pub mod map;
 pub mod rng;
-pub mod select;
-pub mod slots;
+mod rules;
+mod select;
+mod slots;
 pub mod world;
 
 pub use game::{Entry, Game};
+
+/// Frames between two checks of a unit's order: many durations are multiples of it (LRV-GEN-001).
+const ORDER_CYCLE: u32 = 9;
 
 /// How far a result can be trusted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,10 +50,8 @@ pub enum Approximation {
 
 impl Precision {
     /// The less precise of two results.
+    #[must_use]
     pub fn and(self, other: Precision) -> Precision {
-        match self {
-            Precision::Exact => other,
-            a => a,
-        }
+        if self == Precision::Exact { other } else { self }
     }
 }

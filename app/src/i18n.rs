@@ -28,17 +28,17 @@ use windows::Win32::Globalization::GetUserDefaultUILanguage;
 /// Interface languages.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
-pub enum Lang {
+pub(crate) enum Lang {
     En,
     Es,
 }
 
 impl Lang {
     /// Every language, in the order shown to users.
-    pub const ALL: [Lang; 2] = [Lang::En, Lang::Es];
+    pub(crate) const ALL: [Lang; 2] = [Lang::En, Lang::Es];
 
     /// ISO 639-1 code, as accepted by `--lang`.
-    pub const fn code(self) -> &'static str {
+    pub(crate) const fn code(self) -> &'static str {
         match self {
             Lang::En => "en",
             Lang::Es => "es",
@@ -46,7 +46,7 @@ impl Lang {
     }
 
     /// Name of the language in itself, as the language menu shows it.
-    pub const fn native_name(self) -> &'static str {
+    pub(crate) const fn native_name(self) -> &'static str {
         match self {
             Lang::En => "English",
             Lang::Es => "Español",
@@ -54,7 +54,7 @@ impl Lang {
     }
 
     /// Locale name for DirectWrite (font fallback and text shaping).
-    pub const fn locale(self) -> &'static str {
+    pub(crate) const fn locale(self) -> &'static str {
         match self {
             Lang::En => "en-us",
             Lang::Es => "es-es",
@@ -62,7 +62,7 @@ impl Lang {
     }
 
     /// Message catalog of the language.
-    pub const fn catalog(self) -> &'static Catalog {
+    pub(crate) const fn catalog(self) -> &'static Catalog {
         match self {
             Lang::En => &en::CATALOG,
             Lang::Es => &es::CATALOG,
@@ -70,7 +70,7 @@ impl Lang {
     }
 
     /// Language for an ISO 639-1 code or a locale name (`es`, `es-MX`, `ES`).
-    pub fn from_code(code: &str) -> Option<Lang> {
+    pub(crate) fn from_code(code: &str) -> Option<Lang> {
         let primary = code.split(['-', '_']).next()?;
         Lang::ALL.into_iter().find(|l| l.code().eq_ignore_ascii_case(primary))
     }
@@ -89,12 +89,12 @@ impl Lang {
 static ACTIVE: AtomicU8 = AtomicU8::new(Lang::En as u8);
 
 /// Sets the active language.
-pub fn set(lang: Lang) {
+pub(crate) fn set(lang: Lang) {
     ACTIVE.store(lang as u8, Ordering::Relaxed);
 }
 
 /// The active language.
-pub fn active() -> Lang {
+pub(crate) fn active() -> Lang {
     let v = ACTIVE.load(Ordering::Relaxed);
     Lang::ALL.into_iter().find(|l| *l as u8 == v).unwrap_or(Lang::En)
 }
@@ -102,7 +102,7 @@ pub fn active() -> Lang {
 /// Chooses the language from the command line, then the one chosen in the
 /// Language menu (`saved`), then the Windows display language, then English,
 /// and makes it active. Returns `args` without the `--lang <code>` pair.
-pub fn select(args: Vec<String>, saved: Option<Lang>) -> Vec<String> {
+pub(crate) fn select(args: Vec<String>, saved: Option<Lang>) -> Vec<String> {
     let mut rest = Vec::with_capacity(args.len());
     let mut requested = None;
     let mut it = args.into_iter();
@@ -119,17 +119,18 @@ pub fn select(args: Vec<String>, saved: Option<Lang>) -> Vec<String> {
 
 /// Language of the Windows user interface, if it is one of ours.
 fn system_lang() -> Option<Lang> {
+    // SAFETY: reads a setting; it has no requirements.
     let langid = unsafe { GetUserDefaultUILanguage() };
     Lang::from_primary_langid(langid & 0x3ff)
 }
 
-pub use support::text::fill;
+pub(crate) use support::text::fill;
 
 /// All the messages of the interface in one language.
 ///
 /// Field comments describe the message and its placeholders; `en.rs` is the
 /// reference wording.
-pub struct Catalog {
+pub(crate) struct Catalog {
     // Toolbar.
     pub view_common: &'static str,
     pub view_separate: &'static str,
@@ -318,8 +319,6 @@ pub struct Catalog {
     pub start_new_study: &'static str,
     pub start_new_study_hint: &'static str,
     pub start_drop: &'static str,
-    /// Tag of an action that is not available yet.
-    pub soon: &'static str,
     pub menu_database: &'static str,
     pub panel_database: &'static str,
     pub tip_study_new: &'static str,
@@ -1061,7 +1060,6 @@ mod tests {
             ("start_new_study", c.start_new_study),
             ("start_new_study_hint", c.start_new_study_hint),
             ("start_drop", c.start_drop),
-            ("soon", c.soon),
             ("menu_database", c.menu_database),
             ("panel_database", c.panel_database),
             ("tip_study_new", c.tip_study_new),

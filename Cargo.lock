@@ -23,10 +23,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "buildorder-store"
+version = "0.4.0"
+dependencies = [
+ "buildorder",
+ "replay",
+ "support",
+]
+
+[[package]]
 name = "buildorderstudio"
 version = "0.4.0"
 dependencies = [
  "buildorder",
+ "buildorder-store",
  "miniz_oxide",
  "replay",
  "support",

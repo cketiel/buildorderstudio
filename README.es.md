@@ -328,14 +328,17 @@ requisitos de compilación, pero facilitan mucho leer, depurar y medir el códig
 ```
 buildorderstudio/
 ├─ crates/
-│  ├─ replay/         Lector de replays y extracción del build order (sin dependencias de Windows)
-│  ├─ buildorder/     Archivos de build order, estudios, bases de datos, recálculo de tiempos y análisis de replays
-│  └─ support/        Utilidades: zip, SHA-256, JSON, fusión de texto, plantillas de mensajes
+│  ├─ replay/            Lector de replays y extracción del build order (sin dependencias de Windows)
+│  ├─ buildorder/        Archivos de build order, estudios, propuestas, recálculo de tiempos y análisis de replays
+│  ├─ buildorder-store/  Build orders en disco: bases de datos, carpetas de estudios, identificación de replays
+│  ├─ engine/            Simulador del juego
+│  ├─ sc-data/           Lector de los archivos del propio juego, para las herramientas de desarrollo
+│  └─ support/           Utilidades: zip, SHA-256, JSON, fusión de texto, plantillas de mensajes
 ├─ app/               Aplicación de Windows: Win32 + Direct2D + DirectWrite
 │  ├─ build.rs        Icono, información de versión y manifiesto incrustados en el ejecutable
-│  └─ src/            platform (ventana, gráficos, red), ui, document, services, i18n
+│  └─ src/            app, platform (ventana, gráficos, diálogos, red), ui, document, services, i18n
 ├─ assets/            Icono de la aplicación y atlas de iconos de las unidades
-├─ docs/              Arquitectura, corpus de prueba, mediciones y capturas
+├─ docs/              Arquitectura, guía de Rust, corpus de prueba, mediciones y capturas
 ├─ worker/            Servicio de claves para colaboradores sin cuenta de GitHub
 ├─ scripts/           Generación de recursos, mediciones y capturas (PowerShell)
 └─ tests/             Corpus de prueba, descargado en local (sin versionar)

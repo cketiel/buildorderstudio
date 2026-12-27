@@ -81,7 +81,7 @@ fn krasnov_ids_and_slots() {
     let Ok(data) = std::fs::read(format!("{ROOT}/corpus/scr121_1v1_pvp_reference_krasnov.rep")) else { return };
     let h = parse_header(&read_sections(&data).unwrap()).unwrap();
     let mut pairs: Vec<(u8, u16)> = h.players.iter().map(|p| (p.id, p.slot_id)).collect();
-    pairs.sort();
+    pairs.sort_unstable();
     assert_eq!(pairs, [(0, 1), (1, 3)]);
     assert_eq!(h.map_name, "Deja Vu SE 2.0");
     assert_eq!(h.frames, 16_198);

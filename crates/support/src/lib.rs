@@ -11,6 +11,8 @@
 //! | [`merge`] | Three-way merge of text files by lines |
 //! | [`text`] | Message templates with numbered placeholders |
 
+#![forbid(unsafe_code)]
+
 pub mod json;
 pub mod merge;
 pub mod sha256;

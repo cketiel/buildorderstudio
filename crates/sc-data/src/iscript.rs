@@ -3,7 +3,24 @@
 use crate::{Error, Result};
 use std::collections::BTreeMap;
 
-/// Name and parameter sizes of every opcode, generated from PyMS's definitions (FMT-ISC-010). `None` marks
+/// Opcodes with a meaning for the flow of the code.
+mod opcode {
+    pub(super) const GOTO: u8 = 7;
+    pub(super) const END: u8 = 22;
+    pub(super) const RANDOM_JUMP: u8 = 30;
+    pub(super) const CALL: u8 = 53;
+    pub(super) const RETURN: u8 = 54;
+    pub(super) const POWER_UP_JUMP: u8 = 57;
+    pub(super) const TARGET_RANGE_JUMP: u8 = 58;
+    pub(super) const TARGET_ARC_JUMP: u8 = 59;
+    pub(super) const DIRECTION_JUMP: u8 = 60;
+    pub(super) const LIFT_OFF_JUMP: u8 = 63;
+}
+
+/// The script table ends at this id.
+const END_OF_TABLE: u16 = 0xFFFF;
+
+/// Name and parameter sizes of every opcode, generated from `PyMS`'s definitions (FMT-ISC-010). `None` marks
 /// the commands whose first parameter is a count *n* followed by *n* sound ids (FMT-ISC-012).
 pub const OPCODES: [(&str, Option<&[usize]>); 69] = [
     ("playfram", Some(&[2])),
@@ -127,72 +144,88 @@ pub const ANIMATIONS: [&str; 28] = [
 /// A decoded command.
 #[derive(Debug, Clone)]
 pub struct Command {
+    /// Where it is in the file.
     pub offset: u16,
+    /// Index into [`OPCODES`].
     pub opcode: u8,
+    /// Its parameters, in order.
     pub args: Vec<u16>,
 }
 
 impl Command {
+    /// Its name in [`OPCODES`].
     pub fn name(&self) -> &'static str {
-        OPCODES[self.opcode as usize].0
+        OPCODES[usize::from(self.opcode)].0
     }
 }
 
 /// A script: its type and the code offset of each animation (0 when absent).
 #[derive(Debug, Clone)]
 pub struct Script {
+    /// Header type, which sets how many animations it has.
     pub kind: u16,
+    /// Code offset of each animation, in the order of [`ANIMATIONS`].
     pub animations: Vec<u16>,
 }
 
 /// The decoded file.
+#[derive(Debug, Clone)]
 pub struct IScript {
     bytes: Vec<u8>,
+    /// Every script, by its id.
     pub scripts: BTreeMap<u16, Script>,
 }
 
-fn u16_at(b: &[u8], at: usize) -> Result<u16> {
-    let s = b.get(at..at + 2).ok_or(Error::Format("iscript: offset outside the file"))?;
-    Ok(u16::from_le_bytes([s[0], s[1]]))
+fn u16_at(bytes: &[u8], at: usize) -> Result<u16> {
+    let value = bytes.get(at..).and_then(|b| b.first_chunk()).ok_or(Error::Format("iscript: offset outside the file"))?;
+    Ok(u16::from_le_bytes(*value))
 }
 
 /// The parameter values of the jump commands that name a code offset, by opcode.
 fn label_params(opcode: u8) -> &'static [usize] {
     match opcode {
-        7 | 53 | 57 | 63 => &[0],
-        30 | 58 => &[1],
-        59 | 60 => &[2],
+        opcode::GOTO | opcode::CALL | opcode::POWER_UP_JUMP | opcode::LIFT_OFF_JUMP => &[0],
+        opcode::RANDOM_JUMP | opcode::TARGET_RANGE_JUMP => &[1],
+        opcode::TARGET_ARC_JUMP | opcode::DIRECTION_JUMP => &[2],
         _ => &[],
     }
 }
 
 impl IScript {
     /// Decodes the script table and headers (FMT-ISC-001–007).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Format`] if the file is damaged.
     pub fn parse(bytes: Vec<u8>) -> Result<IScript> {
-        let table = u32::from_le_bytes(bytes.get(0..4).ok_or(Error::Format("iscript: empty"))?.try_into().unwrap()) as usize;
+        let table = u32::from_le_bytes(*bytes.first_chunk().ok_or(Error::Format("iscript: empty"))?) as usize;
         Self::parse_at(bytes, table)
     }
 
     /// Decodes a file whose script table starts at `table`. `iscriptx.bin` of Remastered has its table at
     /// offset 0, with no leading offset (measured on 1.23.10).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Format`] if the file is damaged.
     pub fn parse_at(bytes: Vec<u8>, table: usize) -> Result<IScript> {
-        if bytes.len() > 65535 {
+        if bytes.len() > usize::from(u16::MAX) {
             return Err(Error::Format("iscript: larger than 65535 bytes"));
         }
         let mut scripts = BTreeMap::new();
         let mut at = table;
         loop {
             let id = u16_at(&bytes, at)?;
-            if id == 0xFFFF {
+            if id == END_OF_TABLE {
                 break;
             }
-            let header = u16_at(&bytes, at + 2)? as usize;
+            let header = usize::from(u16_at(&bytes, at + 2)?);
             if bytes.get(header..header + 4) != Some(b"SCPE") {
                 return Err(Error::Format("iscript: missing SCPE"));
             }
             let kind = u16_at(&bytes, header + 4)?;
-            let n = animation_count(kind).ok_or(Error::Format("iscript: unknown header type"))?;
-            let animations = (0..n).map(|i| u16_at(&bytes, header + 8 + i * 2)).collect::<Result<_>>()?;
+            let count = animation_count(kind).ok_or(Error::Format("iscript: unknown header type"))?;
+            let animations = (0..count).map(|i| u16_at(&bytes, header + 8 + i * 2)).collect::<Result<_>>()?;
             scripts.insert(id, Script { kind, animations });
             at += 4;
         }
@@ -200,36 +233,37 @@ impl IScript {
     }
 
     /// Decodes the command at `offset`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Format`] if there is no valid command there.
     pub fn command(&self, offset: u16) -> Result<Command> {
-        let at = offset as usize;
+        let at = usize::from(offset);
         let opcode = *self.bytes.get(at).ok_or(Error::Format("iscript: code outside the file"))?;
-        let (_, layout) = *OPCODES.get(opcode as usize).ok_or(Error::Format("iscript: unknown opcode"))?;
+        let (_, layout) = *OPCODES.get(usize::from(opcode)).ok_or(Error::Format("iscript: unknown opcode"))?;
         let mut args = Vec::new();
-        let p = at + 1;
-        match layout {
-            None => {
-                let n = *self.bytes.get(p).ok_or(Error::Format("iscript: truncated"))? as usize;
-                args.push(n as u16);
-                for i in 0..n {
-                    args.push(u16_at(&self.bytes, p + 1 + i * 2)?);
-                }
+        let byte_at = |at: usize| self.bytes.get(at).map(|&b| u16::from(b)).ok_or(Error::Format("iscript: truncated"));
+        let mut next = at + 1;
+        if let Some(sizes) = layout {
+            for &size in sizes {
+                args.push(if size == 1 { byte_at(next)? } else { u16_at(&self.bytes, next)? });
+                next += size;
             }
-            Some(sizes) => {
-                let mut q = p;
-                for &s in sizes {
-                    args.push(if s == 1 {
-                        *self.bytes.get(q).ok_or(Error::Format("iscript: truncated"))? as u16
-                    } else {
-                        u16_at(&self.bytes, q)?
-                    });
-                    q += s;
-                }
+        } else {
+            let sounds = byte_at(next)?;
+            args.push(sounds);
+            for i in 0..usize::from(sounds) {
+                args.push(u16_at(&self.bytes, next + 1 + i * 2)?);
             }
         }
         Ok(Command { offset, opcode, args })
     }
 
     /// Every command reachable from `start`, following jumps and calls, in offset order.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Format`] if the code leaves the file or holds an unknown command.
     pub fn reachable(&self, start: u16) -> Result<BTreeMap<u16, Command>> {
         let mut seen = BTreeMap::new();
         let mut todo = vec![start];
@@ -241,13 +275,13 @@ impl IScript {
             for &i in label_params(c.opcode) {
                 todo.push(c.args[i]);
             }
-            let ends = matches!(c.opcode, 7 | 22 | 54);
-            let size = match OPCODES[c.opcode as usize].1 {
-                None => 2 + 2 * c.args[0] as usize,
+            let ends = matches!(c.opcode, opcode::GOTO | opcode::END | opcode::RETURN);
+            let size = match OPCODES[usize::from(c.opcode)].1 {
+                None => 2 + 2 * usize::from(c.args[0]),
                 Some(sizes) => 1 + sizes.iter().sum::<usize>(),
             };
             if !ends {
-                todo.push(off + size as u16);
+                todo.push(u16::try_from(usize::from(off) + size).map_err(|_| Error::Format("iscript: code outside the file"))?);
             }
             seen.insert(off, c);
         }

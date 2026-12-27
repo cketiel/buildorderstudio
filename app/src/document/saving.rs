@@ -13,18 +13,19 @@ use crate::settings::{self, Panel};
 use crate::strings as s;
 use crate::ui::dialog::{By, ColorForm, Dest, Dialog, Form, Outcome, PlayerSpec, PlayersForm, RangeForm, SaveForm, What};
 use crate::ui::explorer::Kind;
+use crate::ui::view::PlayerLabel;
 use buildorder::bo::{self, BoFile};
 
 impl App {
     /// Lays out the open dialog for the window size.
-    pub fn layout_dialog(&mut self) {
+    pub(crate) fn layout_dialog(&mut self) {
         let (w, h) = self.logical_size();
         if let Some(d) = &mut self.dialog {
             d.layout(w, h);
         }
     }
 
-    pub fn show_dialog(&mut self, form: Form) {
+    pub(crate) fn show_dialog(&mut self, form: Form) {
         self.commit_field();
         self.search_focused = false;
         self.dialog = Some(Dialog::new(form));
@@ -35,20 +36,15 @@ impl App {
 
     /// Opens the Save dialog for the active document. `folder` preselects a
     /// folder of the open study.
-    pub fn open_save_dialog(&mut self, folder: Option<String>) {
+    pub(crate) fn open_save_dialog(&mut self, folder: Option<String>) {
         let Some(d) = self.doc() else { return };
         let map = &d.bo.header.map_name;
         let (players, suggestions, name, matchup) = match &d.file {
             None => {
-                let players: Vec<(String, Race, u32)> =
-                    d.bo.players
-                        .iter()
-                        .enumerate()
-                        .map(|(i, p)| (p.player.name.clone(), p.player.race, crate::ui::view::pcolor(&d.bo, i)))
-                        .collect();
-                let mut sug: Vec<String> = players.iter().map(|(n, _, _)| bo::default_name(n, map)).collect();
+                let players: Vec<PlayerLabel> = (0..d.bo.players.len()).map(|i| PlayerLabel::of(&d.bo, i)).collect();
+                let mut sug: Vec<String> = players.iter().map(|p| bo::default_name(&p.name, map)).collect();
                 if players.len() == 2 {
-                    sug.push(bo::default_name(&format!("{} vs {}", players[0].0.trim(), players[1].0.trim()), map));
+                    sug.push(bo::default_name(&format!("{} vs {}", players[0].name.trim(), players[1].name.trim()), map));
                 }
                 let matchup = BoFile::from_replay(&d.bo, 0, "").matchup;
                 let name = sug.first().cloned().unwrap_or_default();
@@ -62,9 +58,10 @@ impl App {
         };
         let folders = self.library.study_folders();
         let study = self.library.study.as_ref().map(|o| o.study.title.clone());
-        let wanted = folder.clone().or_else(|| self.library.folder_for(&matchup));
+        let chosen = folder.is_some();
+        let wanted = folder.or_else(|| self.library.folder_for(&matchup));
         let index = wanted.and_then(|w| folders.iter().position(|f| *f == w)).unwrap_or(0);
-        let dest = if folder.is_some() && study.is_some() { Dest::Study } else { Dest::Pc };
+        let dest = if chosen && study.is_some() { Dest::Study } else { Dest::Pc };
         let form = SaveForm {
             players,
             what: What::Player(0),
@@ -82,7 +79,7 @@ impl App {
 
     /// Opens the players dialog: for a new build order (into a folder of the
     /// open study, if given), or to add the opponent to the active one.
-    pub fn open_players_dialog(&mut self, adding: bool, folder: Option<String>) {
+    pub(crate) fn open_players_dialog(&mut self, adding: bool, folder: Option<String>) {
         let form = if adding {
             let Some(f) = self.bo_doc().and_then(|d| d.file.as_ref()) else { return };
             let me = f.race();
@@ -93,7 +90,7 @@ impl App {
                 _ => Race::Protoss,
             };
             let mine = PlayerSpec { name: f.player.clone(), race: me, color, auto: false };
-            let theirs = PlayerSpec::new(other, if color == 1 { 0 } else { 1 });
+            let theirs = PlayerSpec::new(other, u32::from(color != 1));
             PlayersForm { adding: true, two: true, p: [mine, theirs], folder: None }
         } else {
             let race = self.library.study.as_ref().and_then(|o| o.study.race).unwrap_or(Race::Protoss);
@@ -109,7 +106,7 @@ impl App {
     }
 
     /// Opens the dialog to choose a player's colour.
-    pub fn open_color_dialog(&mut self, i: usize) {
+    pub(crate) fn open_color_dialog(&mut self, i: usize) {
         let Some(d) = self.doc() else { return };
         let Some(pb) = d.bo.players.get(i) else { return };
         let name = if pb.player.name.trim().is_empty() { bo::generic_player(pb.player.race) } else { pb.player.name.clone() };
@@ -120,7 +117,7 @@ impl App {
     /// Gives a player of the viewer a colour of the game. In a build order it
     /// is kept in the file (a reference line's in `reference-color`); a
     /// replay's only changes on screen.
-    pub fn set_player_color(&mut self, i: usize, color: u32) {
+    pub(crate) fn set_player_color(&mut self, i: usize, color: u32) {
         let Some(d) = self.docs.get(self.active) else { return };
         let Some(pb) = d.bo.players.get(i) else { return };
         if d.file.is_none() {
@@ -153,12 +150,11 @@ impl App {
 
     /// Opens the dialog to choose how far the view goes (up to a time or the
     /// first steps) or, for `print`, also whose build order is printed.
-    pub fn open_range_dialog(&mut self, print: bool) {
+    pub(crate) fn open_range_dialog(&mut self, print: bool) {
         let Some(d) = self.doc() else { return };
         let o = &self.options;
         let bo = &d.bo;
-        let players: Vec<(String, Race, u32)> =
-            bo.players.iter().enumerate().map(|(i, p)| (p.player.name.clone(), p.player.race, crate::ui::view::pcolor(bo, i))).collect();
+        let players: Vec<PlayerLabel> = (0..bo.players.len()).map(|i| PlayerLabel::of(bo, i)).collect();
         // Frames of the steps each player shows, without the limits.
         let free = crate::ui::layout::Options { time_limit: 0, step_limit: 0, ..*o };
         let frames = bo
@@ -191,7 +187,7 @@ impl App {
         self.show_dialog(Form::Range(form));
     }
 
-    fn finish_range(&mut self, f: RangeForm) {
+    fn finish_range(&mut self, f: &RangeForm) {
         let mut o = self.options;
         (o.time_limit, o.step_limit) = match f.by {
             By::End => (0, 0),
@@ -213,7 +209,7 @@ impl App {
     }
 
     /// A click while a dialog is open (everything else waits).
-    pub fn dialog_mouse_down(&mut self, x: f32, y: f32) -> Option<Deferred> {
+    pub(crate) fn dialog_mouse_down(&mut self, x: f32, y: f32) -> Option<Deferred> {
         let dlg = self.dialog.as_mut()?;
         let outcome = match dlg.hit(x, y) {
             Some(h) => dlg.click(&self.gfx, h, x),
@@ -224,14 +220,14 @@ impl App {
         self.dialog_outcome(outcome)
     }
 
-    pub fn dialog_key(&mut self, key: u16, ctrl: bool, shift: bool) -> Option<Deferred> {
+    pub(crate) fn dialog_key(&mut self, key: u16, ctrl: bool, shift: bool) -> Option<Deferred> {
         let dlg = self.dialog.as_mut()?;
         let outcome = dlg.key(&self.gfx, windows::Win32::UI::Input::KeyboardAndMouse::VIRTUAL_KEY(key), ctrl, shift);
         self.invalidate();
         self.dialog_outcome(outcome)
     }
 
-    pub fn dialog_mouse_move(&mut self, x: f32, y: f32) {
+    pub(crate) fn dialog_mouse_move(&mut self, x: f32, y: f32) {
         let hover = self.dialog.as_ref().and_then(|d| d.hit(x, y));
         if hover != self.dialog_hover {
             self.dialog_hover = hover;
@@ -254,13 +250,13 @@ impl App {
                 let dlg = self.dialog.take()?;
                 self.invalidate();
                 match dlg.form {
-                    Form::Save(f) => self.finish_save(f),
+                    Form::Save(f) => self.finish_save(&f),
                     Form::Players(f) => {
                         self.finish_players(f);
                         None
                     }
                     Form::Range(f) => {
-                        self.finish_range(f);
+                        self.finish_range(&f);
                         None
                     }
                     Form::Color(f) => {
@@ -290,11 +286,11 @@ impl App {
         })
     }
 
-    fn finish_save(&mut self, f: SaveForm) -> Option<Deferred> {
+    fn finish_save(&mut self, f: &SaveForm) -> Option<Deferred> {
         let mut file = self.file_to_save(f.what)?;
         let name = f.name.trim().to_owned();
         if file.title.trim().is_empty() && !name.is_empty() {
-            file.title = name.clone();
+            file.title.clone_from(&name);
         }
         match f.dest {
             Dest::Pc => {
@@ -312,7 +308,7 @@ impl App {
                         self.show_panel(Panel::Study);
                         self.after_list_change();
                     }
-                    Err(e) => self.set_notice(e),
+                    Err(e) => self.set_notice(e.to_string()),
                 }
                 None
             }
@@ -334,7 +330,7 @@ impl App {
                         self.show_panel(Panel::Database);
                         self.after_list_change();
                     }
-                    Err(e) => self.set_notice(e),
+                    Err(e) => self.set_notice(e.to_string()),
                 }
                 None
             }
@@ -342,7 +338,7 @@ impl App {
     }
 
     /// Writes the build order the Save dialog left waiting for a folder.
-    pub fn save_pending(&mut self, path: &Path) {
+    pub(crate) fn save_pending(&mut self, path: &Path) {
         let Some(file) = self.pending_save.take() else { return };
         if let Some(dir) = path.parent() {
             let _ = std::fs::create_dir_all(dir);
@@ -399,7 +395,7 @@ impl App {
         file.matchup = file.races_matchup();
         if let Some(folder) = f.folder {
             let title = format!("{} {}", file.matchup, s::tr().untitled);
-            file.title = title.clone();
+            file.title.clone_from(&title);
             match self.library.add_new_to_study(&folder, &title, &file.to_text()) {
                 Ok(path) => {
                     self.open(&path.to_string_lossy());
@@ -407,7 +403,7 @@ impl App {
                     self.show_panel(Panel::Study);
                     self.after_list_change();
                 }
-                Err(e) => self.set_notice(e),
+                Err(e) => self.set_notice(e.to_string()),
             }
             return;
         }
@@ -415,7 +411,7 @@ impl App {
     }
 
     /// Opens a new, unsaved build order in a tab of its own.
-    pub fn new_bo_file(&mut self, file: BoFile) {
+    pub(crate) fn new_bo_file(&mut self, file: BoFile) {
         let bo = file.to_build_order();
         let file_name = format!("{}.{}", s::tr().untitled, bo::EXTENSION);
         self.commit_field();

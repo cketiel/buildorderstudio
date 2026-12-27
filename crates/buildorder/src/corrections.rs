@@ -1,164 +1,271 @@
 //! Correction suggestions for a line of a build order, from the replays that
-//! follow it: times, missing and rare
-//! steps, changes of order and ways of leaving the line that repeat.
+//! follow it: times, missing and rare steps, changes of order and ways of
+//! leaving the line that repeat.
 
-use std::collections::HashMap;
-use std::path::Path;
+use std::collections::BTreeMap;
 
-use crate::bo::{self, BoFile, Step};
-use crate::database::Database;
-use crate::identify::{self, Order};
+use replay::build_order::Item;
+
+use crate::bo::{self, Step};
+use crate::similarity::{AFTER_LAST, Order, WINDOW, align, orders};
 
 /// A time this far (15 seconds) from the replays' median is worth a look.
 const TIME_GAP: u32 = 357;
-/// Share of replays that makes a step common, and one that makes it rare.
+/// Share of replays that makes a step common.
 const COMMON: f64 = 0.6;
+/// Share of replays with a step needed to compare its time.
+const ENOUGH: f64 = 0.5;
+/// Share of replays that makes a step rare.
 const RARE: f64 = 0.4;
 /// Share of replays that must leave the line the same way for a variation.
 const BRANCH: f64 = 0.25;
+/// Replays that must do it, whatever their share.
+const BRANCH_REPLAYS: usize = 3;
 
-/// What a suggestion proposes.
+/// What a suggestion proposes. Steps are numbered from 1.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Kind {
-    /// Step (from 1) whose time and supply differ from the replays' median.
-    Time { step: usize, frame: u32, median: u32, supply_x2: u16 },
-    /// An order most replays have and the line lacks: its nth time (from 1).
-    Add { item: String, nth: usize, median: u32 },
+    /// A step whose time and supply differ from the replays' median.
+    Time {
+        /// The step.
+        step: usize,
+        /// Its frame in the line.
+        frame: u32,
+        /// The replays' median frame.
+        median: u32,
+        /// Supply used in the replays at that moment, in half units.
+        supply_x2: u16,
+    },
+    /// An order most replays have and the line lacks.
+    Add {
+        /// What they order.
+        item: Item,
+        /// Its upgrade level (0 for everything else).
+        level: u8,
+        /// Which of the orders of that item it is (from 1).
+        nth: usize,
+        /// The replays' median frame.
+        median: u32,
+    },
     /// A step few replays have.
-    Rare { step: usize },
+    Rare {
+        /// The step.
+        step: usize,
+    },
     /// Two steps the replays mostly do the other way round.
-    Swap { first: usize, second: usize },
+    Swap {
+        /// The step that comes first in the line.
+        first: usize,
+        /// The one after it.
+        second: usize,
+    },
     /// Replays that leave the line at a step with the same order: a variation.
-    /// `steps` are the first of those replays' orders from there on.
-    Branch { step: usize, item: String, steps: Vec<Step> },
+    Branch {
+        /// The step where they leave it.
+        step: usize,
+        /// What they order instead.
+        item: Item,
+        /// Its upgrade level (0 for everything else).
+        level: u8,
+        /// The orders of the first of those replays from there on.
+        steps: Vec<Step>,
+    },
 }
 
-/// One suggestion and its evidence: the replays that back it, of `total`.
+/// One suggestion and its evidence.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Suggestion {
+    /// What it proposes.
     pub kind: Kind,
+    /// Labels of the replays that back it.
     pub replays: Vec<String>,
+    /// How many replays were compared.
     pub total: usize,
 }
 
-/// A replay, its orders inside the window and the alignment with the line.
-type Aligned<'a> = (&'a Played, Vec<Order>, Vec<Option<usize>>);
-
-/// One replay that follows the line: a label and the player's orders.
+/// One replay that follows the line.
+#[derive(Clone, Debug)]
 pub struct Played {
+    /// What to call it.
     pub label: String,
+    /// The player's orders.
     pub orders: Vec<Order>,
 }
 
-fn median(mut v: Vec<u32>) -> u32 {
-    v.sort_unstable();
-    v[v.len() / 2]
+/// What an order asks for, to tell orders of the same thing apart from others.
+type Ordered = (Item, u8);
+
+fn ordered(o: &Order) -> Ordered {
+    (o.item, o.level)
 }
 
-fn name(o: &Order) -> String {
-    bo::item_name(o.item, o.level)
+/// A replay next to the line.
+struct Aligned<'a> {
+    label: &'a str,
+    /// Its orders up to a little after the end of the line.
+    orders: Vec<Order>,
+    /// The order each step of the line was matched with.
+    matched: Vec<Option<usize>>,
+}
+
+/// The replays that backed something, with the moment in each.
+#[derive(Default)]
+struct Evidence {
+    labels: Vec<String>,
+    frames: Vec<u32>,
+}
+
+/// The middle value; 0 if there is none.
+fn median<T: Ord + Copy + Default>(mut values: Vec<T>) -> T {
+    values.sort_unstable();
+    values.get(values.len() / 2).copied().unwrap_or_default()
+}
+
+/// The line and the replays compared with it.
+struct Comparison<'a> {
+    /// The orders of the line that are compared.
+    line: Vec<Order>,
+    /// The step (from 1) each of them is.
+    step: Vec<usize>,
+    /// Which of the orders of its item each one is (from 1).
+    nth: Vec<usize>,
+    replays: Vec<Aligned<'a>>,
+}
+
+impl<'a> Comparison<'a> {
+    fn new(steps: &[Step], played: &'a [Played]) -> Self {
+        let line = orders(steps, u32::MAX);
+        let step = (0..steps.len()).filter(|&i| !orders(&steps[i..=i], u32::MAX).is_empty()).map(|i| i + 1).collect();
+        let nth = (0..line.len()).map(|k| line[..=k].iter().filter(|o| ordered(o) == ordered(&line[k])).count()).collect();
+        let until = line.last().map_or(WINDOW, |o| o.frame + AFTER_LAST);
+        let replays = played
+            .iter()
+            .map(|p| {
+                let orders: Vec<Order> = p.orders.iter().copied().filter(|o| o.frame <= until).collect();
+                let matched = align(&line, &orders);
+                Aligned { label: &p.label, orders, matched }
+            })
+            .collect();
+        Comparison { line, step, nth, replays }
+    }
+
+    /// Share of the replays this many are.
+    fn share(&self, replays: usize) -> f64 {
+        #[expect(clippy::cast_precision_loss, reason = "counts of replays are far below 2^52")]
+        let share = replays as f64 / self.replays.len() as f64;
+        share
+    }
+
+    /// The order of a replay that is the line's `k`th. It is found by its
+    /// occurrence (the nth Gateway of the line against the nth Gateway of the
+    /// replay): the alignment keeps the order, so a swap would hide one of the
+    /// two steps.
+    fn same<'r>(&self, replay: &'r Aligned, k: usize) -> Option<&'r Order> {
+        replay.orders.iter().filter(|o| ordered(o) == ordered(&self.line[k])).nth(self.nth[k] - 1)
+    }
+
+    fn suggestion(&self, kind: Kind, replays: Vec<String>) -> Suggestion {
+        Suggestion { kind, replays, total: self.replays.len() }
+    }
+
+    /// Steps at another time, and steps few replays have.
+    fn times_and_rare(&self, out: &mut Vec<Suggestion>) {
+        for (k, order) in self.line.iter().enumerate() {
+            let step = self.step[k];
+            let (with, without): (Vec<_>, Vec<_>) = self.replays.iter().map(|r| (r.label, self.same(r, k))).partition(|(_, o)| o.is_some());
+            let labels = |list: &[(&str, Option<&Order>)]| list.iter().map(|(label, _)| (*label).to_owned()).collect();
+            if self.share(with.len()) < RARE {
+                out.push(self.suggestion(Kind::Rare { step }, labels(&without)));
+            } else if self.share(with.len()) >= ENOUGH {
+                let found = || with.iter().filter_map(|(_, o)| *o);
+                let middle = median(found().map(|o| o.frame).collect());
+                if middle.abs_diff(order.frame) > TIME_GAP {
+                    let supply_x2 = median(found().map(|o| o.supply_x2).collect());
+                    out.push(self.suggestion(Kind::Time { step, frame: order.frame, median: middle, supply_x2 }, labels(&with)));
+                }
+            }
+        }
+    }
+
+    /// Orders the line lacks: an item ordered more times than the line does.
+    fn missing(&self, out: &mut Vec<Suggestion>) {
+        let mut extra: BTreeMap<(Ordered, usize), Evidence> = BTreeMap::new();
+        for replay in &self.replays {
+            let mut seen: BTreeMap<Ordered, usize> = BTreeMap::new();
+            for o in &replay.orders {
+                let n = seen.entry(ordered(o)).or_default();
+                *n += 1;
+                if self.line.iter().filter(|x| ordered(x) == ordered(o)).count() < *n {
+                    let evidence = extra.entry((ordered(o), *n)).or_default();
+                    evidence.labels.push(replay.label.to_owned());
+                    evidence.frames.push(o.frame);
+                }
+            }
+        }
+        let mut found: Vec<Suggestion> = Vec::new();
+        for (((item, level), nth), evidence) in extra {
+            if self.share(evidence.labels.len()) >= COMMON {
+                found.push(self.suggestion(Kind::Add { item, level, nth, median: median(evidence.frames) }, evidence.labels));
+            }
+        }
+        found.sort_by_key(|s| if let Kind::Add { median, .. } = s.kind { median } else { 0 });
+        out.extend(found);
+    }
+
+    /// Neighbouring steps the replays do the other way round.
+    fn swaps(&self, out: &mut Vec<Suggestion>) {
+        for k in 1..self.line.len() {
+            if ordered(&self.line[k - 1]) == ordered(&self.line[k]) {
+                continue;
+            }
+            let swapped: Vec<String> = self
+                .replays
+                .iter()
+                .filter(|r| matches!((self.same(r, k - 1), self.same(r, k)), (Some(x), Some(y)) if y.frame < x.frame))
+                .map(|r| r.label.to_owned())
+                .collect();
+            if self.share(swapped.len()) >= COMMON {
+                out.push(self.suggestion(Kind::Swap { first: self.step[k - 1], second: self.step[k] }, swapped));
+            }
+        }
+    }
+
+    /// Where the replays leave the line: the first step each one lacks, and
+    /// what it orders instead.
+    fn branches(&self, out: &mut Vec<Suggestion>) {
+        let mut leaves: BTreeMap<(usize, Ordered), Suggestion> = BTreeMap::new();
+        for replay in &self.replays {
+            let Some(k) = replay.matched.iter().position(Option::is_none) else { continue };
+            let after = replay.matched[..k].iter().flatten().last().map_or(0, |j| j + 1);
+            let Some(o) = replay.orders.get(after) else { continue };
+            let leave = leaves.entry((self.step[k], ordered(o))).or_insert_with(|| {
+                let steps = replay.orders[after..].iter().map(|o| Step::new(o.frame, o.item, o.level)).collect();
+                self.suggestion(Kind::Branch { step: self.step[k], item: o.item, level: o.level, steps }, Vec::new())
+            });
+            leave.replays.push(replay.label.to_owned());
+        }
+        let mut found: Vec<((usize, String), Suggestion)> = leaves
+            .into_iter()
+            .filter(|(_, s)| s.replays.len() >= BRANCH_REPLAYS && self.share(s.replays.len()) >= BRANCH)
+            .map(|((step, (item, level)), s)| ((step, bo::item_name(item, level)), s))
+            .collect();
+        // Those with more replays first, then by step and name.
+        found.sort_by(|a, b| b.1.replays.len().cmp(&a.1.replays.len()).then_with(|| a.0.cmp(&b.0)));
+        out.extend(found.into_iter().map(|(_, s)| s));
+    }
 }
 
 /// The suggestions for a line (its steps) from the replays that follow it.
 pub fn suggest(steps: &[Step], played: &[Played]) -> Vec<Suggestion> {
-    let total = played.len();
-    if total == 0 {
+    if played.is_empty() {
         return Vec::new();
     }
-    // The compared orders of the line, and the step (from 1) each one is.
-    let kept: Vec<usize> = (0..steps.len()).filter(|&i| !identify::orders(&steps[i..=i], u32::MAX).is_empty()).collect();
-    let line = identify::orders(steps, u32::MAX);
-    let until = line.last().map_or(identify::WINDOW, |o| o.frame + 714);
-    let aligned: Vec<Aligned> = played
-        .iter()
-        .map(|p| {
-            let mine: Vec<Order> = p.orders.iter().copied().filter(|o| o.frame <= until).collect();
-            let a = identify::align(&line, &mine);
-            (p, mine, a)
-        })
-        .collect();
-    let share = |n: usize| n as f64 / total as f64;
+    let comparison = Comparison::new(steps, played);
     let mut out = Vec::new();
-
-    // Each step of the line is found by its occurrence, as the alignment keeps the order
-    // and a swap would hide one of the two steps: the nth Gateway
-    // of the line against the nth Gateway of the replay.
-    let nth: Vec<usize> = (0..line.len()).map(|k| line[..=k].iter().filter(|o| name(o) == name(&line[k])).count()).collect();
-    let at = |mine: &[Order], k: usize| mine.iter().filter(|o| name(o) == name(&line[k])).nth(nth[k] - 1).map(|o| o.frame);
-    // Times and rare steps.
-    for (k, o) in line.iter().enumerate() {
-        let hits: Vec<(&str, Order)> = aligned
-            .iter()
-            .filter_map(|(p, mine, _)| mine.iter().filter(|x| name(x) == name(o)).nth(nth[k] - 1).map(|h| (p.label.as_str(), *h)))
-            .collect();
-        let step = kept[k] + 1;
-        if share(hits.len()) < RARE {
-            let missing = aligned.iter().filter(|(_, mine, _)| at(mine, k).is_none()).map(|(p, ..)| p.label.clone()).collect();
-            out.push(Suggestion { kind: Kind::Rare { step }, replays: missing, total });
-            continue;
-        }
-        if share(hits.len()) >= 0.5 {
-            let m = median(hits.iter().map(|(_, h)| h.frame).collect());
-            if m.abs_diff(o.frame) > TIME_GAP {
-                let supply = median(hits.iter().map(|(_, h)| u32::from(h.supply_x2)).collect()) as u16;
-                let replays = hits.iter().map(|(l, _)| (*l).to_owned()).collect();
-                out.push(Suggestion { kind: Kind::Time { step, frame: o.frame, median: m, supply_x2: supply }, replays, total });
-            }
-        }
-    }
-
-    // Orders the line lacks: an item done more times than the line does it.
-    let mut extra: HashMap<(String, usize), Vec<(String, u32)>> = HashMap::new();
-    for (p, mine, _) in &aligned {
-        let mut seen: HashMap<String, usize> = HashMap::new();
-        for o in mine {
-            let n = seen.entry(name(o)).or_default();
-            *n += 1;
-            if line.iter().filter(|x| name(x) == name(o)).count() < *n {
-                extra.entry((name(o), *n)).or_default().push((p.label.clone(), o.frame));
-            }
-        }
-    }
-    let mut adds: Vec<_> = extra.into_iter().filter(|(_, v)| share(v.len()) >= COMMON).collect();
-    adds.sort_by_key(|(_, v)| median(v.iter().map(|x| x.1).collect()));
-    for ((item, nth), v) in adds {
-        let m = median(v.iter().map(|x| x.1).collect());
-        out.push(Suggestion { kind: Kind::Add { item, nth, median: m }, replays: v.into_iter().map(|x| x.0).collect(), total });
-    }
-
-    // Changes of order between neighbouring steps.
-    for k in 1..line.len() {
-        if name(&line[k - 1]) == name(&line[k]) {
-            continue;
-        }
-        let swapped: Vec<String> = aligned
-            .iter()
-            .filter(|(_, mine, _)| matches!((at(mine, k - 1), at(mine, k)), (Some(x), Some(y)) if y < x))
-            .map(|(p, ..)| p.label.clone())
-            .collect();
-        if share(swapped.len()) >= COMMON {
-            out.push(Suggestion { kind: Kind::Swap { first: kept[k - 1] + 1, second: kept[k] + 1 }, replays: swapped, total });
-        }
-    }
-
-    // Where each replay leaves the line: the first line step it lacks, and
-    // what it does instead.
-    let mut leaves: HashMap<(usize, String), (Vec<String>, Vec<Step>)> = HashMap::new();
-    for (p, mine, a) in &aligned {
-        let Some(k) = a.iter().position(Option::is_none) else { continue };
-        let after = a[..k].iter().flatten().last().map_or(0, |j| j + 1);
-        let Some(o) = mine.get(after) else { continue };
-        let entry = leaves.entry((kept[k] + 1, name(o))).or_default();
-        if entry.1.is_empty() {
-            entry.1 = mine[after..].iter().map(|o| Step::new(o.frame, o.item, o.level)).collect();
-        }
-        entry.0.push(p.label.clone());
-    }
-    let mut branches: Vec<_> = leaves.into_iter().filter(|(_, v)| v.0.len() >= 3 && share(v.0.len()) >= BRANCH).collect();
-    branches.sort_by(|a, b| b.1.0.len().cmp(&a.1.0.len()).then(a.0.cmp(&b.0)));
-    for ((step, item), (replays, steps)) in branches {
-        out.push(Suggestion { kind: Kind::Branch { step, item, steps }, replays, total });
-    }
+    comparison.times_and_rare(&mut out);
+    comparison.missing(&mut out);
+    comparison.swaps(&mut out);
+    comparison.branches(&mut out);
     out
 }
 
@@ -174,11 +281,7 @@ pub fn apply(steps: &mut Vec<Step>, accepted: &[Suggestion]) {
             Kind::Time { step, median, .. } => frames[step - 1] = *median,
             Kind::Swap { first, second } => frames.swap(first - 1, second - 1),
             Kind::Rare { step } => drop[step - 1] = true,
-            Kind::Add { item, median, .. } => {
-                if let Some((item, level)) = bo::item_from_name(item) {
-                    added.push(Step::new(*median, item, level));
-                }
-            }
+            Kind::Add { item, level, median, .. } => added.push(Step::new(*median, *item, *level)),
             Kind::Branch { .. } => {}
         }
     }
@@ -197,30 +300,10 @@ pub fn apply(steps: &mut Vec<Step>, accepted: &[Suggestion]) {
     *steps = out;
 }
 
-/// The replays of `folder` that follow `build` (its `line`, "" for the main
-/// line) with at least `min`, and the suggestions they give.
-pub fn for_line(folder: &Path, db: &Database, build: &str, line: &str, min: f64) -> Result<(Vec<Step>, Vec<Suggestion>), String> {
-    let entry = db.get(build).ok_or_else(|| format!("{build}: not in the database"))?;
-    if !line.is_empty() && entry.bo.variation(line).is_none() {
-        return Err(format!("{build}: no variation {line}"));
-    }
-    let steps = entry.bo.line((!line.is_empty()).then_some(line));
-    let rows = identify::identify(folder, db, Some(build), min);
-    let mut played = Vec::new();
-    for r in rows.iter().filter(|r| r.found.iter().any(|m| m.line == line)) {
-        let Ok(bytes) = std::fs::read(&r.path) else { continue };
-        let Ok(rep) = replay::parse(&bytes) else { continue };
-        let own = BoFile::from_replay(&rep, r.index, "");
-        played.push(Played { label: format!("{} ({})", r.replay, r.player), orders: identify::orders(&own.steps, identify::WINDOW) });
-    }
-    let found = suggest(&steps, &played);
-    Ok((steps, found))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use replay::build_order::Item;
+    use replay::ids::UnitType;
 
     fn step(item: Item, frame: u32) -> Step {
         Step::new(frame, item, 0)
@@ -232,25 +315,30 @@ mod tests {
 
     #[test]
     fn suggestions() {
-        let (pylon, gate, core, nexus) = (Item::Building(156), Item::Building(160), Item::Building(164), Item::Building(154));
+        let (pylon, gate, core, nexus) = (
+            Item::Building(UnitType::PYLON),
+            Item::Building(UnitType::GATEWAY),
+            Item::Building(UnitType::CYBERNETICS_CORE),
+            Item::Building(UnitType::NEXUS),
+        );
         let steps = [step(pylon, 900), step(gate, 1500), step(nexus, 2000), step(core, 2600)];
         // Every replay: the Nexus a minute later, after the Core, and a Forge.
         let played: Vec<Played> = (0..5)
             .map(|i| Played {
                 label: format!("r{i}"),
-                orders: vec![o(pylon, 900), o(gate, 1500), o(core, 2500), o(nexus, 3300), o(Item::Building(166), 3000)],
+                orders: vec![o(pylon, 900), o(gate, 1500), o(core, 2500), o(nexus, 3300), o(Item::Building(UnitType::FORGE), 3000)],
             })
             .collect();
         let s = suggest(&steps, &played);
         assert!(s.iter().any(|s| matches!(s.kind, Kind::Time { step: 3, .. }) && s.replays.len() == 5));
         assert!(s.iter().any(|s| s.kind == Kind::Swap { first: 3, second: 4 }));
-        assert!(s.iter().any(|s| matches!(&s.kind, Kind::Add { item, nth: 1, .. } if item == "Forge")));
+        assert!(s.iter().any(|s| matches!(&s.kind, Kind::Add { item, nth: 1, .. } if *item == Item::Building(UnitType::FORGE))));
         assert!(!s.iter().any(|s| matches!(s.kind, Kind::Rare { .. })));
     }
 
     #[test]
     fn applying() {
-        let (pylon, gate, forge) = (Item::Building(156), Item::Building(160), Item::Building(166));
+        let (pylon, gate, forge) = (Item::Building(UnitType::PYLON), Item::Building(UnitType::GATEWAY), Item::Building(UnitType::FORGE));
         let mut steps = vec![step(pylon, 900), step(gate, 1500), step(forge, 1600)];
         let ok = |kind| Suggestion { kind, replays: Vec::new(), total: 1 };
         apply(
@@ -258,7 +346,7 @@ mod tests {
             &[
                 ok(Kind::Time { step: 2, frame: 1500, median: 2000, supply_x2: 20 }),
                 ok(Kind::Rare { step: 3 }),
-                ok(Kind::Add { item: "Pylon".into(), nth: 2, median: 1800 }),
+                ok(Kind::Add { item: pylon, level: 0, nth: 2, median: 1800 }),
             ],
         );
         let got: Vec<(Item, u32)> = steps.iter().map(|s| (s.item, s.frame)).collect();

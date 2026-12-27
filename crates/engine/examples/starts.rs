@@ -1,11 +1,17 @@
-//! Prints every production or construction start: "replay player_id frame type model".
-//! model is "engine" or "model" (the replay crate's estimate). Usage: starts <file.rep>...
+//! Prints every production or construction start: "replay slot frame type model".
+//! The model is "engine" or "model" (the replay crate's estimate).
+//!
+//! Usage: `cargo run --release -p engine --example starts -- <file.rep>...`
+
+use std::error::Error;
+use std::path::Path;
+
 use replay::build_order::{Item, Status};
 
-fn main() {
+fn main() -> Result<(), Box<dyn Error>> {
     for path in std::env::args().skip(1) {
-        let name = std::path::Path::new(&path).file_name().unwrap().to_string_lossy().to_string();
-        let data = std::fs::read(&path).unwrap();
+        let name = Path::new(&path).file_name().unwrap_or_default().to_string_lossy();
+        let data = std::fs::read(&path)?;
         for (model, bo) in [("engine", engine::build_order::parse(&data)), ("model", replay::parse(&data))] {
             let Ok(bo) = bo else { continue };
             for pb in &bo.players {
@@ -20,4 +26,5 @@ fn main() {
             }
         }
     }
+    Ok(())
 }

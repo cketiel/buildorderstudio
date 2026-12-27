@@ -3,7 +3,7 @@
 /// Linear congruential generator: `state = state × 22695477 + 1`, each draw `(state >> 16) & 0x7FFF`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rng {
-    pub state: u32,
+    state: u32,
 }
 
 impl Rng {
@@ -15,12 +15,13 @@ impl Rng {
     /// Draws a number from 0 to 32767 (MDL-RND-003).
     pub fn draw(&mut self) -> u16 {
         self.state = self.state.wrapping_mul(22_695_477).wrapping_add(1);
-        ((self.state >> 16) & 0x7FFF) as u16
+        let [_, _, low, high] = self.state.to_le_bytes();
+        u16::from_le_bytes([low, high]) & 0x7FFF
     }
 
     /// A number from `from` to `to`, both included, scaled from one draw.
     pub fn range(&mut self, from: i32, to: i32) -> i32 {
-        from + ((self.draw() as i32 * (to - from + 1)) >> 15)
+        from + ((i32::from(self.draw()) * (to - from + 1)) >> 15)
     }
 }
 

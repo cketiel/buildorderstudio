@@ -11,7 +11,8 @@ fn corpus() -> Vec<(String, Vec<u8>)> {
         .flatten()
         .filter_map(|e| {
             let name = e.file_name().to_string_lossy().into_owned();
-            (name.ends_with(".rep") && !name.starts_with("invalid_")).then(|| (name, std::fs::read(e.path()).unwrap()))
+            (e.path().extension().is_some_and(|x| x == "rep") && !name.starts_with("invalid_"))
+                .then(|| (name, std::fs::read(e.path()).expect("the corpus can be read")))
         })
         .collect();
     v.sort();
@@ -70,7 +71,7 @@ fn krasnov_opening() {
     }
 }
 
-/// Krasnov sends a Probe to scout at frame 1659 (1:09.7); El_Probe at 1:20.
+/// Krasnov sends a Probe to scout at frame 1659 (1:09.7); `El_Probe` at 1:20.
 /// Krasnov sends a second Probe at 1:59.
 #[test]
 fn krasnov_scouts() {

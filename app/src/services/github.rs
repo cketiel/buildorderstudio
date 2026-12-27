@@ -2,28 +2,69 @@
 //! pull request. The client id is
 //! public; the user's token is kept in the Windows Credential Manager.
 
+use std::fmt;
+use std::fmt::Write as _;
 use std::time::Duration;
-
-use windows::Win32::Security::Credentials::{
-    CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC, CREDENTIALW, CredDeleteW, CredFree, CredReadW, CredWriteW,
-};
-use windows::core::{HSTRING, PWSTR};
 
 use buildorder::proposal::Proposal;
 use support::json::{self, Value};
 
+use crate::platform::{credentials, net};
+
 /// The OAuth app "Build Order Studio" (device flow enabled).
-pub const CLIENT_ID: &str = "Ov23liyygOvwYDj3YoDt";
+pub(crate) const CLIENT_ID: &str = "Ov23liyygOvwYDj3YoDt";
 /// Name of the token in the Credential Manager.
 const TARGET: &str = "BuildOrderStudio/github";
-/// Asked when both sides changed the same lines of a file: (path, ours,
-/// theirs) -> keep ours.
-pub type Chooser<'a> = &'a mut dyn FnMut(&str, &[&str], &[&str]) -> bool;
+/// Asked when both sides changed the same lines of a file, given its path,
+/// our lines and theirs: whether to keep ours.
+pub(crate) type Chooser<'a> = &'a mut dyn FnMut(&str, &[&str], &[&str]) -> bool;
 const API: &str = "https://api.github.com";
+
+/// Why a call to GitHub failed.
+#[derive(Debug)]
+pub(crate) enum Error {
+    /// GitHub could not be reached.
+    Net(net::Error),
+    /// An answer that is not JSON, with its HTTP status.
+    NotJson(u32),
+    /// The sign-in could not start; what GitHub says about it.
+    SignIn(String),
+    /// The saved token is no longer accepted. `step` is what was being done.
+    SignInExpired { step: String },
+    /// GitHub turned a step down.
+    Refused { step: String, status: u32, message: String },
+    /// An answer without the field a step needs.
+    Missing { step: &'static str, what: &'static str },
+    /// The repository is not written `owner/repo`.
+    BadRepository,
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Error::Net(e) => e.fmt(f),
+            Error::NotJson(status) => write!(f, "HTTP {status}"),
+            Error::SignIn(text) => f.write_str(text),
+            Error::SignInExpired { step } => write!(f, "{step}: the GitHub sign-in is no longer valid; sign in again"),
+            Error::Refused { step, status, message } => write!(f, "{step}: HTTP {status} {message}"),
+            Error::Missing { step, what } => write!(f, "{step}: no {what}"),
+            Error::BadRepository => f.write_str("bad repository"),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+impl From<net::Error> for Error {
+    fn from(e: net::Error) -> Self {
+        Error::Net(e)
+    }
+}
 
 /// What GitHub gives to start a sign-in: the code the user types.
 #[derive(Clone, Debug)]
-pub struct DeviceCode {
+#[expect(clippy::struct_field_names, reason = "the fields keep the names of GitHub's answer")]
+pub(crate) struct DeviceCode {
     pub device_code: String,
     pub user_code: String,
     pub verification_uri: String,
@@ -31,57 +72,52 @@ pub struct DeviceCode {
 }
 
 /// The answer while waiting for the user to approve.
-#[derive(Debug, PartialEq)]
-pub enum Poll {
+#[derive(Debug)]
+pub(crate) enum Poll {
     Token(String),
     Pending,
-    Failed(String),
+    Failed(Error),
 }
 
-fn form(url: &str, body: &str) -> Result<Value, String> {
-    let (status, data) = crate::platform::net::request(
-        "POST",
-        url,
-        "Accept: application/json\r\nContent-Type: application/x-www-form-urlencoded\r\n",
-        body.as_bytes(),
-    )?;
-    let v = json::parse(&String::from_utf8_lossy(&data)).ok_or_else(|| format!("HTTP {status}"))?;
-    Ok(v)
+/// Sends a form and reads the JSON answer.
+fn form(url: &str, body: &str) -> Result<Value, Error> {
+    let r = net::request("POST", url, "Accept: application/json\r\nContent-Type: application/x-www-form-urlencoded\r\n", body.as_bytes())?;
+    json::parse(&String::from_utf8_lossy(&r.body)).map_err(|_| Error::NotJson(r.status))
 }
 
 /// Starts a sign-in: the user opens `verification_uri` and types `user_code`.
-pub fn start() -> Result<DeviceCode, String> {
+pub(crate) fn start() -> Result<DeviceCode, Error> {
     let v = form("https://github.com/login/device/code", &format!("client_id={CLIENT_ID}&scope=public_repo"))?;
-    let s = |k: &str| v.str(k).map(str::to_owned).ok_or_else(|| v.str("error_description").unwrap_or(k).to_owned());
+    let s = |k: &str| v.str(k).map(str::to_owned).ok_or_else(|| Error::SignIn(v.str("error_description").unwrap_or(k).to_owned()));
     Ok(DeviceCode {
         device_code: s("device_code")?,
         user_code: s("user_code")?,
         verification_uri: s("verification_uri")?,
-        interval: v.num("interval").map_or(5, |n| n as u64),
+        interval: v.number("interval").map_or(5, |n| n as u64),
     })
 }
 
 /// Asks once whether the user approved.
-pub fn poll(code: &DeviceCode) -> Poll {
+pub(crate) fn poll(code: &DeviceCode) -> Poll {
     let body = format!("client_id={CLIENT_ID}&device_code={}&grant_type=urn:ietf:params:oauth:grant-type:device_code", code.device_code);
     match form("https://github.com/login/oauth/access_token", &body) {
         Err(e) => Poll::Failed(e),
         Ok(v) => match (v.str("access_token"), v.str("error")) {
             (Some(t), _) => Poll::Token(t.to_owned()),
             (_, Some("authorization_pending" | "slow_down")) => Poll::Pending,
-            (_, e) => Poll::Failed(v.str("error_description").or(e).unwrap_or("?").to_owned()),
+            (_, e) => Poll::Failed(Error::SignIn(v.str("error_description").or(e).unwrap_or("?").to_owned())),
         },
     }
 }
 
 /// Waits up to `tries` intervals for the approval.
-pub fn wait(code: &DeviceCode, tries: u32) -> Poll {
+pub(crate) fn wait(code: &DeviceCode, tries: u32) -> Poll {
     for i in 0..tries {
         if i > 0 {
             std::thread::sleep(Duration::from_secs(code.interval));
         }
         match poll(code) {
-            Poll::Pending => continue,
+            Poll::Pending => {}
             other => return other,
         }
     }
@@ -89,81 +125,56 @@ pub fn wait(code: &DeviceCode, tries: u32) -> Poll {
 }
 
 /// The saved token, if the user signed in before.
-pub fn saved_token() -> Option<String> {
-    saved_secret(TARGET)
-}
-
-/// A secret kept in the Credential Manager under `target`.
-pub fn saved_secret(target: &str) -> Option<String> {
-    unsafe {
-        let mut cred: *mut CREDENTIALW = std::ptr::null_mut();
-        CredReadW(&HSTRING::from(target), CRED_TYPE_GENERIC, None, &mut cred).ok()?;
-        let c = &*cred;
-        let blob = std::slice::from_raw_parts(c.CredentialBlob, c.CredentialBlobSize as usize);
-        let token = String::from_utf8(blob.to_vec()).ok();
-        CredFree(cred as *const _);
-        token.filter(|t| !t.is_empty())
-    }
+pub(crate) fn saved_token() -> Option<String> {
+    credentials::load(TARGET)
 }
 
 /// Keeps the token for the next time.
-pub fn save_token(token: &str) -> Result<(), String> {
-    save_secret(TARGET, token)
-}
-
-/// Keeps a secret in the Credential Manager under `target`.
-pub fn save_secret(name: &str, token: &str) -> Result<(), String> {
-    let mut target: Vec<u16> = name.encode_utf16().chain([0]).collect();
-    let mut blob = token.as_bytes().to_vec();
-    let cred = CREDENTIALW {
-        Type: CRED_TYPE_GENERIC,
-        TargetName: PWSTR(target.as_mut_ptr()),
-        CredentialBlobSize: blob.len() as u32,
-        CredentialBlob: blob.as_mut_ptr(),
-        Persist: CRED_PERSIST_LOCAL_MACHINE,
-        ..Default::default()
-    };
-    unsafe { CredWriteW(&cred, 0) }.map_err(|e| e.message())
+pub(crate) fn save_token(token: &str) -> windows::core::Result<()> {
+    credentials::save(TARGET, token)
 }
 
 /// Forgets the token (sign out).
-pub fn forget_token() {
-    forget_secret(TARGET);
+pub(crate) fn forget_token() {
+    credentials::forget(TARGET);
 }
 
-/// Forgets a secret of the Credential Manager.
-pub fn forget_secret(target: &str) {
-    unsafe {
-        let _ = CredDeleteW(&HSTRING::from(target), CRED_TYPE_GENERIC, None);
+/// GitHub's answer to a call: its HTTP status and the JSON body (`Null` if none).
+struct Answer {
+    status: u32,
+    body: Value,
+}
+
+impl Answer {
+    /// The body if the call went well, else the error, naming the `step` it belongs to.
+    fn ok(self, step: &str) -> Result<Value, Error> {
+        match self.status {
+            200..=299 => Ok(self.body),
+            401 => Err(Error::SignInExpired { step: step.to_owned() }),
+            status => {
+                let message = self.body.str("message").unwrap_or_default().to_owned();
+                Err(Error::Refused { step: step.to_owned(), status, message })
+            }
+        }
     }
 }
 
 /// A call to GitHub's API with the user's token.
-fn api(token: &str, method: &str, path: &str, body: Option<String>) -> Result<(u32, Value), String> {
+fn api(token: &str, method: &str, path: &str, body: Option<&str>) -> Result<Answer, Error> {
     let headers = format!(
         "Authorization: Bearer {token}\r\nAccept: application/vnd.github+json\r\nX-GitHub-Api-Version: 2022-11-28\r\nContent-Type: application/json\r\n"
     );
-    let (status, data) = crate::platform::net::request(method, &format!("{API}{path}"), &headers, body.unwrap_or_default().as_bytes())?;
-    let v = if data.is_empty() { Value::Null } else { json::parse(&String::from_utf8_lossy(&data)).unwrap_or(Value::Null) };
-    Ok((status, v))
-}
-
-fn ok(r: Result<(u32, Value), String>, what: &str) -> Result<Value, String> {
-    match r? {
-        (200..=299, v) => Ok(v),
-        (401, _) => Err(format!("{what}: the GitHub sign-in is no longer valid; sign in again")),
-        (status, v) => Err(format!("{what}: HTTP {status} {}", v.str("message").unwrap_or_default())),
-    }
+    let r = net::request(method, &format!("{API}{path}"), &headers, body.unwrap_or_default().as_bytes())?;
+    let body = if r.body.is_empty() { Value::Null } else { json::parse(&String::from_utf8_lossy(&r.body)).unwrap_or(Value::Null) };
+    Ok(Answer { status: r.status, body })
 }
 
 /// A file of `repo` at `reference` (a branch or tag), if it is there.
 fn raw(token: &str, repo: &str, path: &str, reference: &str) -> Option<String> {
     let headers =
         format!("Authorization: Bearer {token}\r\nAccept: application/vnd.github.raw+json\r\nX-GitHub-Api-Version: 2022-11-28\r\n");
-    match crate::platform::net::request("GET", &format!("{API}/repos/{repo}/contents/{path}?ref={reference}"), &headers, &[]) {
-        Ok((200, data)) => String::from_utf8(data).ok(),
-        _ => None,
-    }
+    let r = net::request("GET", &format!("{API}/repos/{repo}/contents/{path}?ref={reference}"), &headers, &[]).ok()?;
+    if r.status == 200 { String::from_utf8(r.body).ok() } else { None }
 }
 
 /// A changed file put over the newest version when someone else changed the
@@ -182,73 +193,71 @@ fn rebase(token: &str, upstream: &str, base: &str, path: &str, ours: &[u8], choo
     if now == old {
         return ours.to_vec();
     }
-    support::merge::merge3(&old, mine, &now, |o, t| choose(path, o, t)).0.into_bytes()
+    support::merge::merge3(&old, mine, &now, |o, t| choose(path, o, t)).text.into_bytes()
 }
 
 /// The signed-in user's login.
-pub fn login(token: &str) -> Result<String, String> {
-    let v = ok(api(token, "GET", "/user", None), "user")?;
-    v.str("login").map(str::to_owned).ok_or_else(|| "user: no login".to_owned())
+pub(crate) fn login(token: &str) -> Result<String, Error> {
+    let v = api(token, "GET", "/user", None)?.ok("user")?;
+    v.str("login").map(str::to_owned).ok_or(Error::Missing { step: "user", what: "login" })
 }
 
 /// Sends a proposal to `upstream` ("owner/repo") as a pull request from the
 /// user's fork (made once; the owner works on the repository itself).
 /// Returns the pull request's address.
-pub fn propose(token: &str, upstream: &str, p: &Proposal, title: &str, body: &str, choose: Chooser) -> Result<String, String> {
+pub(crate) fn propose(token: &str, upstream: &str, p: &Proposal, request: &PullRequest, choose: Chooser) -> Result<String, Error> {
     let user = login(token)?;
-    let (owner, name) = upstream.split_once('/').ok_or("bad repository")?;
+    let (owner, name) = upstream.split_once('/').ok_or(Error::BadRepository)?;
     let repo = if user.eq_ignore_ascii_case(owner) {
         upstream.to_owned()
     } else {
-        ok(api(token, "POST", &format!("/repos/{upstream}/forks"), Some("{}".into())), "fork")?;
+        api(token, "POST", &format!("/repos/{upstream}/forks"), Some("{}"))?.ok("fork")?;
         let fork = format!("{user}/{name}");
         // GitHub makes the fork in the background.
         for _ in 0..15 {
-            if matches!(api(token, "GET", &format!("/repos/{fork}/branches/main"), None), Ok((200, _))) {
+            if matches!(api(token, "GET", &format!("/repos/{fork}/branches/main"), None), Ok(a) if a.status == 200) {
                 break;
             }
             std::thread::sleep(Duration::from_secs(2));
         }
-        let _ = api(token, "POST", &format!("/repos/{fork}/merge-upstream"), Some(r#"{"branch":"main"}"#.into()));
+        let _ = api(token, "POST", &format!("/repos/{fork}/merge-upstream"), Some(r#"{"branch":"main"}"#));
         fork
     };
-    let head = ok(api(token, "GET", &format!("/repos/{upstream}/git/ref/heads/main"), None), "main")?;
-    let sha = head.get("object").and_then(|o| o.str("sha")).ok_or("main: no commit")?.to_owned();
+    let head = api(token, "GET", &format!("/repos/{upstream}/git/ref/heads/main"), None)?.ok("main")?;
+    let sha = head.get("object").and_then(|o| o.str("sha")).ok_or(Error::Missing { step: "main", what: "commit" })?.to_owned();
     let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
     let branch = format!("proposal-{secs}");
     let make = format!(r#"{{"ref":"refs/heads/{branch}","sha":"{sha}"}}"#);
-    ok(api(token, "POST", &format!("/repos/{repo}/git/refs"), Some(make)), "branch")?;
-    let message = json::quote(title);
+    api(token, "POST", &format!("/repos/{repo}/git/refs"), Some(&make))?.ok("branch")?;
+    let message = json::quote(&request.title);
     let existing = |path: &str| -> Option<String> {
-        match api(token, "GET", &format!("/repos/{repo}/contents/{path}?ref={branch}"), None) {
-            Ok((200, v)) => v.str("sha").map(str::to_owned),
-            _ => None,
-        }
+        let a = api(token, "GET", &format!("/repos/{repo}/contents/{path}?ref={branch}"), None).ok()?;
+        if a.status == 200 { a.body.str("sha").map(str::to_owned) } else { None }
     };
     for f in &p.files {
         let data = rebase(token, upstream, &p.base_version, &f.path, &f.data, choose);
         let sha = existing(&f.path).map_or(String::new(), |s| format!(r#","sha":"{s}""#));
         let put = format!(r#"{{"message":{message},"content":"{}","branch":"{branch}"{sha}}}"#, json::base64(&data));
-        ok(api(token, "PUT", &format!("/repos/{repo}/contents/{}", f.path), Some(put)), &f.path)?;
+        api(token, "PUT", &format!("/repos/{repo}/contents/{}", f.path), Some(&put))?.ok(&f.path)?;
     }
     for path in &p.deleted {
         let Some(sha) = existing(path) else { continue };
         let del = format!(r#"{{"message":{message},"sha":"{sha}","branch":"{branch}"}}"#);
-        ok(api(token, "DELETE", &format!("/repos/{repo}/contents/{path}"), Some(del)), path)?;
+        api(token, "DELETE", &format!("/repos/{repo}/contents/{path}"), Some(&del))?.ok(path)?;
     }
     let head = if repo == upstream { branch } else { format!("{user}:{branch}") };
     let pr = format!(
         r#"{{"title":{},"head":"{head}","base":"main","body":{},"maintainer_can_modify":true}}"#,
-        json::quote(title),
-        json::quote(body)
+        json::quote(&request.title),
+        json::quote(&request.body)
     );
-    let v = ok(api(token, "POST", &format!("/repos/{upstream}/pulls"), Some(pr)), "pull request")?;
-    v.str("html_url").map(str::to_owned).ok_or_else(|| "pull request: no address".to_owned())
+    let v = api(token, "POST", &format!("/repos/{upstream}/pulls"), Some(&pr))?.ok("pull request")?;
+    v.str("html_url").map(str::to_owned).ok_or(Error::Missing { step: "pull request", what: "address" })
 }
 
 /// Where a proposal stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum State {
+pub(crate) enum State {
     Open,
     Merged,
     Closed,
@@ -256,7 +265,7 @@ pub enum State {
 
 /// One of the user's proposals.
 #[derive(Clone, Debug)]
-pub struct Sent {
+pub(crate) struct Sent {
     pub number: u64,
     pub title: String,
     pub state: State,
@@ -264,48 +273,62 @@ pub struct Sent {
     pub answer: String,
 }
 
+/// The proposals of a contributor.
+pub(crate) struct Proposals {
+    /// Who sent them.
+    pub user: String,
+    /// Newest first.
+    pub sent: Vec<Sent>,
+}
+
 /// The pull requests the signed-in user opened on `upstream`, newest first.
-pub fn proposals(token: &str, upstream: &str) -> Result<(String, Vec<Sent>), String> {
+pub(crate) fn proposals(token: &str, upstream: &str) -> Result<Proposals, Error> {
     let user = login(token)?;
-    let list = ok(api(token, "GET", &format!("/repos/{upstream}/pulls?state=all&per_page=100"), None), "pull requests")?;
-    let Value::Arr(items) = list else { return Ok((user, Vec::new())) };
-    let mut out = Vec::new();
+    let list = api(token, "GET", &format!("/repos/{upstream}/pulls?state=all&per_page=100"), None)?.ok("pull requests")?;
+    let Value::Array(items) = list else { return Ok(Proposals { user, sent: Vec::new() }) };
+    let mut sent = Vec::new();
     for pr in items.iter().filter(|p| p.get("user").and_then(|u| u.str("login")).is_some_and(|l| l.eq_ignore_ascii_case(&user))) {
-        let number = pr.num("number").unwrap_or(0.0) as u64;
+        let number = pr.number("number").unwrap_or(0.0) as u64;
         let state = match (pr.str("state"), pr.get("merged_at")) {
             (Some("open"), _) => State::Open,
-            (_, Some(Value::Str(_))) => State::Merged,
+            (_, Some(Value::String(_))) => State::Merged,
             _ => State::Closed,
         };
         let mut answer = String::new();
-        if let Ok((200, Value::Arr(comments))) =
+        if let Ok(Answer { status: 200, body: Value::Array(comments) }) =
             api(token, "GET", &format!("/repos/{upstream}/issues/{number}/comments?per_page=100"), None)
             && let Some(c) =
                 comments.iter().rev().find(|c| c.get("user").and_then(|u| u.str("login")).is_some_and(|l| !l.eq_ignore_ascii_case(&user)))
         {
-            answer = c.str("body").unwrap_or_default().trim().to_owned();
+            c.str("body").unwrap_or_default().trim().clone_into(&mut answer);
         }
-        out.push(Sent { number, title: pr.str("title").unwrap_or_default().to_owned(), state, answer });
+        sent.push(Sent { number, title: pr.str("title").unwrap_or_default().to_owned(), state, answer });
     }
-    Ok((user, out))
+    Ok(Proposals { user, sent })
 }
 
-/// Title and description of the pull request for a proposal.
-pub fn describe(p: &Proposal) -> (String, String) {
+/// Title and description of a pull request.
+pub(crate) struct PullRequest {
+    pub title: String,
+    pub body: String,
+}
+
+/// The pull request for a proposal, in words.
+pub(crate) fn describe(p: &Proposal) -> PullRequest {
     let ids: Vec<String> = p
         .files
         .iter()
-        .filter(|f| f.path.ends_with(".bo"))
+        .filter(|f| std::path::Path::new(&f.path).extension().is_some_and(|e| e.eq_ignore_ascii_case("bo")))
         .map(|f| f.path.rsplit('/').next().unwrap_or_default().trim_end_matches(".bo").to_owned())
         .collect();
     let title = format!("Propose {}", ids.join(", "));
     let mut body = format!("Proposed from Build Order Studio {}.\n\n", p.app_version);
-    body += &format!("- Contributor: {}\n- Base version: {}\n- Files:\n", p.contributor, p.base_version);
+    let _ = write!(body, "- Contributor: {}\n- Base version: {}\n- Files:\n", p.contributor, p.base_version);
     for f in &p.files {
-        body += &format!("  - `{}`\n", f.path);
+        let _ = writeln!(body, "  - `{}`", f.path);
     }
     if !p.comment.is_empty() {
-        body += &format!("\n{}\n", p.comment);
+        let _ = write!(body, "\n{}\n", p.comment);
     }
-    (title, body)
+    PullRequest { title, body }
 }

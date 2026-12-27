@@ -11,7 +11,7 @@ fn corpus() -> Vec<(String, Vec<u8>)> {
         .flatten()
         .filter_map(|e| {
             let name = e.file_name().to_string_lossy().into_owned();
-            name.ends_with(".rep").then(|| (name, std::fs::read(e.path()).unwrap()))
+            e.path().extension().is_some_and(|x| x == "rep").then(|| (name, std::fs::read(e.path()).expect("the corpus can be read")))
         })
         .collect();
     v.sort();

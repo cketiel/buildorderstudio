@@ -2,7 +2,7 @@
 
 use super::Catalog;
 
-pub static CATALOG: Catalog = Catalog {
+pub(super) static CATALOG: Catalog = Catalog {
     view_common: "Común",
     view_separate: "Separada",
     filter_workers: "Trabajadores",
@@ -160,7 +160,6 @@ pub static CATALOG: Catalog = Catalog {
     start_new_study: "Nuevo estudio",
     start_new_study_hint: "Un repertorio de build orders",
     start_drop: "También puedes arrastrar un replay a la ventana.",
-    soon: "Pronto",
     menu_database: "&Base de datos",
     panel_database: "Base de datos",
     tip_study_new: "Nuevo estudio",

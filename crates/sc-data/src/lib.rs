@@ -1,7 +1,13 @@
 //! Reads StarCraft's game files from the user's installation.
 //!
 //! - [`casc`]: the CASC storage of StarCraft: Remastered (`docs/engine/formats/casc.md`).
+//! - [`dat`], [`iscript`], [`tbl`]: the files inside it, from bytes to types.
 //! - [`md5`]: MD5, to check every extracted file against its content key.
+//!
+//! Only [`casc`] touches the disk: the storage holds gigabytes and is read piece by piece. The other
+//! modules take bytes and return values.
+
+#![forbid(unsafe_code)]
 
 pub mod casc;
 pub mod dat;
@@ -11,7 +17,9 @@ pub mod tbl;
 
 /// Errors of the readers.
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum Error {
+    /// A file of the installation could not be read.
     Io(std::io::Error),
     /// The data does not follow the format; the text says where.
     Format(&'static str),
@@ -35,6 +43,14 @@ impl std::fmt::Display for Error {
     }
 }
 
-impl std::error::Error for Error {}
+impl std::error::Error for Error {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Error::Io(e) => Some(e),
+            Error::Format(_) | Error::NotFound(_) => None,
+        }
+    }
+}
 
+/// The result of the readers.
 pub type Result<T> = std::result::Result<T, Error>;

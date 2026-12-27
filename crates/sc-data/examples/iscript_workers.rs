@@ -1,60 +1,71 @@
 //! Decodes every script of `iscript.bin` and `iscriptx.bin`, then prints the animations of the three
-//! workers, flagging the commands that draw random numbers (`waitrand`, `randcondjmp`, `turnrand`).
+//! workers, marking with `!` the commands that draw random numbers.
+//!
+//! Usage: `cargo run -p sc-data --example iscript_workers`
 
-use sc_data::dat::{Column, Dat};
-use sc_data::iscript::{ANIMATIONS, IScript};
+use std::error::Error;
+use std::path::Path;
 
-const UNITS_GRAPHICS: Column = Column { offset: 0, size: 1, first: 0, count: 228 };
-const FLINGY_SPRITE: Column = Column { offset: 0, size: 2, first: 0, count: 209 };
-const SPRITES_IMAGE: Column = Column { offset: 0, size: 2, first: 0, count: 517 };
-const IMAGES_ISCRIPT: Column = Column { offset: 9990, size: 4, first: 0, count: 999 };
+use sc_data::casc::{DEFAULT_INSTALLATION, Storage};
+use sc_data::dat::{self, Dat, flingy, images, sprites, units};
+use sc_data::iscript::{ANIMATIONS, Command, IScript};
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let s = sc_data::casc::Storage::open(std::path::Path::new(r"C:\Program Files (x86)\StarCraft"))?;
-    let units = Dat::new(s.read("arr/units.dat")?, 19876)?;
-    let flingy = Dat::new(s.read("arr/flingy.dat")?, 3135)?;
-    let sprites = Dat::new(s.read("arr/sprites.dat")?, 3229)?;
-    let images = Dat::new(s.read("arr/images.dat")?, 37962)?;
+/// The commands that draw random numbers.
+const RANDOM: [&str; 3] = ["waitrand", "randcondjmp", "turnrand"];
+
+const WORKERS: [(usize, &str); 3] = [(7, "SCV"), (41, "Drone"), (64, "Probe")];
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let storage = Storage::open(Path::new(DEFAULT_INSTALLATION))?;
+    let units = Dat::new(storage.read("arr/units.dat")?, units::SIZE)?;
+    let flingy = Dat::new(storage.read("arr/flingy.dat")?, flingy::SIZE)?;
+    let sprites = Dat::new(storage.read("arr/sprites.dat")?, sprites::SIZE)?;
+    let images = Dat::new(storage.read("arr/images.dat")?, images::SIZE)?;
     let files = [
-        ("iscript.bin", IScript::parse(s.read("scripts/iscript.bin")?)?),
-        ("iscriptx.bin", IScript::parse_at(s.read("scripts/iscriptx.bin")?, 0)?),
+        ("iscript.bin", IScript::parse(storage.read("scripts/iscript.bin")?)?),
+        ("iscriptx.bin", IScript::parse_at(storage.read("scripts/iscriptx.bin")?, 0)?),
     ];
-    for (name, isc) in &files {
-        let mut cmds = 0;
-        for (id, sc) in &isc.scripts {
-            for (i, &a) in sc.animations.iter().enumerate() {
-                match isc.reachable(a) {
-                    Ok(c) => cmds += c.len(),
-                    Err(e) => println!("{name}: script {id} {} at {a}: {e}", ANIMATIONS[i]),
-                }
-            }
-        }
-        println!("{name}: {} scripts decoded, {cmds} reachable commands (with repeats across animations)", isc.scripts.len());
+    for (name, file) in &files {
+        check_every_script(name, file);
     }
-    for (unit, label) in [(7usize, "SCV"), (41, "Drone"), (64, "Probe")] {
-        let f = units.get(UNITS_GRAPHICS, unit).unwrap() as usize;
-        let sp = flingy.get(FLINGY_SPRITE, f).unwrap() as usize;
-        let im = sprites.get(SPRITES_IMAGE, sp).unwrap() as usize;
-        let id = images.get(IMAGES_ISCRIPT, im).unwrap() as u16;
-        println!("\n=== {label}: flingy {f}, sprite {sp}, image {im}, iscript {id}");
-        for (name, isc) in &files {
-            let sc = &isc.scripts[&id];
-            println!("--- {name} (type {})", sc.kind);
-            for (i, &a) in sc.animations.iter().enumerate() {
-                if a == 0 {
-                    continue;
-                }
-                let code = isc.reachable(a)?;
-                let line: Vec<String> = code
-                    .values()
-                    .map(|c| {
-                        let mark = if matches!(c.opcode, 6 | 30 | 34) { "!" } else { "" };
-                        format!("{mark}{}@{}{:?}", c.name(), c.offset, c.args)
-                    })
-                    .collect();
-                println!("{:>14}: {}", ANIMATIONS[i], line.join(" "));
-            }
+    for (unit, label) in WORKERS {
+        let image = dat::unit_image(&units, &flingy, &sprites, unit)?;
+        let script = u16::try_from(images.value(images::ISCRIPT, image)?)?;
+        println!("\n=== {label}: image {image}, iscript {script}");
+        for (name, file) in &files {
+            print_script(name, file, script)?;
         }
     }
     Ok(())
+}
+
+/// Follows the code of every animation and reports what cannot be decoded.
+fn check_every_script(name: &str, file: &IScript) {
+    let mut commands = 0;
+    for (id, script) in &file.scripts {
+        for (animation, &start) in ANIMATIONS.iter().zip(&script.animations) {
+            match file.reachable(start) {
+                Ok(code) => commands += code.len(),
+                Err(e) => println!("{name}: script {id} {animation} at {start}: {e}"),
+            }
+        }
+    }
+    println!("{name}: {} scripts decoded, {commands} reachable commands (with repeats across animations)", file.scripts.len());
+}
+
+fn print_script(name: &str, file: &IScript, id: u16) -> Result<(), Box<dyn Error>> {
+    let script = file.scripts.get(&id).ok_or("the script is missing")?;
+    println!("--- {name} (type {})", script.kind);
+    for (animation, &start) in ANIMATIONS.iter().zip(&script.animations) {
+        if start != 0 {
+            let code: Vec<String> = file.reachable(start)?.values().map(describe).collect();
+            println!("{animation:>14}: {}", code.join(" "));
+        }
+    }
+    Ok(())
+}
+
+fn describe(command: &Command) -> String {
+    let mark = if RANDOM.contains(&command.name()) { "!" } else { "" };
+    format!("{mark}{}@{}{:?}", command.name(), command.offset, command.args)
 }

@@ -1,5 +1,6 @@
 //! Command-line tools: each runs without opening a window and returns the
-//! process exit code. They are thin wrappers over the `buildorder` crate.
+//! process exit code. They are thin wrappers over the `buildorder`,
+//! `buildorder-store` crates.
 //!
 //! | Option | Does |
 //! | --- | --- |
@@ -12,11 +13,12 @@
 
 use std::path::Path;
 
-use buildorder::{bo, corrections, database, identify, maintainer, proposal};
+use buildorder::{bo, proposal};
+use buildorder_store::{checkout, corrections, database, identify, maintainer};
 
 /// Runs the command named by the first argument, if it is one of the tools.
 /// Returns `None` when the arguments are for the window instead.
-pub fn run(args: &[String]) -> Option<i32> {
+pub(crate) fn run(args: &[String]) -> Option<i32> {
     let rest = args.get(1..).unwrap_or_default();
     Some(match args.first()?.as_str() {
         "--retime" => retime(rest),
@@ -61,17 +63,17 @@ fn suggest(args: &[String]) -> i32 {
     let db = match database::Database::load(Path::new(root)) {
         Ok(db) => db,
         Err(e) => {
-            eprintln!("{root}: {e:?}");
+            eprintln!("{root}: {e}");
             return 1;
         }
     };
     match corrections::for_line(Path::new(folder), &db, build, line, min) {
-        Ok((steps, found)) => {
-            if found.is_empty() {
+        Ok(line) => {
+            if line.suggestions.is_empty() {
                 println!("No suggestions (no replay follows the line, or it already matches them).");
             }
-            for s in &found {
-                println!("{}", crate::strings::describe_suggestion(s, &steps));
+            for s in &line.suggestions {
+                println!("{}", crate::strings::describe_suggestion(s, &line.steps));
                 for r in &s.replays {
                     println!("    {r}");
                 }
@@ -96,7 +98,7 @@ fn identify(args: &[String]) -> i32 {
     let db = match database::Database::load(Path::new(root)) {
         Ok(db) => db,
         Err(e) => {
-            eprintln!("{root}: {e:?}");
+            eprintln!("{root}: {e}");
             return 1;
         }
     };
@@ -126,7 +128,9 @@ fn rename_id(args: &[String]) -> i32 {
     };
     match maintainer::rename_id(Path::new(root), old, new) {
         Ok(files) => {
-            files.iter().for_each(|f| println!("{f}"));
+            for f in &files {
+                println!("{f}");
+            }
             0
         }
         Err(e) => {
@@ -145,7 +149,9 @@ fn missing_help(args: &[String]) -> i32 {
     let mut total = 0;
     for (lang, ids) in maintainer::missing_help(Path::new(root)) {
         println!("{lang}: {} missing", ids.len());
-        ids.iter().for_each(|id| println!("  {id}"));
+        for id in &ids {
+            println!("  {id}");
+        }
         total += ids.len();
     }
     i32::from(total > 0)
@@ -163,9 +169,9 @@ fn export_proposal(args: &[String]) -> i32 {
         contributor: name,
         contact: flag(args, "--contact").unwrap_or_default(),
         comment: flag(args, "--comment").unwrap_or_default(),
-        base_version: proposal::base_version(root),
+        base_version: checkout::base_version(root),
         app_version: env!("CARGO_PKG_VERSION").into(),
-        date: proposal::today(),
+        date: checkout::today(),
         ..Default::default()
     };
     let mut skip = false;
@@ -184,7 +190,8 @@ fn export_proposal(args: &[String]) -> i32 {
             Err(_) => p.deleted.push(rel),
         }
     }
-    match p.to_bytes().and_then(|b| std::fs::write(out, b).map_err(|e| e.to_string())) {
+    let written = p.to_bytes().map_err(checkout::Error::from).and_then(|b| Ok(std::fs::write(out, b)?));
+    match written {
         Ok(()) => 0,
         Err(e) => {
             eprintln!("{e}");
@@ -200,7 +207,8 @@ fn import_proposal(args: &[String]) -> i32 {
         return 2;
     };
     let root = Path::new(&root);
-    let p = match std::fs::read(file).map_err(|e| e.to_string()).and_then(|b| proposal::Proposal::from_bytes(&b)) {
+    let read = std::fs::read(file).map_err(checkout::Error::from).and_then(|b| Ok(proposal::Proposal::from_bytes(&b)?));
+    let p = match read {
         Ok(p) => p,
         Err(e) => {
             eprintln!("{file}: {e}");
@@ -212,15 +220,15 @@ fn import_proposal(args: &[String]) -> i32 {
         println!("contact: {}", p.contact);
     }
     println!("comment: {}", p.comment);
-    let current = proposal::base_version(root);
+    let current = checkout::base_version(root);
     println!("made against: {} (checkout: {current})", p.base_version);
-    for line in p.changes(root) {
+    for line in checkout::changes(&p, root) {
         println!("  {line}");
     }
     if args.iter().any(|a| a == "--dry-run") {
         return 0;
     }
-    match p.apply(root) {
+    match checkout::apply(&p, root) {
         Ok(()) => 0,
         Err(e) => {
             eprintln!("{e}");

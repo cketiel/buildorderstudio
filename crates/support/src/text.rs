@@ -13,15 +13,12 @@ pub fn fill(template: &str, args: &[&dyn Display]) -> String {
         out.push_str(&rest[..start]);
         let after = &rest[start + 1..];
         let arg = after.find('}').and_then(|end| Some((end, args.get(after[..end].parse::<usize>().ok()?)?)));
-        match arg {
-            Some((end, value)) => {
-                out.push_str(&value.to_string());
-                rest = &after[end + 1..];
-            }
-            None => {
-                out.push('{');
-                rest = after;
-            }
+        if let Some((end, value)) = arg {
+            out.push_str(&value.to_string());
+            rest = &after[end + 1..];
+        } else {
+            out.push('{');
+            rest = after;
         }
     }
     out.push_str(rest);

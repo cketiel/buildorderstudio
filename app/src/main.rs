@@ -3,26 +3,27 @@
 //! A single Win32 window drawn with Direct2D. Everything runs in one process,
 //! and all drawing happens on the window thread.
 //!
-//! Modules:
-//!
-//! - [`app`]: application state and input handling;
-//! - [`window`]: window creation, the window procedure and the file dialogs;
-//! - [`shell`]: the window around the viewer (menu bar, side bar, tabs,
-//!   start page, status bar);
-//! - [`explorer`]: the folder tree of the side bar;
-//! - [`settings`]: what is kept between sessions, and the folders used;
-//! - [`bo`]: `.bo` build order files;
-//! - [`editor`] and [`editing`]: the build order editor panel and the changes it makes;
-//! - [`layout`]: card positions, computed once per change;
-//! - [`menu`]: commands and the menus that hold them;
-//! - [`view`]: painting of the build order viewer;
-//! - [`gfx`]: Direct2D and DirectWrite resources;
-//! - [`icons`] and [`icon_map`]: the embedded icon atlas;
-//! - [`i18n`], [`strings`] and [`theme`]: interface languages, user-facing
-//!   text and colours;
-//! - [`bench`]: the rendering benchmark mode.
+//! | Module | Purpose |
+//! | --- | --- |
+//! | [`app`] | Application state and its reactions to user input |
+//! | [`document`] | Editing and saving the open documents |
+//! | [`ui`] | Every panel, view and control the window shows |
+//! | [`platform`] | Windows: the window, graphics, dialogs, network and other system services |
+//! | [`services`] | The libraries of build orders, the official database and GitHub |
+//! | [`settings`] | What is kept between sessions, and the folders used |
+//! | [`i18n`] and [`strings`] | Interface languages and user-facing text |
+//! | [`cli`] | Command-line tools for the database maintainers |
+//! | [`bench`](mod@bench) | The rendering benchmark mode |
 
 #![windows_subsystem = "windows"]
+#![expect(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_possible_wrap,
+    reason = "drawing turns counts, frames and colours into f32 pixels and back, all far below the limits"
+)]
+#![expect(clippy::many_single_char_names, reason = "x, y, w, h, p (painter) and g (graphics) are the names drawing code uses")]
 
 mod app;
 mod bench;
@@ -59,6 +60,7 @@ fn run() -> Result<()> {
     // The Direct3D device and the icon atlas are prepared on another thread
     // while the window and DirectWrite start up.
     let device = gfx::PendingDevice::spawn();
+    // SAFETY: called once at start-up on the main thread, before any window or COM object exists.
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         // The file dialogs are COM objects.
@@ -66,16 +68,19 @@ fn run() -> Result<()> {
     }
     menu::enable_dark();
     let hwnd = window::create()?;
+    // SAFETY: `hwnd` is the window just created.
     let dpi = unsafe { GetDpiForWindow(hwnd) }.max(96);
     let gfx = gfx::Gfx::new(dpi as f32, device)?;
     app::install(App::new(hwnd, gfx, started, settings));
 
     if args.first().map(String::as_str) == Some("--bench") && args.len() >= 3 {
+        // SAFETY: `hwnd` is our window.
         unsafe {
             let _ = ShowWindow(hwnd, SW_SHOW);
         }
         bench::run(&args[1], &args[2..]);
         // As on a normal close, the window (and its surface) is destroyed before exiting.
+        // SAFETY: `hwnd` is our window; nothing uses it after this.
         unsafe {
             let _ = DestroyWindow(hwnd);
         }
@@ -91,6 +96,7 @@ fn run() -> Result<()> {
         }
     });
 
+    // SAFETY: `hwnd` is our window.
     unsafe {
         let _ = ShowWindow(hwnd, SW_SHOW);
     }
@@ -101,6 +107,6 @@ fn run() -> Result<()> {
 
 fn main() {
     if let Err(e) = run() {
-        window::show_error(&strings::startup_error(&e));
+        platform::dialogs::show_error(&strings::startup_error(&e));
     }
 }

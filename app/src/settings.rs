@@ -4,6 +4,7 @@
 //! file. A missing or damaged file just means the defaults; unknown keys are
 //! ignored, so older and newer versions can share it.
 
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use windows::Win32::System::Com::CoTaskMemFree;
@@ -14,13 +15,13 @@ use crate::i18n::Lang;
 use crate::strings as s;
 
 /// Most files kept in the recent files list.
-pub const MAX_RECENT: usize = 10;
+pub(crate) const MAX_RECENT: usize = 10;
 /// Width of the side panel the first time.
-pub const SIDEBAR_W: f32 = 280.0;
+pub(crate) const SIDEBAR_W: f32 = 280.0;
 
 /// Panels of the side bar.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Panel {
+pub(crate) enum Panel {
     /// Folders and files on disk.
     Explorer,
     /// The open study.
@@ -40,7 +41,7 @@ impl Panel {
 }
 
 #[derive(Clone, Debug)]
-pub struct Settings {
+pub(crate) struct Settings {
     /// Folder of the replays; `None` = StarCraft's own (see [`default_replays_dir`]).
     pub replays_dir: Option<PathBuf>,
     pub sidebar_visible: bool,
@@ -74,9 +75,10 @@ impl Default for Settings {
     }
 }
 
-/// A Windows known folder (Documents, AppData…), wherever the user has it:
-/// moved to another drive or kept in OneDrive.
+/// A Windows known folder (Documents, `AppData`…), wherever the user has it:
+/// moved to another drive or kept in `OneDrive`.
 fn known_folder(id: &GUID) -> Option<PathBuf> {
+    // SAFETY: the path Windows gives is read before it is freed, once, with `CoTaskMemFree`.
     unsafe {
         let p = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).ok()?;
         let path = p.to_string().ok().map(PathBuf::from);
@@ -87,33 +89,33 @@ fn known_folder(id: &GUID) -> Option<PathBuf> {
 
 /// Where StarCraft saves replays: `Documents\StarCraft\Maps\Replays`, under
 /// the Documents folder of whoever runs the application.
-pub fn default_replays_dir() -> PathBuf {
+pub(crate) fn default_replays_dir() -> PathBuf {
     known_folder(&FOLDERID_Documents).unwrap_or_default().join("StarCraft").join("Maps").join("Replays")
 }
 
 /// The user's library: `Documents\Build Order Studio`, with the build orders and
 /// studies Build Order Studio saves.
-pub fn library_dir() -> PathBuf {
+pub(crate) fn library_dir() -> PathBuf {
     known_folder(&FOLDERID_Documents).unwrap_or_default().join(s::APP_NAME)
 }
 
 /// Where studies are saved by default.
-pub fn studies_dir() -> PathBuf {
+pub(crate) fn studies_dir() -> PathBuf {
     library_dir().join("Studies")
 }
 
 /// The user's own build order database.
-pub fn my_database_dir() -> PathBuf {
+pub(crate) fn my_database_dir() -> PathBuf {
     library_dir().join("Databases").join("My build orders")
 }
 
 /// Build Order Studio's own data, not meant to be edited: `%APPDATA%\Build Order Studio`.
-pub fn data_dir() -> PathBuf {
+pub(crate) fn data_dir() -> PathBuf {
     known_folder(&FOLDERID_RoamingAppData).unwrap_or_else(std::env::temp_dir).join(s::APP_NAME)
 }
 
 /// Where build orders are saved by default.
-pub fn build_orders_dir() -> PathBuf {
+pub(crate) fn build_orders_dir() -> PathBuf {
     library_dir().join("Build orders")
 }
 
@@ -128,12 +130,12 @@ fn file() -> Option<PathBuf> {
 
 impl Settings {
     /// The replays folder in use.
-    pub fn replays_dir(&self) -> PathBuf {
+    pub(crate) fn replays_dir(&self) -> PathBuf {
         self.replays_dir.clone().unwrap_or_else(default_replays_dir)
     }
 
     /// Reads the settings, or returns the defaults.
-    pub fn load() -> Self {
+    pub(crate) fn load() -> Self {
         file().and_then(|f| std::fs::read_to_string(f).ok()).map(|text| Self::parse(&text)).unwrap_or_default()
     }
 
@@ -170,28 +172,28 @@ impl Settings {
     fn to_text(&self) -> String {
         let mut out = String::from("; Build Order Studio settings\n");
         if let Some(d) = &self.replays_dir {
-            out += &format!("replays_dir={}\n", d.display());
+            let _ = writeln!(out, "replays_dir={}", d.display());
         }
-        out += &format!("sidebar_visible={}\n", self.sidebar_visible as u8);
-        out += &format!("sidebar_width={:.0}\n", self.sidebar_w);
-        out += &format!("editor_visible={}\n", self.editor_visible as u8);
-        out += &format!("editor_width={:.0}\n", self.editor_w);
-        out += &format!("panel={}\n", self.panel.key());
+        let _ = writeln!(out, "sidebar_visible={}", u8::from(self.sidebar_visible));
+        let _ = writeln!(out, "sidebar_width={:.0}", self.sidebar_w);
+        let _ = writeln!(out, "editor_visible={}", u8::from(self.editor_visible));
+        let _ = writeln!(out, "editor_width={:.0}", self.editor_w);
+        let _ = writeln!(out, "panel={}", self.panel.key());
         if let Some(st) = &self.study {
-            out += &format!("study={}\n", st.display());
+            let _ = writeln!(out, "study={}", st.display());
         }
         if let Some(l) = self.lang {
-            out += &format!("language={}\n", l.code());
+            let _ = writeln!(out, "language={}", l.code());
         }
         for r in &self.recent {
-            out += &format!("recent={}\n", r.display());
+            let _ = writeln!(out, "recent={}", r.display());
         }
         out
     }
 
     /// Writes the settings. Failing is not serious: the next session starts
     /// with the defaults.
-    pub fn save(&self) {
+    pub(crate) fn save(&self) {
         let Some(f) = file() else { return };
         if let Some(dir) = f.parent() {
             let _ = std::fs::create_dir_all(dir);
@@ -200,7 +202,7 @@ impl Settings {
     }
 
     /// Puts a file first in the recent files list.
-    pub fn add_recent(&mut self, path: &Path) {
+    pub(crate) fn add_recent(&mut self, path: &Path) {
         self.recent.retain(|p| !same_path(p, path));
         self.recent.insert(0, path.to_path_buf());
         self.recent.truncate(MAX_RECENT);
@@ -208,7 +210,7 @@ impl Settings {
 }
 
 /// Tells whether two paths name the same file (Windows paths ignore case).
-pub fn same_path(a: &Path, b: &Path) -> bool {
+pub(crate) fn same_path(a: &Path, b: &Path) -> bool {
     a.as_os_str().to_string_lossy().eq_ignore_ascii_case(&b.as_os_str().to_string_lossy())
 }
 

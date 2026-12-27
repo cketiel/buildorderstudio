@@ -1,13 +1,23 @@
-//! Prints each building's placement size and extents from units.dat (game files).
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let s = sc_data::casc::Storage::open(std::path::Path::new(r"C:\Program Files (x86)\StarCraft"))?;
-    let b = s.read("arr/units.dat").or_else(|_| s.read("SD/arr/units.dat"))?;
-    let u16_at = |o: usize| u16::from_le_bytes([b[o], b[o + 1]]);
-    for id in 106usize..=175 {
-        let p = 11284 + id * 4;
-        let e = 12580 + id * 8;
-        let _ = e;
-        println!("        {id} => ({}, {}),", u16_at(p) / 32, u16_at(p + 2) / 32);
+//! Prints each building's placement size, in tiles, from `units.dat`.
+//!
+//! Usage: `cargo run -p sc-data --example placement`
+
+use std::error::Error;
+use std::path::Path;
+
+use sc_data::casc::{DEFAULT_INSTALLATION, Storage};
+use sc_data::dat::{Dat, units};
+
+/// Pixels per side of a map tile.
+const TILE_SIZE: u32 = 32;
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let storage = Storage::open(Path::new(DEFAULT_INSTALLATION))?;
+    let units = Dat::new(storage.read("arr/units.dat")?, units::SIZE)?;
+    // The entries of the buildings a player can have.
+    for id in 106..=175 {
+        let size = units.value(units::PLACEMENT_BOX, id)?;
+        println!("        {id} => ({}, {}),", (size & 0xFFFF) / TILE_SIZE, (size >> 16) / TILE_SIZE);
     }
     Ok(())
 }

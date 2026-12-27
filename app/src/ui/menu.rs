@@ -6,10 +6,13 @@
 //! room: the filters, and the view and orientation.
 //! Some commands only reserve their place in the menus for now: running them
 //! shows a notice in the status bar.
+//!
+//! | Module | Purpose |
+//! | --- | --- |
+//! | `native` | The popup menus as Windows shows them, and their dark theme |
 
-use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
-use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{PCSTR, PWSTR, w};
+mod native;
+pub(crate) use native::{build, enable_dark};
 
 use std::path::PathBuf;
 
@@ -22,7 +25,7 @@ use crate::ui::view::{Filter, TIME_LIMITS};
 
 /// Something the user can ask for from a menu or a shortcut.
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Command {
+pub(crate) enum Command {
     New,
     Open,
     Save,
@@ -223,7 +226,7 @@ const MAX_PLAYERS: usize = 12;
 
 impl Command {
     /// Menu item ID of the command (never 0).
-    pub fn id(self) -> u32 {
+    pub(crate) fn id(self) -> u32 {
         match self {
             Command::ZoomOut => ZOOM_OUT_ID,
             Command::ZoomReset => ZOOM_RESET_ID,
@@ -240,7 +243,7 @@ impl Command {
     }
 
     /// Command of a menu item ID.
-    pub fn from_id(id: u32) -> Option<Command> {
+    pub(crate) fn from_id(id: u32) -> Option<Command> {
         match id {
             ZOOM_OUT_ID => Some(Command::ZoomOut),
             ZOOM_RESET_ID => Some(Command::ZoomReset),
@@ -267,7 +270,7 @@ impl Command {
     }
 
     /// Menu text of the command, with its `&` mnemonic.
-    pub fn text(self) -> String {
+    pub(crate) fn text(self) -> String {
         let t = s::tr();
         match self {
             Command::New => t.cmd_new.into(),
@@ -315,8 +318,7 @@ impl Command {
             Command::Redo => t.cmd_redo.into(),
             Command::DeleteStep => t.cmd_delete_step.into(),
             Command::Editor => t.cmd_editor.into(),
-            Command::NewBo(r) => format!("&{}", crate::ui::shell::race_name(r)),
-            Command::StudyNewFor(Some(r)) => format!("&{}", crate::ui::shell::race_name(r)),
+            Command::NewBo(r) | Command::StudyNewFor(Some(r)) => format!("&{}", crate::ui::shell::race_name(r)),
             Command::StudyNewFor(None) => t.cmd_study_any_race.into(),
             Command::StudyExport => t.cmd_study_export.into(),
             Command::ShowStudy => t.cmd_show_study.into(),
@@ -351,7 +353,7 @@ impl Command {
     }
 
     /// Keyboard shortcut shown next to the command. Language-neutral.
-    pub fn shortcut(self) -> &'static str {
+    pub(crate) fn shortcut(self) -> &'static str {
         match self {
             Command::New => "Ctrl+N",
             Command::Open => "Ctrl+O",
@@ -385,14 +387,14 @@ impl Command {
     }
 
     /// The command only reserves its place for now.
-    pub fn is_planned(self) -> bool {
+    pub(crate) fn is_planned(self) -> bool {
         matches!(self, Command::PrintPreview | Command::MyProposals)
     }
 }
 
 /// The menus of the menu bar, in order.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Menu {
+pub(crate) enum Menu {
     File,
     Edit,
     Study,
@@ -411,20 +413,19 @@ pub enum Menu {
 }
 
 impl Menu {
-    pub const ALL: [Menu; 7] = [Menu::File, Menu::Edit, Menu::Study, Menu::Database, Menu::View, Menu::Language, Menu::Help];
+    pub(crate) const ALL: [Menu; 7] = [Menu::File, Menu::Edit, Menu::Study, Menu::Database, Menu::View, Menu::Language, Menu::Help];
 
     /// Title with its `&` mnemonic.
-    pub fn title(self) -> &'static str {
+    pub(crate) fn title(self) -> &'static str {
         let t = s::tr();
         match self {
             Menu::File => t.menu_file,
             Menu::Edit => t.menu_edit,
             Menu::Study => t.menu_study,
-            Menu::View => t.menu_view,
+            Menu::View | Menu::Layout => t.menu_view,
             Menu::Language => t.menu_language,
             Menu::Help => t.menu_help,
             Menu::Filters => t.filters,
-            Menu::Layout => t.menu_view,
             Menu::StudyRace => t.cmd_study_new,
             Menu::StudyAdd => t.cmd_study_add,
             Menu::Database => t.menu_database,
@@ -432,23 +433,24 @@ impl Menu {
     }
 
     /// Menu opened by Alt and a letter, if any.
-    pub fn from_mnemonic(c: char) -> Option<Menu> {
+    pub(crate) fn from_mnemonic(c: char) -> Option<Menu> {
         Menu::ALL.into_iter().find(|m| mnemonic(m.title()).is_some_and(|k| k.eq_ignore_ascii_case(&c)))
     }
 }
 
 /// Letter after the `&` of a menu text.
-pub fn mnemonic(text: &str) -> Option<char> {
+pub(crate) fn mnemonic(text: &str) -> Option<char> {
     text.split_once('&').and_then(|(_, rest)| rest.chars().next())
 }
 
 /// Menu text without its `&` mnemonic marker.
-pub fn plain(text: &str) -> String {
+pub(crate) fn plain(text: &str) -> String {
     text.replacen('&', "", 1)
 }
 
 /// What the menus need to know to show checks and disabled items.
-pub struct State {
+#[expect(clippy::struct_excessive_bools, reason = "each flag checks or enables its own menu item")]
+pub(crate) struct State {
     pub options: Options,
     /// The view actually shown (columns when the common one is not possible).
     pub shown: ViewMode,
@@ -669,82 +671,6 @@ fn recent(st: &State) -> Vec<Entry> {
             text: format!("&{}  {}", (i + 1) % 10, p.display().to_string().replace('&', "&&")),
         })
         .collect()
-}
-
-/// Builds the native popup menu of a menu. The caller destroys it.
-pub fn build(menu: Menu, st: &State) -> HMENU {
-    fill(&entries(menu, st))
-}
-
-fn fill(entries: &[Entry]) -> HMENU {
-    unsafe {
-        let Ok(h) = CreatePopupMenu() else { return HMENU::default() };
-        for (pos, e) in entries.iter().enumerate() {
-            let mut mii = MENUITEMINFOW { cbSize: std::mem::size_of::<MENUITEMINFOW>() as u32, ..Default::default() };
-            let mut text: Vec<u16>;
-            match e {
-                Entry::Separator => {
-                    mii.fMask = MIIM_FTYPE;
-                    mii.fType = MFT_SEPARATOR;
-                    text = Vec::new();
-                }
-                Entry::Item { command, checked, radio, enabled } => {
-                    let label = match command.shortcut() {
-                        "" => command.text(),
-                        k => format!("{}\t{k}", command.text()),
-                    };
-                    text = label.encode_utf16().chain([0]).collect();
-                    mii.fMask = MIIM_ID | MIIM_STRING | MIIM_FTYPE | MIIM_STATE;
-                    mii.fType = if *radio { MFT_RADIOCHECK } else { MFT_STRING };
-                    mii.fState =
-                        MENU_ITEM_STATE(if *checked { MFS_CHECKED.0 } else { 0 } | if *enabled { MFS_ENABLED.0 } else { MFS_DISABLED.0 });
-                    mii.wID = command.id();
-                }
-                Entry::Path { command, text: label } => {
-                    text = label.encode_utf16().chain([0]).collect();
-                    mii.fMask = MIIM_ID | MIIM_STRING | MIIM_FTYPE;
-                    mii.fType = MFT_STRING;
-                    mii.wID = command.id();
-                }
-                Entry::Sub { text: label, entries } => {
-                    text = label.encode_utf16().chain([0]).collect();
-                    mii.fMask = MIIM_STRING | MIIM_SUBMENU;
-                    mii.hSubMenu = fill(entries);
-                }
-                Entry::Note(label) => {
-                    text = label.encode_utf16().chain([0]).collect();
-                    mii.fMask = MIIM_STRING | MIIM_STATE;
-                    mii.fState = MFS_DISABLED;
-                }
-            }
-            if !text.is_empty() {
-                mii.dwTypeData = PWSTR(text.as_mut_ptr());
-            }
-            let _ = InsertMenuItemW(h, pos as u32, true, &mii);
-        }
-        h
-    }
-}
-
-/// Asks Windows to draw popup menus dark, to match the window.
-///
-/// It uses `SetPreferredAppMode` from `uxtheme.dll`, which Windows exports only
-/// by ordinal (135) since Windows 10 1903. If it is missing the menus are
-/// simply light.
-pub fn enable_dark() {
-    unsafe {
-        let Ok(uxtheme) = LoadLibraryW(w!("uxtheme.dll")) else { return };
-        // SAFETY: ordinal 135 is `PreferredAppMode SetPreferredAppMode(PreferredAppMode)`
-        // and 136 is `void FlushMenuThemes()`.
-        if let Some(set_mode) = GetProcAddress(uxtheme, PCSTR(135usize as *const u8)) {
-            let set_mode: unsafe extern "system" fn(i32) -> i32 = std::mem::transmute(set_mode);
-            set_mode(2); // ForceDark
-        }
-        if let Some(flush) = GetProcAddress(uxtheme, PCSTR(136usize as *const u8)) {
-            let flush: unsafe extern "system" fn() = std::mem::transmute(flush);
-            flush();
-        }
-    }
 }
 
 #[cfg(test)]

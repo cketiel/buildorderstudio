@@ -6,6 +6,7 @@
 //! writes the frame times as tab-separated values. `scripts/bench-render.ps1`
 //! runs it over the whole corpus.
 
+use std::fmt::Write as _;
 use std::time::Instant;
 
 use crate::app::with_app;
@@ -16,7 +17,7 @@ use crate::ui::view;
 const COLUMNS: &str = "replay\tview\tframes\tavg_ms\tmax_ms\tfps\tfirst_ms\tdraw_calls_ms\tend_draw_ms\tpresent_ms\n";
 
 /// Runs the benchmark and writes the report to `out`.
-pub fn run(out: &str, files: &[String]) {
+pub(crate) fn run(out: &str, files: &[String]) {
     let mut report = String::from(COLUMNS);
     let mut worst_fps = f64::MAX;
     for path in files {
@@ -25,7 +26,7 @@ pub fn run(out: &str, files: &[String]) {
             app.doc().is_some()
         });
         if opened != Some(true) {
-            report += &format!("{path}\terror\n");
+            let _ = writeln!(report, "{path}\terror");
             continue;
         }
         let views = [
@@ -76,7 +77,7 @@ pub fn run(out: &str, files: &[String]) {
                     s = (s + step).min(max);
                 }
 
-                let n = frames as f64;
+                let n = f64::from(frames);
                 let avg = t.elapsed().as_secs_f64() * 1000.0 / n;
                 let name = std::path::Path::new(path).file_name().map_or(path.clone(), |n| n.to_string_lossy().into_owned());
                 let view = match (app.layout.mode, app.layout.horizontal) {
@@ -97,8 +98,8 @@ pub fn run(out: &str, files: &[String]) {
                 worst_fps = worst_fps.min(fps);
             }
         }
-        with_app(|app| app.close());
+        with_app(super::app::App::close);
     }
-    report += &format!("worst frame: {worst_fps:.0} fps\n");
+    let _ = writeln!(report, "worst frame: {worst_fps:.0} fps");
     let _ = std::fs::write(out, report);
 }

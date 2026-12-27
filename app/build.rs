@@ -14,6 +14,8 @@ const LANG_NEUTRAL: u16 = 0;
 /// English (United States), the default language of the version information.
 const LANG_EN_US: u16 = 0x0409;
 const CODEPAGE_UNICODE: u16 = 1200;
+/// `VS_FIXEDFILEINFO.dwSignature`.
+const VS_FFI_SIGNATURE: u32 = 0xFEEF_04BD;
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
@@ -30,15 +32,15 @@ fn main() {
     entry(&mut res, RT_VERSION, 1, LANG_EN_US, 0x0030, &version_info());
     entry(&mut res, RT_MANIFEST, 1, LANG_NEUTRAL, 0x0030, MANIFEST.as_bytes());
 
-    let out = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("app.res");
-    std::fs::write(&out, res).unwrap();
+    let out = PathBuf::from(std::env::var("OUT_DIR").expect("Cargo sets OUT_DIR")).join("app.res");
+    std::fs::write(&out, res).expect("cannot write app.res");
     println!("cargo:rustc-link-arg-bins={}", out.display());
 }
 
 /// Appends a resource with a numeric type and name.
 fn entry(res: &mut Vec<u8>, kind: u16, name: u16, lang: u16, flags: u16, data: &[u8]) {
     let mut h = Vec::with_capacity(32);
-    h.extend((data.len() as u32).to_le_bytes()); // DataSize
+    h.extend(u32::try_from(data.len()).expect("resource under 4 GiB").to_le_bytes()); // DataSize
     h.extend(32u32.to_le_bytes()); // HeaderSize
     h.extend([0xff, 0xff]);
     h.extend(kind.to_le_bytes());
@@ -69,19 +71,19 @@ fn u32_at(b: &[u8], i: usize) -> u32 {
     u32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]])
 }
 
-/// Each image of the .ico becomes an RT_ICON, and its directory an
-/// RT_GROUP_ICON named 1 (the one the window loads with `LoadIconW(instance, 1)`).
+/// Each image of the .ico becomes an `RT_ICON`, and its directory an
+/// `RT_GROUP_ICON` named 1 (the one the window loads with `LoadIconW(instance, 1)`).
 fn icons(res: &mut Vec<u8>, ico: &[u8]) {
-    let count = u16_at(ico, 4) as usize;
+    let count = usize::from(u16_at(ico, 4));
     let mut group = Vec::new();
     group.extend(0u16.to_le_bytes());
     group.extend(1u16.to_le_bytes());
-    group.extend((count as u16).to_le_bytes());
+    group.extend(u16::try_from(count).expect("count read as u16").to_le_bytes());
     for i in 0..count {
         let e = 6 + i * 16;
-        let size = u32_at(ico, e + 8) as usize;
-        let offset = u32_at(ico, e + 12) as usize;
-        let id = (i + 1) as u16;
+        let size = usize::try_from(u32_at(ico, e + 8)).expect("32-bit or wider target");
+        let offset = usize::try_from(u32_at(ico, e + 12)).expect("32-bit or wider target");
+        let id = u16::try_from(i + 1).expect("count read as u16");
         entry(res, RT_ICON, id, LANG_NEUTRAL, 0x1010, &ico[offset..offset + size]);
         // GRPICONDIRENTRY: the first 12 bytes as in the .ico, then the ID instead of the offset.
         group.extend(&ico[e..e + 12]);
@@ -90,12 +92,12 @@ fn icons(res: &mut Vec<u8>, ico: &[u8]) {
     entry(res, RT_GROUP_ICON, 1, LANG_NEUTRAL, 0x1030, &group);
 }
 
-/// A VS_VERSIONINFO node: length, value length, type, key, value and children,
+/// A `VS_VERSIONINFO` node: length, value length, type, key, value and children,
 /// each part aligned to 4 bytes.
 fn node(key: &str, value: &[u8], value_len: u16, text: bool, children: &[Vec<u8>]) -> Vec<u8> {
     let mut v = vec![0, 0];
     v.extend(value_len.to_le_bytes());
-    v.extend((text as u16).to_le_bytes());
+    v.extend(u16::from(text).to_le_bytes());
     for c in key.encode_utf16().chain([0]) {
         v.extend(c.to_le_bytes());
     }
@@ -105,7 +107,7 @@ fn node(key: &str, value: &[u8], value_len: u16, text: bool, children: &[Vec<u8>
         pad4(&mut v);
         v.extend(c);
     }
-    let len = v.len() as u16;
+    let len = u16::try_from(v.len()).expect("version node under 64 KiB");
     v[0..2].copy_from_slice(&len.to_le_bytes());
     v
 }
@@ -114,20 +116,20 @@ fn node(key: &str, value: &[u8], value_len: u16, text: bool, children: &[Vec<u8>
 fn string(key: &str, value: &str) -> Vec<u8> {
     let wide: Vec<u16> = value.encode_utf16().chain([0]).collect();
     let bytes: Vec<u8> = wide.iter().flat_map(|c| c.to_le_bytes()).collect();
-    node(key, &bytes, wide.len() as u16, true, &[])
+    node(key, &bytes, u16::try_from(wide.len()).expect("short string"), true, &[])
 }
 
 /// Version information built from the crate version.
 fn version_info() -> Vec<u8> {
-    let part = |name: &str| std::env::var(name).unwrap().parse::<u32>().unwrap_or(0);
+    let part = |name: &str| std::env::var(name).expect("Cargo sets the version").parse::<u32>().unwrap_or(0);
     let (major, minor, patch) = (part("CARGO_PKG_VERSION_MAJOR"), part("CARGO_PKG_VERSION_MINOR"), part("CARGO_PKG_VERSION_PATCH"));
-    let version = std::env::var("CARGO_PKG_VERSION").unwrap();
+    let version = std::env::var("CARGO_PKG_VERSION").expect("Cargo sets the version");
     let ms = (major << 16) | minor;
     let ls = patch << 16;
 
     // VS_FIXEDFILEINFO.
     let mut fixed = Vec::new();
-    for v in [0xfeef04bd, 0x0001_0000, ms, ls, ms, ls, 0x3f, 0, 0x0004_0004, 1, 0, 0, 0u32] {
+    for v in [VS_FFI_SIGNATURE, 0x0001_0000, ms, ls, ms, ls, 0x3f, 0, 0x0004_0004, 1, 0, 0, 0u32] {
         fixed.extend(v.to_le_bytes());
     }
 
@@ -151,7 +153,7 @@ fn version_info() -> Vec<u8> {
     translation.extend(CODEPAGE_UNICODE.to_le_bytes());
     let var = node("Translation", &translation, 4, false, &[]);
     let vars = node("VarFileInfo", &[], 0, true, &[var]);
-    node("VS_VERSION_INFO", &fixed, fixed.len() as u16, false, &[strings, vars])
+    node("VS_VERSION_INFO", &fixed, u16::try_from(fixed.len()).expect("52 bytes"), false, &[strings, vars])
 }
 
 /// Manifest: Windows 10/11, per-monitor DPI awareness (v2) and Common Controls

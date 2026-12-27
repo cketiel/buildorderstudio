@@ -15,8 +15,8 @@ The requirements and the recommended tools are in the README, under
 In short: Windows 10/11, Rust 1.88+ through `rustup`, and the Visual Studio Build Tools with the C++
 workload.
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the code is organised; reading it first will
-save time.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the code is organised, and
+[docs/RUST-GUIDE.md](docs/RUST-GUIDE.md) the rules it is written by; reading both first will save time.
 
 ## Workflow
 
@@ -45,6 +45,8 @@ short description in English, in the imperative mood.
 
 ## Coding conventions
 
+The full rules are in [docs/RUST-GUIDE.md](docs/RUST-GUIDE.md). In short:
+
 - **Language**: identifiers, comments and documentation in English.
 - **Comments**: every module and public item has a `//!` or `///` comment explaining what it is and,
   where it is not obvious, why it is done that way.
@@ -65,7 +67,7 @@ The interface text lives in `app/src/i18n/`, one file per language. English (`en
    [ISO 639-1](https://en.wikipedia.org/wiki/List_of_ISO_639-1_codes) code (`ko` for Korean).
 2. Translate every field. Keep the placeholders (`{0}`, `{1}`…): you may move them within the sentence,
    but not drop or rename them.
-3. In `app/src/i18n/mod.rs`, add the module, a variant to `Lang`, and its arms in `code`, `locale` (`ko-kr`),
+3. In `app/src/i18n.rs`, add the module, a variant to `Lang`, and its arms in `code`, `locale` (`ko-kr`),
    `catalog` and `from_primary_langid` (the Windows primary language ID, for example `0x12` for Korean).
 4. Run `cargo test -p buildorderstudio`: it fails if a message is empty or its placeholders differ from
    English.

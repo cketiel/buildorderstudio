@@ -1,5 +1,8 @@
 //! Checks every replay given on the command line against the tech tree and
 //! prints the orders that break it (to test the rules on real games).
+//!
+//! Usage: `cargo run --release -p replay --example techcheck -- <file.rep>...`
+
 fn main() {
     let mut total = 0;
     let mut orders = 0;

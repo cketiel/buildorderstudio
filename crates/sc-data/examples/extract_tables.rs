@@ -4,32 +4,38 @@
 //!
 //! Usage: `cargo run --release -p sc-data --example extract_tables -- [game folder] [output]`
 
+use std::error::Error;
 use std::fmt::Write;
+use std::path::Path;
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+use sc_data::casc::{DEFAULT_INSTALLATION, Storage};
+
+fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args().skip(1);
-    let root = args.next().unwrap_or(r"C:\Program Files (x86)\StarCraft".into());
-    let out = args.next().unwrap_or("crates/replay/src/game_tables.rs".into());
-    let s = sc_data::casc::Storage::open(std::path::Path::new(&root))?;
-    let u = s.read("arr/units.dat")?;
-    let g = s.read("arr/upgrades.dat")?;
-    let t = s.read("arr/techdata.dat")?;
-    let names = sc_data::tbl::parse(&s.read("rez/stat_txt.tbl")?)?;
+    let root = args.next().unwrap_or_else(|| DEFAULT_INSTALLATION.into());
+    let out = args.next().unwrap_or_else(|| "crates/replay/src/game_tables.rs".into());
+    let storage = Storage::open(Path::new(&root))?;
+    let u = storage.read("arr/units.dat")?;
+    let g = storage.read("arr/upgrades.dat")?;
+    let t = storage.read("arr/techdata.dat")?;
+    let names = sc_data::tbl::parse(&storage.read("rez/stat_txt.tbl")?)?;
+    // The value of a column that starts at `off` and has `size` bytes per entry.
     let rd = |b: &[u8], off: usize, size: usize, i: usize| {
-        b[off + i * size..off + i * size + size].iter().rev().fold(0u32, |a, &x| (a << 8) | x as u32)
+        b[off + i * size..off + i * size + size].iter().rev().fold(0u32, |a, &x| (a << 8) | u32::from(x))
     };
     let mut o = String::new();
-    writeln!(o, "//! The game's own data, read from StarCraft {} by `sc-data/examples/extract_tables.rs`.", s.version)?;
+    writeln!(o, "//! The game's own data, read from StarCraft {} by `sc-data/examples/extract_tables.rs`.", storage.version)?;
     writeln!(o, "//! Generated: do not edit by hand. Offsets and meanings: `docs/engine/formats/dat.md`.")?;
     writeln!(o, "//!\n//! Times are in frames (42 ms at Fastest); hit points are whole points (the file keeps 1/256).\n")?;
-    writeln!(o, "#![allow(clippy::unreadable_literal)]\n")?;
-    writeln!(o, "use super::game_types::{{TechStats, UnitStats, UpgradeStats}};\n")?;
+    writeln!(o, "#![expect(clippy::unreadable_literal, reason = \"generated: the numbers are written as the game keeps them\")]\n")?;
+    writeln!(o, "use super::game_types::{{TechStats, UnitFlags, UnitStats, UpgradeStats}};")?;
+    writeln!(o, "use super::ids::{{TechType, UnitType, UpgradeType}};\n")?;
     writeln!(o, "/// Every entry of `units.dat`, by unit ID.\npub static UNITS: [UnitStats; 228] = [")?;
     for id in 0..228 {
         let name = names.get(id).map_or(String::new(), |n| n.replace('\\', "\\\\").replace('"', "\\\""));
         writeln!(
             o,
-            "    UnitStats {{ id: {id}, name: \"{name}\", hit_points: {}, shields: {}, has_shields: {}, armor: {}, armor_upgrade: {}, sight: {}, size: {}, flags: 0x{:08x}, place: ({}, {}), extent: [{}, {}, {}, {}], minerals: {}, gas: {}, time: {}, supply_required_x2: {}, supply_provided_x2: {}, ground_weapon: {}, air_weapon: {}, build_score: {}, destroy_score: {}, brood_war: {} }},",
+            "    UnitStats {{ id: UnitType::new({id}), name: \"{name}\", hit_points: {}, shields: {}, has_shields: {}, armor: {}, armor_upgrade: {}, sight: {}, size: {}, flags: UnitFlags::from_bits(0x{:04x}_{:04x}), place: ({}, {}), extent: [{}, {}, {}, {}], minerals: {}, gas: {}, time: {}, supply_required_x2: {}, supply_provided_x2: {}, ground_weapon: {}, air_weapon: {}, build_score: {}, destroy_score: {}, brood_war: {} }},",
             rd(&u, 3156, 4, id) / 256,
             rd(&u, 2700, 2, id),
             rd(&u, 2472, 1, id) != 0,
@@ -37,7 +43,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             rd(&u, 8400, 1, id),
             rd(&u, 8172, 1, id),
             rd(&u, 8628, 1, id),
-            rd(&u, 7032, 4, id),
+            rd(&u, 7032, 4, id) >> 16,
+            rd(&u, 7032, 4, id) & 0xFFFF,
             rd(&u, 11284, 2, id * 2),
             rd(&u, 11284, 2, id * 2 + 1),
             rd(&u, 12580, 2, id * 4),
@@ -60,7 +67,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for id in 0..61 {
         writeln!(
             o,
-            "    UpgradeStats {{ id: {id}, minerals: ({}, {}), gas: ({}, {}), time: ({}, {}), race: {}, max_level: {}, brood_war: {} }},",
+            "    UpgradeStats {{ id: UpgradeType::new({id}), minerals: ({}, {}), gas: ({}, {}), time: ({}, {}), race: {}, max_level: {}, brood_war: {} }},",
             rd(&g, 0, 2, id),
             rd(&g, 122, 2, id),
             rd(&g, 244, 2, id),
@@ -76,7 +83,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for id in 0..44 {
         writeln!(
             o,
-            "    TechStats {{ id: {id}, minerals: {}, gas: {}, time: {}, energy: {}, race: {}, brood_war: {} }},",
+            "    TechStats {{ id: TechType::new({id}), minerals: {}, gas: {}, time: {}, energy: {}, race: {}, brood_war: {} }},",
             rd(&t, 0, 2, id),
             rd(&t, 88, 2, id),
             rd(&t, 176, 2, id),

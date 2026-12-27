@@ -1,5 +1,6 @@
 //! The build order domain: everything Build Order Studio knows about build
-//! orders, independent of the window that shows them.
+//! orders, independent of the window that shows them and of the disk that
+//! keeps them.
 //!
 //! | Module | Purpose |
 //! | --- | --- |
@@ -7,23 +8,23 @@
 //! | [`retime`] | Works out the times of a hand-written build order |
 //! | [`variations`] | Edits the variation tree: add, move, promote, delete |
 //! | [`study`] | The `.bos` study: a repertoire of build orders in folders |
-//! | [`database`] | Build order databases: manifest, loading, counters |
 //! | [`proposal`] | Proposal files (`.bop`) for the official database |
-//! | [`identify`] | Which build order each player of a replay followed |
-//! | [`corrections`] | Correction suggestions for a line, from the replays that follow it |
-//! | [`maintainer`] | Tools for a clone of the official database |
+//! | [`similarity`] | How much a replay's orders look like a line |
+//! | [`corrections`] | Correction suggestions for a line, from replays that follow it |
+//! | [`field`] | Values on one line, as the files write them |
 //! | [`suggest`] | Id suggestions while an id is typed |
 //!
-//! Replays are read with the `replay` crate; general tools (zip, SHA-256,
-//! templates) come from `support`.
+//! Replays are read with the `replay` crate; general tools (zip, templates)
+//! come from `support`. Folders of these files are in `buildorder-store`.
+
+#![forbid(unsafe_code)]
 
 pub mod bo;
 pub mod corrections;
-pub mod database;
-pub mod identify;
-pub mod maintainer;
+pub mod field;
 pub mod proposal;
 pub mod retime;
+pub mod similarity;
 pub mod study;
 pub mod suggest;
 pub mod variations;

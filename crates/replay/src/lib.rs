@@ -8,17 +8,25 @@
 //!    commands into a per-player build order, using lightweight heuristics to
 //!    flag orders the game would have rejected.
 //!
+//! The other modules hold the game's data ([`ids`], [`data`], [`game_tables`]) and rules ([`tech`]).
+//!
 //! [`parse`] runs the whole pipeline on a replay already loaded in memory.
 //!
 //! ```no_run
-//! let data = std::fs::read("game.rep").unwrap();
-//! let build = replay::parse(&data).unwrap();
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! let data = std::fs::read("game.rep")?;
+//! let build = replay::parse(&data)?;
 //! for player in &build.players {
 //!     println!("{}: {} events", player.player.name, player.events.len());
 //! }
+//! # Ok(())
+//! # }
 //! ```
 
+#![forbid(unsafe_code)]
+
 pub mod build_order;
+mod code_pages;
 pub mod commands;
 pub mod container;
 pub mod data;
@@ -28,11 +36,17 @@ pub mod decompress;
 pub mod game_tables;
 pub mod game_types;
 pub mod header;
+pub mod ids;
+pub mod position;
 pub mod scout;
 pub mod tech;
 pub mod text;
 
 /// Parses a complete replay held in memory and returns its build order.
+///
+/// # Errors
+///
+/// An [`Error`] if it is not a replay this reader knows, or it is damaged.
 pub fn parse(data: &[u8]) -> Result<build_order::BuildOrder> {
     let sections = container::read_sections(data)?;
     let header = header::parse_header(&sections)?;
@@ -41,6 +55,7 @@ pub fn parse(data: &[u8]) -> Result<build_order::BuildOrder> {
 
 /// Errors returned by the reader.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Error {
     /// The file ends before the length its structures declare.
     Truncated,

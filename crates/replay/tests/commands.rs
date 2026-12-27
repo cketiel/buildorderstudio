@@ -34,11 +34,12 @@ fn command_streams_match_screp() {
             let f: Vec<i64> = line.split('|').map(|x| x.parse().unwrap()).collect();
             let action = cmd.action();
             let ty = if matches!(action, Some(Action::Land { .. })) { SCREP_LAND } else { cmd.op };
-            assert_eq!((cmd.frame as i64, cmd.player as i64, ty as i64), (f[0], f[1], f[2]), "{stem}: command #{n}");
+            assert_eq!((i64::from(cmd.frame), i64::from(cmd.player), i64::from(ty)), (f[0], f[1], f[2]), "{stem}: command #{n}");
             let arg = match action {
-                Some(Action::Build { unit, .. } | Action::Land { unit }) => Some(unit as i64),
-                Some(Action::Train(u) | Action::UnitMorph(u) | Action::BuildingMorph(u)) => Some(u as i64),
-                Some(Action::Tech(t) | Action::Upgrade(t)) => Some(t as i64),
+                Some(Action::Build { unit, .. } | Action::Land { unit }) => Some(i64::from(unit.raw())),
+                Some(Action::Train(u) | Action::UnitMorph(u) | Action::BuildingMorph(u)) => Some(i64::from(u.raw())),
+                Some(Action::Tech(t)) => Some(i64::from(t.raw())),
+                Some(Action::Upgrade(u)) => Some(i64::from(u.raw())),
                 _ => None,
             };
             if let Some(arg) = arg {

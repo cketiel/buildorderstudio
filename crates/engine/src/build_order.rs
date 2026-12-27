@@ -2,9 +2,13 @@
 
 use replay::build_order::{BuildOrder, Event, PlayerBuild};
 
-use crate::Game;
+use crate::{Entry, Game};
 
 /// Reads a replay and computes its build order by playing it.
+///
+/// # Errors
+///
+/// A [`replay::Error`] if it is not a replay, or it is damaged.
 pub fn parse(data: &[u8]) -> replay::Result<BuildOrder> {
     let sections = replay::container::read_sections(data)?;
     let header = replay::header::parse_header(&sections)?;
@@ -20,30 +24,32 @@ pub fn parse(data: &[u8]) -> replay::Result<BuildOrder> {
         .players
         .iter()
         .map(|p| {
-            let owner = game.owner_of(p.id);
-            let mut events: Vec<Event> = game
-                .entries
-                .iter()
-                .filter(|e| Some(e.owner) == owner)
-                .map(|e| Event {
-                    frame: e.start.unwrap_or(e.order_frame),
-                    order_frame: e.order_frame,
-                    slot: e.slot,
-                    done_frame: e.done.unwrap_or(e.order_frame),
-                    item: e.item,
-                    source: e.source,
-                    level: e.level,
-                    supply_x2: e.supply_x2,
-                    supply_cap_x2: e.cap_x2,
-                    status: e.status,
-                    end_frame: e.end_frame,
-                    note: String::new(),
-                })
-                .collect();
+            let owner = game.player_of(p.id);
+            let mut events: Vec<Event> = game.entries().iter().filter(|e| Some(e.owner) == owner).map(to_event).collect();
             events.sort_by_key(|e| e.frame);
-            PlayerBuild { player: p.clone(), events, left_frame: owner.and_then(|o| game.left_frame(o)), shared: 0, reference: false }
+            PlayerBuild {
+                player: p.clone(),
+                events,
+                left_frame: owner.and_then(|o| game.world()[o].left_frame),
+                shared: 0,
+                reference: false,
+            }
         })
         .collect();
     let (skipped, truncated) = (iter.skipped, iter.truncated);
     Ok(replay::build_order::assemble(sections.format, header, &sections.commands, players, skipped, truncated))
+}
+
+fn to_event(entry: &Entry) -> Event {
+    Event {
+        order_frame: entry.order_frame,
+        slot: entry.slot,
+        done_frame: entry.done.unwrap_or(entry.order_frame),
+        level: entry.level,
+        supply_x2: entry.supply_x2,
+        supply_cap_x2: entry.supply_cap_x2,
+        status: entry.status,
+        end_frame: entry.end_frame,
+        ..Event::new(entry.start.unwrap_or(entry.order_frame), entry.item, entry.source)
+    }
 }

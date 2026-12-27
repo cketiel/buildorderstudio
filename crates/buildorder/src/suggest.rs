@@ -6,8 +6,11 @@
 /// A build order that can be suggested.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Candidate {
+    /// Its id.
     pub id: String,
+    /// Its title.
     pub title: String,
+    /// Its other names.
     pub aliases: Vec<String>,
 }
 
@@ -71,7 +74,7 @@ mod tests {
     use super::*;
 
     fn c(id: &str, title: &str, alias: &[&str]) -> Candidate {
-        Candidate { id: id.into(), title: title.into(), aliases: alias.iter().map(|a| a.to_string()).collect() }
+        Candidate { id: id.into(), title: title.into(), aliases: alias.iter().map(ToString::to_string).collect() }
     }
 
     fn ids(v: Vec<&Candidate>) -> Vec<&str> {
@@ -91,7 +94,7 @@ mod tests {
         assert_eq!(ids(rank("zvt", &all, &[], 8)), ["zvt-2-hatch-muta"]);
         assert_eq!(ids(rank("proxy", &all, &[], 8)), ["pvz-2-gateway"]);
         assert_eq!(ids(rank("muta", &all, &["zvp-3-hatch-muta"], 1)), ["zvt-2-hatch-muta"]);
-        assert!(rank("  ", &all, &[], 8).is_empty());
+        assert_eq!(ids(rank("  ", &all, &[], 8)), [""; 0]);
     }
 
     #[test]

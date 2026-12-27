@@ -8,29 +8,74 @@
 //! the rest are skipped by length. Payload lengths follow screp v1.14.2
 //! (`repparser.go`, `repcmd/types.go`).
 
-/// Opcodes used by the build order.
+use crate::ids::{TechType, UnitType, UpgradeType};
+use crate::position::TilePosition;
+
+/// Opcodes this crate and the simulator read.
 pub mod op {
+    /// Place a building or add-on, or land one.
     pub const BUILD: u8 = 0x0c;
+    /// Cancel a building under construction.
     pub const CANCEL_BUILD: u8 = 0x18;
+    /// Cancel a Zerg morph.
     pub const CANCEL_MORPH: u8 = 0x19;
+    /// Train a unit.
     pub const TRAIN: u8 = 0x1f;
+    /// Cancel an order of a production queue.
     pub const CANCEL_TRAIN: u8 = 0x20;
+    /// Morph a Zerg unit.
     pub const UNIT_MORPH: u8 = 0x23;
+    /// Build an Interceptor or a Scarab.
     pub const TRAIN_FIGHTER: u8 = 0x27;
+    /// Merge two High Templar.
     pub const MERGE_ARCHON: u8 = 0x2a;
+    /// Lift a Terran building off.
     pub const LIFT_OFF: u8 = 0x2f;
+    /// Research a tech.
     pub const TECH: u8 = 0x30;
+    /// Cancel a tech.
     pub const CANCEL_TECH: u8 = 0x31;
+    /// Research an upgrade.
     pub const UPGRADE: u8 = 0x32;
+    /// Cancel an upgrade.
     pub const CANCEL_UPGRADE: u8 = 0x33;
+    /// Cancel an add-on.
     pub const CANCEL_ADDON: u8 = 0x34;
+    /// Morph a Zerg building.
     pub const BUILDING_MORPH: u8 = 0x35;
+    /// Leave the game.
     pub const LEAVE_GAME: u8 = 0x57;
+    /// Merge two Dark Templar.
     pub const MERGE_DARK_ARCHON: u8 = 0x5a;
+    /// Replace the selection.
+    pub const SELECT: u8 = 0x09;
+    /// Add units to the selection.
+    pub const SELECT_ADD: u8 = 0x0a;
+    /// Take units out of the selection.
+    pub const SELECT_REMOVE: u8 = 0x0b;
+    /// Assign, recall or add to a hotkey group.
+    pub const HOTKEY: u8 = 0x13;
+    /// Right click.
+    pub const RIGHT_CLICK: u8 = 0x14;
+    /// Order with a target.
+    pub const TARGETED_ORDER: u8 = 0x15;
+    /// [`RIGHT_CLICK`] since 1.21.
+    pub const RIGHT_CLICK_121: u8 = 0x60;
+    /// [`TARGETED_ORDER`] since 1.21.
+    pub const TARGETED_ORDER_121: u8 = 0x61;
+    /// [`SELECT`] since 1.21.
+    pub const SELECT_121: u8 = 0x63;
+    /// [`SELECT_ADD`] since 1.21.
+    pub const SELECT_ADD_121: u8 = 0x64;
+    /// [`SELECT_REMOVE`] since 1.21.
+    pub const SELECT_REMOVE_121: u8 = 0x65;
 }
 
 /// Landing order: it arrives as a Build command but builds nothing.
-const ORDER_BUILDING_LAND: u8 = 0x47;
+pub(crate) const ORDER_BUILDING_LAND: u8 = 0x47;
+
+/// Bytes before the commands of a block: its frame (`u32`) and its length (`u8`).
+const BLOCK_HEADER: usize = 5;
 
 /// Payload length of an opcode, or `None` if the opcode is unknown.
 ///
@@ -99,16 +144,21 @@ fn payload_len(op: u8, rest: &[u8]) -> Option<usize> {
 /// An undecoded command: a view over its payload.
 #[derive(Debug, Clone, Copy)]
 pub struct RawCommand<'a> {
+    /// Frame it was given at.
     pub frame: u32,
+    /// Player that gave it, by [`crate::header::Player::id`].
     pub player: u8,
+    /// Opcode; the ones read are in [`op`].
     pub op: u8,
+    /// Its arguments.
     pub payload: &'a [u8],
 }
 
-/// Iterator over every command in the stream.
+/// Iterator over every command in the stream, from [`commands`].
 ///
 /// On an unknown opcode, or a command that overruns its block, it jumps to the
 /// end of the block (as screp does) and counts it in `skipped`.
+#[derive(Debug, Clone)]
 pub struct Commands<'a> {
     data: &'a [u8],
     pos: usize,
@@ -133,10 +183,10 @@ impl<'a> Iterator for Commands<'a> {
             if self.pos >= self.block_end {
                 // Start of a new block.
                 self.pos = self.block_end;
-                let head = self.data.get(self.pos..self.pos + 5)?;
+                let head = self.data.get(self.pos..self.pos + BLOCK_HEADER)?;
                 self.frame = u32::from_le_bytes([head[0], head[1], head[2], head[3]]);
-                self.pos += 5;
-                self.block_end = self.pos + head[4] as usize;
+                self.pos += BLOCK_HEADER;
+                self.block_end = self.pos + usize::from(head[4]);
                 if self.block_end > self.data.len() {
                     self.truncated = true;
                     self.block_end = self.data.len();
@@ -171,49 +221,66 @@ impl Commands<'_> {
 pub enum Action {
     /// Place a building (including the Nydus exit and Terran add-ons).
     Build {
-        unit: u16,
-        x: u16,
-        y: u16,
+        /// What is built.
+        unit: UnitType,
+        /// Top left tile.
+        tile: TilePosition,
     },
     /// Land a Terran building (arrives as a Build command).
     Land {
-        unit: u16,
+        /// The building that lands.
+        unit: UnitType,
     },
-    Train(u16),
+    /// Train a Terran or Protoss unit.
+    Train(UnitType),
     /// Zerg unit morph (from larva, or hydralisk to lurker, etc.).
-    UnitMorph(u16),
+    UnitMorph(UnitType),
     /// Zerg building morph (hatchery to lair, creep colony to spore, etc.).
-    BuildingMorph(u16),
-    Tech(u8),
-    Upgrade(u8),
+    BuildingMorph(UnitType),
+    /// Research a tech.
+    Tech(TechType),
+    /// Research the next level of an upgrade.
+    Upgrade(UpgradeType),
+    /// Cancel a building under construction.
     CancelBuild,
+    /// Cancel a Zerg morph.
     CancelMorph,
+    /// Cancel an order of a production queue.
     CancelTrain,
+    /// Cancel a tech.
     CancelTech,
+    /// Cancel an upgrade.
     CancelUpgrade,
+    /// Cancel an add-on.
     CancelAddon,
+    /// Merge two High Templar.
     MergeArchon,
+    /// Merge two Dark Templar.
     MergeDarkArchon,
+    /// Lift a Terran building off.
     LiftOff,
+    /// Leave the game, with the reason.
     LeaveGame(u8),
 }
 
-fn u16_at(b: &[u8], i: usize) -> u16 {
-    u16::from_le_bytes([b[i], b[i + 1]])
-}
-
 impl RawCommand<'_> {
+    /// The little-endian number at byte `i` of the payload.
+    pub fn u16_at(&self, i: usize) -> Option<u16> {
+        self.payload.get(i..).and_then(|b| b.first_chunk()).map(|b| u16::from_le_bytes(*b))
+    }
+
     /// Decodes the command if it is relevant to the build order.
     pub fn action(&self) -> Option<Action> {
         let p = self.payload;
+        let unit_at = |i: usize| self.u16_at(i).map(UnitType::new);
         Some(match self.op {
-            op::BUILD if p[0] == ORDER_BUILDING_LAND => Action::Land { unit: u16_at(p, 5) },
-            op::BUILD => Action::Build { unit: u16_at(p, 5), x: u16_at(p, 1), y: u16_at(p, 3) },
-            op::TRAIN => Action::Train(u16_at(p, 0)),
-            op::UNIT_MORPH => Action::UnitMorph(u16_at(p, 0)),
-            op::BUILDING_MORPH => Action::BuildingMorph(u16_at(p, 0)),
-            op::TECH => Action::Tech(p[0]),
-            op::UPGRADE => Action::Upgrade(p[0]),
+            op::BUILD if *p.first()? == ORDER_BUILDING_LAND => Action::Land { unit: unit_at(5)? },
+            op::BUILD => Action::Build { unit: unit_at(5)?, tile: TilePosition::new(self.u16_at(1)?, self.u16_at(3)?) },
+            op::TRAIN => Action::Train(unit_at(0)?),
+            op::UNIT_MORPH => Action::UnitMorph(unit_at(0)?),
+            op::BUILDING_MORPH => Action::BuildingMorph(unit_at(0)?),
+            op::TECH => Action::Tech(TechType::new(*p.first()?)),
+            op::UPGRADE => Action::Upgrade(UpgradeType::new(*p.first()?)),
             op::CANCEL_BUILD => Action::CancelBuild,
             op::CANCEL_MORPH => Action::CancelMorph,
             op::CANCEL_TRAIN => Action::CancelTrain,
@@ -223,7 +290,7 @@ impl RawCommand<'_> {
             op::MERGE_ARCHON => Action::MergeArchon,
             op::MERGE_DARK_ARCHON => Action::MergeDarkArchon,
             op::LIFT_OFF => Action::LiftOff,
-            op::LEAVE_GAME => Action::LeaveGame(p[0]),
+            op::LEAVE_GAME => Action::LeaveGame(*p.first()?),
             _ => return None,
         })
     }

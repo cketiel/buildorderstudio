@@ -70,6 +70,9 @@ pub(crate) fn paint(p: &Painter, g: &Gfx, r: &Rects, edited: Edited<'_>, ed: &Ed
         p.fill_round(rect(b.left, b.top, b.left + 3.0, b.bottom), 1.5, rgba(color, 0.9));
         crate::ui::shell::paint_wrapped_in(p, g, text, rect(b.left + 10.0, b.top + 6.0, b.right - 6.0, b.bottom), &fonts.small, TEXT);
     }
+    if let Some((minimap, b)) = &r.minimap {
+        minimap.paint(p, *b);
+    }
     for (line, b) in &r.map {
         let (font, color) = match line.kind {
             MapLineKind::Title | MapLineKind::Subheading => (&fonts.bold, TEXT),

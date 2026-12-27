@@ -1,6 +1,7 @@
 //! Opening, closing and saving documents, and the details of files.
 
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::time::Instant;
 
 use windows::Win32::UI::WindowsAndMessaging::SetWindowTextW;
@@ -9,6 +10,7 @@ use windows::core::HSTRING;
 use crate::platform::launch;
 use crate::settings::{self, Panel};
 use crate::strings as s;
+use crate::ui::editor::Overview;
 use crate::ui::explorer::Kind;
 use crate::ui::layout::{self, Options};
 use crate::ui::shell::{self, Details};
@@ -38,17 +40,19 @@ impl App {
         let result = std::fs::read(&path).map_err(|e| s::read_error(&e)).and_then(|bytes| {
             let t = Instant::now();
             let r = if kind == Kind::BuildOrder {
-                read_bo(&bytes).map(|f| (f.to_build_order(), Some(f), None)).map_err(|e| s::bo_error(&e))
+                read_bo(&bytes).map(|f| (f.to_build_order(), Some(f), None, None)).map_err(|e| s::bo_error(&e))
             } else {
                 // The map's times are a help: a replay that reads but whose map does not is still shown.
-                let map = maps::Game::from_replay(&bytes, maps::Table::builtin()).ok().flatten();
-                replay::parse(&bytes).map(|bo| (bo, None, map)).map_err(|e| s::parse_error(&e))
+                let sections = replay::container::read_sections(&bytes).ok();
+                let map = sections.as_ref().and_then(|s| maps::Game::from_sections(s, maps::Table::builtin()).ok().flatten());
+                let overview = sections.as_ref().and_then(Overview::of_replay).map(Rc::new);
+                replay::parse(&bytes).map(|bo| (bo, None, map, overview)).map_err(|e| s::parse_error(&e))
             };
             elapsed = t.elapsed().as_secs_f64() * 1000.0;
             r
         });
         match result {
-            Ok((bo, file, map)) => {
+            Ok((bo, file, map, overview)) => {
                 self.parse_ms = Some(elapsed);
                 self.error = None;
                 self.settings.add_recent(&path);
@@ -59,6 +63,7 @@ impl App {
                 self.commit_field();
                 let mut doc = Doc::new(kind, bo, file, path.clone(), file_name, location, ordinals);
                 doc.map = map;
+                doc.overview = overview;
                 self.docs.push(doc);
                 self.active = self.docs.len() - 1;
                 // The build order the main line is played against comes from

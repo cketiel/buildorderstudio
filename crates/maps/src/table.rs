@@ -1,12 +1,13 @@
 //! The known maps, their bases and the travel times measured between them.
 //!
-//! The data ships inside the program as three tab-separated tables, read once:
+//! The data ships inside the program as tab-separated tables, read once:
 //!
 //! | File | One row per |
 //! | --- | --- |
 //! | `data/maps.tsv` | map: fingerprint, title, other name, size in tiles |
 //! | `data/bases.tsv` | start location: number, clock position, main and natural |
 //! | `data/times.tsv` | map, route, origin, destination and unit |
+//! | `data/paths.tsv` | map, origin, destination and worker, for the maps whose paths were recorded |
 //!
 //! Lines starting with `#` are comments; each file's first comment names its columns.
 
@@ -132,17 +133,34 @@ impl Travel {
     }
 }
 
+/// The way a worker went from a main to another: the trip of [`Route::MainToMain`] with the same bases and unit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Path {
+    /// Map it was measured on.
+    pub map: MapId,
+    /// Number of the base it leaves.
+    pub from: u8,
+    /// Number of the base it goes to.
+    pub to: u8,
+    /// The worker.
+    pub unit: UnitType,
+    /// Where it turned, from the start to the destination's town hall; at least two points.
+    pub points: Vec<Position>,
+}
+
 /// The known maps and their travel times.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Table {
     maps: Vec<KnownMap>,
     travels: Vec<Travel>,
+    paths: Vec<Path>,
 }
 
 /// The tables that ship with the program.
 const MAPS: &str = include_str!("../data/maps.tsv");
 const BASES: &str = include_str!("../data/bases.tsv");
 const TIMES: &str = include_str!("../data/times.tsv");
+const PATHS: &str = include_str!("../data/paths.tsv");
 
 impl Table {
     /// The table that ships with the program.
@@ -152,16 +170,16 @@ impl Table {
     /// Never in a released program: the tests read the same tables.
     pub fn builtin() -> &'static Table {
         static TABLE: OnceLock<Table> = OnceLock::new();
-        TABLE.get_or_init(|| Table::parse(MAPS, BASES, TIMES).expect("the built-in tables are checked by the tests"))
+        TABLE.get_or_init(|| Table::parse(MAPS, BASES, TIMES, PATHS).expect("the built-in tables are checked by the tests"))
     }
 
-    /// Reads the three tables.
+    /// Reads the four tables.
     ///
     /// # Errors
     ///
     /// The first line that cannot be read, with the file and the reason.
-    pub fn parse(maps: &str, bases: &str, times: &str) -> Result<Table, Error> {
-        parse::tables(maps, bases, times)
+    pub fn parse(maps: &str, bases: &str, times: &str, paths: &str) -> Result<Table, Error> {
+        parse::tables(maps, bases, times, paths)
     }
 
     /// Every known map, in the order of the table.
@@ -183,6 +201,11 @@ impl Table {
     pub fn travel(&self, id: MapId, route: Route, from: u8, to: u8, unit: UnitType) -> Option<&Travel> {
         self.travels(id).find(|t| t.route == route && t.from == from && t.to == to && t.unit == unit)
     }
+
+    /// The way a worker goes from a main to another, when it was recorded.
+    pub fn path(&self, id: MapId, from: u8, to: u8, unit: UnitType) -> Option<&Path> {
+        self.paths.iter().find(|p| p.map == id && p.from == from && p.to == to && p.unit == unit)
+    }
 }
 
 #[cfg(test)]
@@ -191,7 +214,7 @@ mod tests {
 
     #[test]
     fn the_builtin_tables_are_read_and_consistent() {
-        let table = Table::parse(MAPS, BASES, TIMES).unwrap();
+        let table = Table::parse(MAPS, BASES, TIMES, PATHS).unwrap();
         assert_ne!(table.maps().len(), 0);
         for map in table.maps() {
             assert!(map.bases.len() >= 2, "{}: fewer than two bases", map.title);
@@ -210,6 +233,23 @@ mod tests {
         }
         let fingerprints: std::collections::HashSet<MapId> = table.maps().iter().map(|m| m.id).collect();
         assert_eq!(fingerprints.len(), table.maps().len(), "a map twice");
+    }
+
+    #[test]
+    fn paths_follow_their_trips() {
+        let table = Table::builtin();
+        assert_ne!(table.paths.len(), 0);
+        for path in &table.paths {
+            let trip = table.travel(path.map, Route::MainToMain, path.from, path.to, path.unit).unwrap();
+            let Outcome::Arrived { length, .. } = trip.outcome else { panic!("{trip:?} has a path and no time") };
+            let along: f64 = path.points.windows(2).map(|p| f64::from(u32::try_from(p[0].distance_squared(p[1])).unwrap()).sqrt()).sum();
+            // The points kept cut the corners a little.
+            let ratio = along / f64::from(length);
+            assert!((0.95..1.02).contains(&ratio), "{trip:?}: {ratio:.3}");
+            let map = table.map(path.map).unwrap();
+            let main = |number: u8| map.bases.iter().find(|b| b.number == number).unwrap().main;
+            assert!(path.points[0].is_within(main(path.from), 200) && path.points.last().unwrap().is_within(main(path.to), 200));
+        }
     }
 
     #[test]

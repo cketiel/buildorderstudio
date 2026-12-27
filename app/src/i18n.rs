@@ -925,6 +925,10 @@ pub(crate) struct Catalog {
     // Map section of a replay.
     /// Section heading of a replay's map.
     pub map_heading: &'static str,
+    /// Under the minimap: what its lines are.
+    pub map_ways: &'static str,
+    /// Under the minimap of a map whose ways are not recorded.
+    pub map_no_ways: &'static str,
     /// The replay's map is not in the table.
     pub map_unknown: &'static str,
     /// A clock position: one o'clock.
@@ -1507,6 +1511,8 @@ mod tests {
             ("cmd_study_add_replay", c.cmd_study_add_replay),
             ("study_add_replay_title", c.study_add_replay_title),
             ("map_heading", c.map_heading),
+            ("map_ways", c.map_ways),
+            ("map_no_ways", c.map_no_ways),
             ("map_unknown", c.map_unknown),
             ("map_clock_one", c.map_clock_one),
             ("map_clock", c.map_clock),

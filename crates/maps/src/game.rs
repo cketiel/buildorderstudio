@@ -7,6 +7,7 @@
 
 use crate::MapId;
 use crate::table::{Base, KnownMap, Route, Table, Travel};
+use replay::container::Sections;
 use replay::header::{Header, Race};
 use replay::ids::UnitType;
 use replay::position::Position;
@@ -104,9 +105,17 @@ impl<'t> Game<'t> {
     ///
     /// A [`replay::Error`] when the replay cannot be read.
     pub fn from_replay(data: &[u8], table: &'t Table) -> Result<Option<Game<'t>>, replay::Error> {
-        let sections = replay::container::read_sections(data)?;
+        Game::from_sections(&replay::container::read_sections(data)?, table)
+    }
+
+    /// The same, from a replay already unpacked.
+    ///
+    /// # Errors
+    ///
+    /// A [`replay::Error`] when the header cannot be read.
+    pub fn from_sections(sections: &Sections, table: &'t Table) -> Result<Option<Game<'t>>, replay::Error> {
         let Some(map) = table.map(MapId::of_chk(&sections.map)) else { return Ok(None) };
-        let header = replay::header::parse_header(&sections)?;
+        let header = replay::header::parse_header(sections)?;
         let scouting = replay::build_order::scouting(&header, &sections.commands);
         Ok(Some(Game::new(table, map, &header, &scouting)))
     }
@@ -168,6 +177,11 @@ impl<'t> Game<'t> {
     /// Frames for a unit to see a main from another, when measured.
     pub fn seen(&self, from: u8, to: u8, unit: UnitType) -> Option<u32> {
         self.travel(Route::MainToMain, from, to, unit)?.seen()
+    }
+
+    /// The way a worker goes from a main to another, when it was recorded.
+    pub fn path(&self, from: u8, to: u8, unit: UnitType) -> Option<&'t [Position]> {
+        self.table.path(self.map.id, from, to, unit).map(|p| p.points.as_slice())
     }
 
     /// The trips of every unit along a route, in the order of the table.

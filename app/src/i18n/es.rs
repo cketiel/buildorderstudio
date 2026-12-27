@@ -560,6 +560,8 @@ Los tiempos son estimados: un replay registra clics, no la partida. Los minerale
     cmd_study_add_replay: "Desde un &replay…",
     study_add_replay_title: "Añadir al estudio el build order de un replay",
     map_heading: "MAPA",
+    map_ways: "Línea continua: el camino entre las bases a las que fue el explorador. Línea discontinua: el camino directo hasta el rival.",
+    map_no_ways: "Las rutas de este mapa aún no están registradas.",
     map_unknown: "Sin datos medidos para este mapa.",
     map_clock_one: "la 1",
     map_clock: "las {0}",

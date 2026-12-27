@@ -259,12 +259,13 @@ impl App {
             }
             (Some(r), Some(d)) => {
                 let lines = || editor::map_lines(d.map.as_ref(), &d.bo);
-                let mut rects = editor::layout_replay(r, self.editor.scroll, lines());
+                let minimap = || Some(editor::Minimap::new(d.overview.clone()?, d.map.as_ref(), &d.bo));
+                let mut rects = editor::layout_replay(r, self.editor.scroll, lines(), minimap());
                 // Keep the scroll inside the content.
                 let max = (rects.content_h - (r.bottom - r.top)).max(0.0);
                 if self.editor.scroll > max {
                     self.editor.scroll = max;
-                    rects = editor::layout_replay(r, self.editor.scroll, lines());
+                    rects = editor::layout_replay(r, self.editor.scroll, lines(), minimap());
                 }
                 rects
             }

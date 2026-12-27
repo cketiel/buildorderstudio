@@ -18,6 +18,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   how long a worker takes to see each main and the fastest order to look for the enemy, when the replay's first
   scout left, where it went and when it saw the enemy main against going straight, how long an enemy scout takes
   to get into each main, and the attack times of a 1v1. The panel of a replay now scrolls.
+- A **minimap** in the Map section, for a replay on any map: the ground, the resources, the start locations and
+  each player's own, in its colour. On Fighting Spirit, KnockOut, Octagon and Radeon it also draws the way of each
+  player's first scout from base to base and, in a 1v1, the straight trip to the enemy (dashed). It needs no
+  StarCraft installation.
 - [docs/RUST-GUIDE.md](docs/RUST-GUIDE.md): the rules of architecture, naming, types, errors, documentation, tests
   and lints the code follows.
 

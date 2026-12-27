@@ -1,6 +1,6 @@
-//! Reading the three tab-separated tables.
+//! Reading the tab-separated tables.
 
-use super::{Base, KnownMap, Outcome, Route, Table, Travel, Waypoints};
+use super::{Base, KnownMap, Outcome, Path, Route, Table, Travel, Waypoints};
 use crate::MapId;
 use replay::ids::UnitType;
 use replay::position::Position;
@@ -25,7 +25,7 @@ const UNITS: [(&str, UnitType); 11] = [
 /// A line of a table that cannot be read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error {
-    /// The table: `maps`, `bases` or `times`.
+    /// The table: `maps`, `bases`, `times` or `paths`.
     pub table: &'static str,
     /// Its line, from 1.
     pub line: usize,
@@ -41,8 +41,8 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// Reads the three tables into one.
-pub(super) fn tables(maps: &str, bases: &str, times: &str) -> Result<Table, Error> {
+/// Reads the tables into one.
+pub(super) fn tables(maps: &str, bases: &str, times: &str, paths: &str) -> Result<Table, Error> {
     let mut known = Vec::new();
     for row in rows("maps", maps) {
         let mut fields = row.fields(5)?;
@@ -84,8 +84,7 @@ pub(super) fn tables(maps: &str, bases: &str, times: &str) -> Result<Table, Erro
         };
         let from = fields.parse("a base number")?;
         let to = fields.parse("a base number")?;
-        let unit_name = fields.text();
-        let unit = UNITS.iter().find(|u| u.0 == unit_name).map(|u| u.1).ok_or_else(|| row.error("a unit not measured"))?;
+        let unit = unit(&row, fields.text())?;
         let seen: Option<u32> = fields.optional("a number of frames")?;
         let arrived: Option<u32> = fields.optional("a number of frames")?;
         let length: Option<u32> = fields.optional("a length in pixels")?;
@@ -106,7 +105,36 @@ pub(super) fn tables(maps: &str, bases: &str, times: &str) -> Result<Table, Erro
         }
         travels.push(Travel { map, route, from, to, unit, via, outcome });
     }
-    Ok(Table { maps: known, travels })
+    let mut recorded = Vec::new();
+    for row in rows("paths", paths) {
+        let mut fields = row.fields(5)?;
+        let path = Path {
+            map: fields.parse("a fingerprint of 16 hexadecimal digits")?,
+            from: fields.parse("a base number")?,
+            to: fields.parse("a base number")?,
+            unit: unit(&row, fields.text())?,
+            points: fields.text().split(' ').map(point).collect::<Option<_>>().ok_or_else(|| row.error("points as `x,y`"))?,
+        };
+        if path.points.len() < 2 {
+            return Err(row.error("a path has at least two points"));
+        }
+        if !known.iter().any(|m| m.id == path.map) {
+            return Err(row.error("a map missing from maps.tsv"));
+        }
+        recorded.push(path);
+    }
+    Ok(Table { maps: known, travels, paths: recorded })
+}
+
+/// The unit with this name.
+fn unit(row: &Row<'_>, name: &str) -> Result<UnitType, Error> {
+    UNITS.iter().find(|u| u.0 == name).map(|u| u.1).ok_or_else(|| row.error("a unit not measured"))
+}
+
+/// A position written as `x,y`.
+fn point(text: &str) -> Option<Position> {
+    let (x, y) = text.split_once(',')?;
+    Some(Position { x: x.parse().ok()?, y: y.parse().ok()? })
 }
 
 /// A line of a table that is not a comment.
@@ -178,7 +206,7 @@ mod tests {
         let times = "0123456789abcdef\tmain-main\t1\t2\tProbe\t900\t950\t4500\t\tok\n\
                      0123456789abcdef\tmain-main\t2\t1\tDragoon\t\t\t\tcentre\tunreliable\n\
                      0123456789abcdef\tnat-nat\t1\t2\tSiege Tank\t\t\t\t\tunreached\n";
-        let table = Table::parse(MAP, BASES, times).unwrap();
+        let table = Table::parse(MAP, BASES, times, "").unwrap();
         let id = table.maps()[0].id;
         assert_eq!(table.maps()[0].bases.len(), 2);
         assert!(table.maps()[0].bases[1].natural_confirmed);
@@ -191,12 +219,15 @@ mod tests {
 
     #[test]
     fn says_which_line_is_wrong() {
-        let error = Table::parse(MAP, BASES, "# header\n0123456789abcdef\tmain-main\t1\t2\tCarrier\t\t1\t1\t\tok\n").unwrap_err();
+        let error = Table::parse(MAP, BASES, "# header\n0123456789abcdef\tmain-main\t1\t2\tCarrier\t\t1\t1\t\tok\n", "").unwrap_err();
         assert_eq!(error, Error { table: "times", line: 2, reason: "a unit not measured" });
-        let error = Table::parse(MAP, BASES, "0123456789abcdef\tmain-main\t1\t2\tProbe\t\t\t\t\tok\n").unwrap_err();
+        let error = Table::parse(MAP, BASES, "0123456789abcdef\tmain-main\t1\t2\tProbe\t\t\t\t\tok\n", "").unwrap_err();
         assert_eq!(error.line, 1);
-        let error = Table::parse(MAP, "fedcba9876543210\t1\t1\t1\t1\t1\t1\t\n", "").unwrap_err();
+        let error = Table::parse(MAP, "fedcba9876543210\t1\t1\t1\t1\t1\t1\t\n", "", "").unwrap_err();
         assert_eq!(error.reason, "a map missing from maps.tsv");
-        assert_eq!(Table::parse(MAP, BASES, "x\ty\n").unwrap_err().reason, "a wrong number of columns");
+        assert_eq!(Table::parse(MAP, BASES, "x\ty\n", "").unwrap_err().reason, "a wrong number of columns");
+        let error = Table::parse(MAP, BASES, "", "0123456789abcdef\t1\t2\tProbe\t10,20 30\n").unwrap_err();
+        assert_eq!(error, Error { table: "paths", line: 1, reason: "points as `x,y`" });
+        assert_eq!(Table::parse(MAP, BASES, "", "0123456789abcdef\t1\t2\tProbe\t10,20\n").unwrap_err().line, 1);
     }
 }

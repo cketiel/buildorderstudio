@@ -63,7 +63,7 @@ These are the rules the code keeps; they are hard to see by reading it, so they 
 - `buildorder` reads and writes text, never the disk: everything it does is tested without files.
 - `buildorder-store` is the only crate that walks folders of build orders.
 - `engine` and `sc-data` know nothing about the application.
-- `maps` simulates nothing: it reads the measured tables it ships with, and recognises a map by its terrain,
+- `maps` simulates nothing: it reads the measured tables it ships with, recognises a map by its terrain,
   never by its name. It only adds trips up (a scout going from base to base) and marks such times as
   approximate.
 - `support` knows nothing about StarCraft or Windows.
@@ -77,7 +77,7 @@ These are the rules the code keeps; they are hard to see by reading it, so they 
 
 | Crate | Used by | Used for | Why not our own code |
 | --- | --- | --- | --- |
-| [`miniz_oxide`](https://crates.io/crates/miniz_oxide) | `replay`, `support`, `app` | zlib and deflate (Remastered replays, zip entries, icon atlas) | A standard, well-tested format with nothing StarCraft-specific. |
+| [`miniz_oxide`](https://crates.io/crates/miniz_oxide) | `replay`, `support`, `maps`, `app` | zlib and deflate (Remastered replays, zip entries, icon atlas, tile colours) | A standard, well-tested format with nothing StarCraft-specific. |
 | [`explode`](https://crates.io/crates/explode) | `replay` | PKWARE DCL decompression (classic replays) | Same reason. |
 | [`windows`](https://crates.io/crates/windows), `windows-numerics` | `app` | Microsoft's official Rust bindings to Win32, Direct2D, DirectWrite and WinHTTP | They are declarations of the operating system's API, not functionality. |
 
@@ -190,13 +190,15 @@ specified in [docs/engine](engine/README.md).
 ## `crates/maps`: ladder maps
 
 The ladder maps the program knows, recognised by the fingerprint of their terrain, with their bases and the
-travel times measured on them beforehand ([MAPS.md](MAPS.md)). The data is three tab-separated tables in
-`data/`, embedded in the program and read once.
+travel times measured on them beforehand ([MAPS.md](MAPS.md)). The data is four tab-separated tables and
+the colours of the game's tiles in `data/`, embedded in the program and read once.
 
 | Module | Responsibility |
 | --- | --- |
+| `chk.rs` | Walking the sections of a `CHK`. |
+| `terrain.rs` | `Terrain`: any map from above, one colour a tile, with its resources and start locations. |
 | `fingerprint.rs` | `MapId`: the SHA-256 of a `CHK`'s `DIM `, `ERA `, `MTXM` and `UNIT` sections, first 16 hexadecimal digits. |
-| `table.rs` | `Table`: the known maps, their bases (clock position, main, natural) and the trips, with lookups by map, route, bases and unit. |
+| `table.rs` | `Table`: the known maps, their bases (clock position, main, natural), the trips and the ways of the workers, with lookups by map, route, bases and unit. |
 | `table/parse.rs` | Reading the tables, with the file, line and reason of the first error. |
 | `game.rs` | `Game`: a replay on its map. Each player's base and first scout, how two bases lie, the fastest order to look at every other base (by the average time until the enemy is known), and a scout's path against the straight trip. |
 
@@ -268,7 +270,7 @@ right, and a status bar.
 | `panels.rs` | The Study and Database panels: commands, clicks, keys, the search box, downloading the official database on a background thread, the suggestion form. |
 | `layout.rs`, `layout/` | Card positions in both orientations, computed once per change (replay, filters, zoom, size), never per frame (`build`). No drawing. |
 | `view.rs`, `view/` | Painting of the viewer, in its own coordinates: toolbar (`toolbar`), header (`header`), timeline (`timeline`), cards and tooltips (`cards`). |
-| `editor.rs`, `editor/` | The build order editor panel (Steps, Properties, Help): the text field drawn by the application (`field`), the database keys (`keys`), positions (`layout`), painting (`paint`) and the item palette. For a replay, the map section (`map_section`). |
+| `editor.rs`, `editor/` | The build order editor panel (Steps, Properties, Help): the text field drawn by the application (`field`), the database keys (`keys`), positions (`layout`), painting (`paint`) and the item palette. For a replay, the map section (`map_section`) and its minimap (`minimap`). |
 | `dialog.rs`, `dialog/` | Dialogs drawn in the middle of the window: saving a build order, the players of a new build order, how far to show (`layout`, `paint`). |
 | `print.rs` | The printable page of a build order or replay, opened in the browser. |
 | `theme.rs` | Colour palette. |

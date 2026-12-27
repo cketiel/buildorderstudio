@@ -9,6 +9,8 @@ description = "Ladder maps the program knows: how to recognise them and the trav
 publish = false
 
 [dependencies]
+# Unpacks the tile colours (already a replay dependency).
+miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
 replay = { path = "../replay" }
 support = { path = "../support" }
 

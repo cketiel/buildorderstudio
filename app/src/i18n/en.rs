@@ -560,6 +560,8 @@ Times are estimated: a replay records clicks, not the game. Minerals are worked 
     cmd_study_add_replay: "From a &replay…",
     study_add_replay_title: "Add a replay's build order to the study",
     map_heading: "MAP",
+    map_ways: "Solid line: the way between the bases the scout was sent to. Dashed line: the straight trip to the enemy.",
+    map_no_ways: "The ways on this map are not recorded yet.",
     map_unknown: "No times measured for this map.",
     map_clock_one: "1 o'clock",
     map_clock: "{0} o'clock",

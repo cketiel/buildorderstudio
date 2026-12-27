@@ -11,7 +11,7 @@ use buildorder::bo::{self, BoFile};
 use super::keys::DB_KEYS;
 use super::{
     CARD_H, CARD_ICON, CARD_LABEL_W, CELL, CELL_RESEARCH, Credit, Editor, Field, Group, HelpLine, HelpRow, Hit, InfoRow, LABEL_W, MapLine,
-    MapLineKind, Note, PAD, PaletteContext, ROW_H, Rects, SCROLL_W, STATUS_H, STEP_H, SUGGEST_H, StepCard, Tab, WARN_H, item_kind,
+    MapLineKind, Minimap, Note, PAD, PaletteContext, ROW_H, Rects, SCROLL_W, STATUS_H, STEP_H, SUGGEST_H, StepCard, Tab, WARN_H, item_kind,
 };
 
 /// Height of a line of the help preview.
@@ -54,7 +54,7 @@ pub(super) fn banner_h(text: &str) -> f32 {
 
 /// Lays out the panel of a replay tab: why it is not edited, the button that
 /// saves a player's build order as `.bo`, and the map section.
-pub(crate) fn layout_replay(panel: D2D_RECT_F, scroll: f32, map: Vec<MapLine>) -> Rects {
+pub(crate) fn layout_replay(panel: D2D_RECT_F, scroll: f32, map: Vec<MapLine>, mut minimap: Option<Minimap>) -> Rects {
     let t = s::tr();
     let mut r = Rects { panel, ..Default::default() };
     let (x0, x1) = (panel.left + PAD, panel.right - PAD);
@@ -64,22 +64,36 @@ pub(crate) fn layout_replay(panel: D2D_RECT_F, scroll: f32, map: Vec<MapLine>) -
     let h = banner_h(t.editor_replay_text) + 20.0;
     r.banner = Some(Note { text: t.editor_replay_text.to_owned(), color: ACCENT, rect: rect(x0, y, x1, y + h) });
     y += h + 18.0;
-    // About 5.8 pixels a character in the small font.
-    let per_line = ((x1 - x0) / 5.8).max(10.0) as usize;
     for line in map {
         if line.kind == MapLineKind::Heading {
             r.headings.push((line.text, y));
             y += 26.0;
+            if let Some(minimap) = minimap.take() {
+                let (width, height) = minimap.size(x1 - x0);
+                let left = x0 + (x1 - x0 - width) / 2.0;
+                let caption = minimap.caption;
+                r.minimap = Some((minimap, rect(left, y, left + width, y + height)));
+                y += height + 8.0;
+                if let Some(text) = caption {
+                    y = map_line(&mut r, MapLine::text(text), y, x0, x1) + 6.0;
+                }
+            }
             continue;
         }
-        let gap = if line.kind == MapLineKind::Subheading { 8.0 } else { 0.0 };
-        let lines = line.text.chars().count().div_ceil(per_line).max(1);
-        let h = lines as f32 * 16.0 + 4.0;
-        r.map.push((line, rect(x0, y + gap, x1, y + gap + h)));
-        y += gap + h;
+        y = map_line(&mut r, line, y, x0, x1);
     }
     finish_scroll(&mut r, y + 10.0, scroll);
     r
+}
+
+/// Places a line of the map section at `y`, wrapped; returns where the next one goes.
+fn map_line(r: &mut Rects, line: MapLine, y: f32, x0: f32, x1: f32) -> f32 {
+    // About 5.8 pixels a character in the small font.
+    let per_line = ((x1 - x0) / 5.8).max(10.0) as usize;
+    let top = y + if line.kind == MapLineKind::Subheading { 8.0 } else { 0.0 };
+    let bottom = top + line.text.chars().count().div_ceil(per_line).max(1) as f32 * 16.0 + 4.0;
+    r.map.push((line, rect(x0, top, x1, bottom)));
+    bottom
 }
 
 /// The players: one row each (colour swatch, name, race), and the button to

@@ -166,6 +166,13 @@ Rueda del ratón, flechas, `RePág`, `AvPág`, `Inicio` y `Fin`, o arrastrar la 
 
 ### El mapa
 
+El panel de la derecha de un replay muestra su **minimapa**, sea cual sea el mapa: el suelo, los minerales (azul)
+y los géiseres (verde), cada posición de salida (un anillo blanco) y dónde empezó cada jugador, en su color. En
+Fighting Spirit, KnockOut, Octagon y Radeon dibuja además los exploradores, en el color de su jugador: una línea
+continua para el camino entre las bases a las que fue el primer explorador, tal como lo andan las unidades del
+juego, y en un 1v1 una línea discontinua para el camino directo hasta el rival, si el explorador no lo hizo. El
+replay registra clics, así que los pasos exactos del explorador no se conocen.
+
 Si el replay se jugó en un mapa de ladder de la temporada ([MAPS.md](MAPS.md)), el panel de la derecha muestra,
 bajo **Mapa**, lo que dicen de la partida los tiempos de viaje medidos:
 

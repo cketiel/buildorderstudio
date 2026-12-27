@@ -105,6 +105,8 @@ enum BitmapKey {
     Mask(u32),
     /// The app's own icon.
     AppIcon,
+    /// A map from above.
+    Terrain(maps::MapId),
 }
 
 /// Direct3D device created on a worker thread at the very start of the

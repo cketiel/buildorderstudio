@@ -19,16 +19,19 @@
 //! | `keys` | The database keys of the format |
 //! | `layout` | Where everything of the panel goes |
 //! | `map_section` | The map section of a replay's panel |
+//! | `minimap` | The minimap of a replay's panel |
 //! | `paint` | Drawing the panel |
 
 mod field;
 mod keys;
 mod layout;
 mod map_section;
+mod minimap;
 mod paint;
 pub(crate) use keys::{DB_KEYS, key_choices, key_problem, key_separator, key_single};
 pub(crate) use layout::{help_blocks, layout, layout_locked, layout_replay};
 pub(crate) use map_section::lines as map_lines;
+pub(crate) use minimap::{Minimap, Overview};
 pub(crate) use paint::{Edited, paint};
 
 use replay::build_order::Item;
@@ -281,6 +284,8 @@ pub(crate) struct Rects {
     help_source: Option<(String, f32)>,
     /// The map section of a replay: its lines and where each goes.
     map: Vec<(MapLine, D2D_RECT_F)>,
+    /// The minimap of a replay and where it goes.
+    minimap: Option<(Minimap, D2D_RECT_F)>,
 }
 
 /// A read-only row of the panel.

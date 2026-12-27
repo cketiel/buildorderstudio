@@ -403,7 +403,8 @@ cargo test --workspace
 - [x] Maps, checkpoints, scouting, professional games and credits in the editor panel
 - [x] Travel times of the season's ladder maps: main to main, natural to natural and main to natural, by unit (`--map-times`, see [MAPS.md](docs/MAPS.md))
 - [x] Map section in the replay viewer: start positions, scouting order, the replay's scout against the straight trip, where the enemy scout comes from, attack times
-- [ ] Map analyzer drawn on the map: the minimap with the routes, the build order on a chosen map
+- [x] Minimap in the Map section, on any map: start positions and, on the maps whose ways are recorded, the scouts' ways
+- [ ] Map analyzer drawn on the map: the ways on every map of the season, the build order on a chosen map
 - [x] Editing the variation tree from the Edit menu: add, move the branch point, promote, delete
 - [x] Editing the steps of a variation in its own column
 - [x] Changing an id everywhere from the editor panel
@@ -446,7 +447,7 @@ crates are used, for tasks that have nothing to do with StarCraft:
 
 | Crate | Used for |
 | --- | --- |
-| [`miniz_oxide`](https://crates.io/crates/miniz_oxide) | zlib decompression (Remastered replays and the icon atlas) |
+| [`miniz_oxide`](https://crates.io/crates/miniz_oxide) | zlib decompression (Remastered replays, the icon atlas and the minimap's colours) |
 | [`explode`](https://crates.io/crates/explode) | PKWARE DCL decompression (classic replays) |
 | [`windows`](https://crates.io/crates/windows) | Microsoft's official bindings to the Windows API (Win32, Direct2D, DirectWrite) |
 

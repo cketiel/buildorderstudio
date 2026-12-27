@@ -338,6 +338,27 @@ impl Painter<'_> {
         }
     }
 
+    /// Draws a map from above, stretched to `r`.
+    pub(crate) fn terrain(&self, terrain: &maps::Terrain, r: D2D_RECT_F) {
+        let mut cache = self.s.sprites.borrow_mut();
+        let bitmap = cache.entry(BitmapKey::Terrain(terrain.id())).or_insert_with(|| {
+            let px: Vec<u8> = terrain.pixels().iter().flat_map(|&[red, green, blue]| [blue, green, red, 255]).collect();
+            let (width, height) = (u32::from(terrain.width()), u32::from(terrain.height()));
+            let props = D2D1_BITMAP_PROPERTIES1 {
+                pixelFormat: D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED },
+                dpiX: 96.0,
+                dpiY: 96.0,
+                ..Default::default()
+            };
+            // SAFETY: the device context is ours and alive; `px` holds `width` × `height` pixels of 4 bytes and outlives the call.
+            unsafe { self.s.target.CreateBitmap(D2D_SIZE_U { width, height }, Some(px.as_ptr().cast()), width * 4, &raw const props).ok() }
+        });
+        if let Some(b) = bitmap {
+            // SAFETY: the device context, brush and bitmaps are ours and alive; every pointer passed is to a local that outlives the call.
+            unsafe { self.s.target.DrawBitmap(&*b, Some(&raw const r), 1.0, D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC, None, None) };
+        }
+    }
+
     /// Draws the app's own icon (from the executable's resources) in `r`.
     pub(crate) fn app_icon(&self, r: D2D_RECT_F) {
         const SIZE: u32 = 64;

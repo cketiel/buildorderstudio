@@ -163,6 +163,13 @@ Mouse wheel, arrows, `Page Up`, `Page Down`, `Home` and `End`, or drag the scrol
 
 ### The map
 
+The panel at the right of a replay shows its **minimap**, on any map: the ground, the minerals (blue) and geysers
+(green), every start location (a white ring) and where each player started, in its colour. On Fighting Spirit,
+KnockOut, Octagon and Radeon it also draws the scouts, in their player's colour: a solid line for the way between
+the bases the first scout was sent to, as the game's units walk it, and in a 1v1 a dashed line for the straight
+trip to the enemy, when the scout did not make it. The replay records clicks, so the exact steps of the scout are
+not known.
+
 When the replay was played on a ladder map of the season ([MAPS.md](MAPS.md)), the panel at the right shows,
 under **Map**, what the measured travel times tell of the game:
 

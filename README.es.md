@@ -419,7 +419,8 @@ cargo test --workspace
 - [x] Mapas, controles, exploración, partidas profesionales y créditos en el panel del editor
 - [x] Tiempos de viaje en los mapas de ladder de la temporada: de main a main, de natural a natural y de main a natural, por unidad (`--map-times`, ver [MAPS.md](docs/MAPS.md))
 - [x] Sección Mapa en el visor de replays: posiciones de salida, orden de exploración, el explorador del replay frente al camino directo, de dónde viene el explorador rival, tiempos de ataque
-- [ ] Analizador dibujado sobre el mapa: el minimapa con las rutas, el build order sobre un mapa elegido
+- [x] Minimapa en la sección Mapa, en cualquier mapa: posiciones de salida y, en los mapas con rutas registradas, los caminos de los exploradores
+- [ ] Analizador dibujado sobre el mapa: las rutas en todos los mapas de la temporada, el build order sobre un mapa elegido
 - [x] Editar el árbol de variantes desde el menú Edición: añadir, mover el punto de salida, promover, borrar
 - [x] Editar los pasos de una variante en su propia columna
 - [x] Cambiar un id en todas partes desde el panel del editor
@@ -462,7 +463,7 @@ tres crates, para tareas que no tienen nada que ver con StarCraft:
 
 | Crate | Para qué |
 | --- | --- |
-| [`miniz_oxide`](https://crates.io/crates/miniz_oxide) | Descompresión zlib (replays de Remastered y atlas de iconos) |
+| [`miniz_oxide`](https://crates.io/crates/miniz_oxide) | Descompresión zlib (replays de Remastered, atlas de iconos y colores del minimapa) |
 | [`explode`](https://crates.io/crates/explode) | Descompresión PKWARE DCL (replays clásicos) |
 | [`windows`](https://crates.io/crates/windows) | Enlaces oficiales de Microsoft a la API de Windows (Win32, Direct2D, DirectWrite) |
 

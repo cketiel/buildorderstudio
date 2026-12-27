@@ -23,6 +23,7 @@ mod render;
 
 use std::cell::RefCell;
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use replay::build_order::BuildOrder;
@@ -38,7 +39,7 @@ use crate::platform::gfx::{Gfx, rect};
 use crate::services::library::Library;
 use crate::settings::{self, Panel, Settings};
 use crate::strings as s;
-use crate::ui::editor::{self, Editor};
+use crate::ui::editor::{self, Editor, Overview};
 use crate::ui::explorer::{Explorer, Kind};
 use crate::ui::layout::{self, Layout, Options};
 use crate::ui::menu::Menu;
@@ -144,6 +145,8 @@ pub(crate) struct Doc {
     pub redo: Vec<Snapshot>,
     /// A replay on a map of the table, with the times that matter to it.
     pub map: Option<maps::Game<'static>>,
+    /// The map of a replay, to draw it.
+    pub overview: Option<Rc<Overview>>,
 }
 
 impl Doc {
@@ -175,6 +178,7 @@ impl Doc {
             undo: Vec::new(),
             redo: Vec::new(),
             map: None,
+            overview: None,
         }
     }
 

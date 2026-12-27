@@ -4,6 +4,7 @@
 //! the order of the file, each with its name and length. A replay carries the same `CHK` as the map file,
 //! so both give the same fingerprint; a version of the map with other terrain gives another.
 
+use crate::chk::{Section, sections};
 use std::fmt;
 use std::str::FromStr;
 
@@ -21,16 +22,7 @@ impl MapId {
     /// The fingerprint of a map's `CHK` (from a map file or from a replay).
     pub fn of_chk(chk: &[u8]) -> MapId {
         let mut kept = Vec::new();
-        let mut rest = chk;
-        // FMT-CHK-001 and FMT-CHK-002: an 8-byte header, then the data, cut at the end of the file.
-        while let Some((name, after)) = rest.split_first_chunk::<4>()
-            && let Some((length, after)) = after.split_first_chunk::<4>()
-        {
-            rest = after;
-            // A negative length is an empty section.
-            let Ok(length) = usize::try_from(i32::from_le_bytes(*length)) else { continue };
-            let (data, after) = rest.split_at(length.min(rest.len()));
-            rest = after;
+        for Section { name, data } in sections(chk) {
             if SECTIONS.contains(&name) {
                 kept.extend_from_slice(name);
                 kept.extend_from_slice(&u32::try_from(data.len()).unwrap_or(u32::MAX).to_le_bytes());

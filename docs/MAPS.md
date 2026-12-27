@@ -94,13 +94,22 @@ Spirit, KnockOut, Odyssey:RE and Radeon, two of Attitude and one of Octagon. The
 
 ## The tables
 
-Three tab-separated files; lines starting with `#` are comments.
+Four tab-separated files; lines starting with `#` are comments.
 
 | File | Columns |
 | --- | --- |
 | `maps.tsv` | `id` (fingerprint), `title` (as the map names itself), `aka` (the name players use, when the title is in another script), `width`, `height` (tiles) |
 | `bases.tsv` | `map`, `base` (from 1), `clock` (1 to 12, the corners read as 1, 5, 7 and 11), `main_x`, `main_y`, `natural_x`, `natural_y` (pixels, town hall centres), `natural` (`confirmed` or empty) |
 | `times.tsv` | `map`, `route` (`main-main`, `nat-nat`, `main-nat`), `from`, `to` (base numbers), `unit`, `seen`, `arrived` (frames), `length` (pixels), `via` (empty, `naturals` or `centre`), `status` (`ok`, `unreliable`, `unreached`) |
+| `paths.tsv` | `map`, `from`, `to` (base numbers), `unit` (a worker), `points` (`x,y` in pixels, separated by spaces) |
+
+`paths.tsv` keeps the way of each worker's main to main trip, simplified to at most 6 pixels from the real one.
+It was recorded on 2026-12-27 by making the trips again: all 144 gave the times of `times.tsv` exactly. It has
+Fighting Spirit, KnockOut, Octagon and Radeon; the other maps are still to be recorded.
+
+The colours of the minimap are not map data: `tile_colors.bin` holds the average colour of every tile of the
+game's eight tilesets, generated from the installation by `cargo run --release -p sc-data --example tile_colors`.
+With it, the terrain a replay carries can be drawn on any map.
 
 When a new season comes, its maps are measured and their rows added; a map that leaves the ladder keeps its
 rows, since its replays still exist.

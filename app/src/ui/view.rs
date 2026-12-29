@@ -32,6 +32,7 @@ mod toolbar;
 pub(crate) use cards::{card_width, item_image, prewarm};
 use cards::{paint_cards, paint_tooltip};
 use header::paint_header;
+pub(crate) use timeline::paint_moment;
 use timeline::{
     paint_axis, paint_branches, paint_connectors, paint_drop, paint_durations, paint_heads, paint_leaves, paint_minute_lines,
     paint_moments, paint_preview, paint_time_marks,
@@ -113,6 +114,15 @@ pub(crate) fn pcolor(doc: &BuildOrder, i: usize) -> u32 {
     let base = |j: usize| player_color(doc.players[j].player.color);
     let same = (0..i).filter(|&j| base(j) == base(i)).count();
     if same == 0 { base(i) } else { ALT[(i + same) % ALT.len()] }
+}
+
+/// A player's colour a third of the way to white: the game's dark blue and brown are lost on dark ground.
+pub(crate) fn lighter(color: u32) -> u32 {
+    let channel = |shift: u32| {
+        let c = (color >> shift) & 0xff;
+        (c + (0xff - c) / 3) << shift
+    };
+    channel(16) | channel(8) | channel(0)
 }
 
 // --- Toolbar ------------------------------------------------------------------
@@ -226,6 +236,8 @@ pub(crate) struct ViewState<'a> {
     pub buttons: &'a [Button],
     /// Number of each item among those of its kind (see `layout::ordinals`).
     pub ordinals: &'a [Vec<u16>],
+    /// Number of each step (see `Options::numbers`).
+    pub numbers: &'a [Vec<u32>],
     /// Steps the view shows of each player.
     pub counts: &'a [u32],
     /// Folder of the open file.

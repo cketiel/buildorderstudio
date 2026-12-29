@@ -39,7 +39,9 @@ dependencies = [
  "buildorder-store",
  "maps",
  "miniz_oxide",
+ "players",
  "replay",
+ "sc-data",
  "support",
  "windows",
  "windows-numerics",
@@ -77,6 +79,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c"
 dependencies = [
  "adler2",
+]
+
+[[package]]
+name = "players"
+version = "0.4.0"
+dependencies = [
+ "replay",
+ "support",
 ]
 
 [[package]]

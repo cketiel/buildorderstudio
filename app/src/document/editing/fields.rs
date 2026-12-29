@@ -109,7 +109,12 @@ impl App {
         if field == Field::Place {
             self.edit_side(false, |f, sel| {
                 if let Some(st) = sel.and_then(|i| f.steps.get_mut(i)) {
-                    st.place = bo::Place::from_name(&text);
+                    let place = bo::Place::from_name(&text);
+                    // Elsewhere, the tile of the replay no longer holds.
+                    if st.place != place {
+                        st.tile = None;
+                    }
+                    st.place = place;
                 }
             });
             return true;
@@ -208,6 +213,7 @@ impl App {
                 self.editor.scroll = 0.0;
                 self.layout_editor();
             }
+            Hit::Minimap | Hit::OpenMap => self.show_map(h == Hit::OpenMap),
             Hit::EditHelp => self.edit_help(),
             Hit::MapList => {
                 self.editor.map.open = !self.editor.map.open;
@@ -215,7 +221,7 @@ impl App {
             }
             Hit::MapPick(i) => {
                 self.editor.map.pick_map(i);
-                self.layout_editor();
+                self.relayout();
             }
             Hit::OwnBase(base) | Hit::EnemyBase(base) => {
                 let view = self.bo_doc().and_then(|d| self.editor.map.view(d.file.as_ref()?));
@@ -226,7 +232,7 @@ impl App {
                         self.editor.map.pick_enemy(&view, base);
                     }
                 }
-                self.layout_editor();
+                self.relayout();
             }
             Hit::Suggest(i) => {
                 let choice = self.editor.focus.and_then(editor::field_choices).is_some();

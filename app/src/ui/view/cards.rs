@@ -17,21 +17,6 @@ use super::{FOOTER_H, Geo, HEADER_H, Hover, ViewState, centered, clock, pcolor};
 
 /// Visible cards.
 pub(super) fn paint_cards(p: &Painter, g: &Gfx, doc: &BuildOrder, v: &ViewState, geo: Geo, span: (f32, f32)) {
-    // Step numbers count the cards shown: with workers hidden there are
-    // fewer steps, and the numbers follow.
-    let mut numbers: Vec<Vec<(usize, usize)>> = vec![Vec::new(); doc.players.len()];
-    for c in &v.layout.cards {
-        if let Some(n) = numbers.get_mut(c.player) {
-            n.push((c.event, 0));
-        }
-    }
-    for n in &mut numbers {
-        n.sort_unstable();
-        n.dedup_by_key(|x| x.0);
-        for (k, x) in n.iter_mut().enumerate() {
-            x.1 = k + 1;
-        }
-    }
     for (i, c) in visible_cards(v.layout, span) {
         let pb = &doc.players[c.player];
         let e = &pb.events[c.event];
@@ -59,7 +44,7 @@ pub(super) fn paint_cards(p: &Painter, g: &Gfx, doc: &BuildOrder, v: &ViewState,
         // The step's number, small and plain, outside the card on the side
         // away from the axis (the variation numbers are coloured discs, the
         // counts sit on the icons).
-        if let Some(&(_, step)) = numbers.get(c.player).and_then(|n| n.binary_search_by_key(&c.event, |x| x.0).ok().map(|k| &n[k])) {
+        if let Some(&step) = v.numbers.get(c.player).and_then(|n| n.get(c.event)) {
             let text = format!("#{step}");
             let w = g.measure(&text, &g.fonts.badge) + 4.0;
             let bx = if c.mirrored { x - 6.0 - w } else { x + c.w + 6.0 };

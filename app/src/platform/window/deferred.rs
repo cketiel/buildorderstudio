@@ -15,6 +15,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use super::{dpi_scale, proposals, reviews};
 use crate::app::{Answer, Deferred, with_app};
 use crate::platform::dialogs::{self, FileType};
+use crate::services::players::Purpose;
 use crate::settings;
 use crate::strings as s;
 use crate::ui::menu::{self, Command, Menu};
@@ -56,6 +57,16 @@ fn carry_out(hwnd: HWND, request: Deferred) -> Option<Deferred> {
                 with_app(|app| app.pending_save = None);
             }
         },
+        Deferred::MapSaveDialog(folder, name) => {
+            if let Some(path) = dialogs::save_map(hwnd, &folder, &name) {
+                with_app(|app| app.download_map(path));
+            }
+        }
+        Deferred::ReplaySaveDialog(game, folder, name) => {
+            if let Some(path) = dialogs::save_replay(hwnd, &folder, &name) {
+                with_app(|app| app.fetch_game(*game, path, Purpose::Keep));
+            }
+        }
         Deferred::ConfirmClose(i) => {
             confirm_close(hwnd, i);
         }

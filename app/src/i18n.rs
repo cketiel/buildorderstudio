@@ -431,6 +431,8 @@ pub(crate) struct Catalog {
     /// {0} = step number, {1} = number of steps.
     pub editor_step: &'static str,
     pub editor_step_none: &'static str,
+    /// Editor: the selected step is one the filters hide, so it has no number.
+    pub editor_step_hidden: &'static str,
     pub editor_step_hint: &'static str,
     pub editor_time: &'static str,
     pub editor_frame: &'static str,
@@ -446,6 +448,60 @@ pub(crate) struct Catalog {
     /// Notice for a time that does not read.
     pub editor_bad_time: &'static str,
     pub editor_bad_frame: &'static str,
+    /// Palette: label of a speed.
+    pub fact_speed: &'static str,
+    /// Palette: a speed: pixels a frame, tiles a second.
+    pub fact_speed_value: &'static str,
+    /// Palette: label of a size.
+    pub fact_size: &'static str,
+    /// Palette: size of a unit: width, height, class.
+    pub fact_size_unit: &'static str,
+    /// Palette: size of a building: columns, rows.
+    pub fact_size_building: &'static str,
+    /// Palette: size class.
+    pub size_small: &'static str,
+    /// Palette: size class.
+    pub size_medium: &'static str,
+    /// Palette: size class.
+    pub size_large: &'static str,
+    /// Palette: a unit gets faster: before, after, gain.
+    pub fact_faster: &'static str,
+    /// Palette: damage: before, bonus, after.
+    pub fact_damage: &'static str,
+    /// Palette: damage with three levels: before, bonus, at the last.
+    pub fact_damage_levels: &'static str,
+    /// Palette: armour: before, bonus, after.
+    pub fact_armor: &'static str,
+    /// Palette: armour with three levels: before, bonus, at the last.
+    pub fact_armor_levels: &'static str,
+    /// Palette: the shield upgrade, for all units and buildings.
+    pub fact_all_shields: &'static str,
+    /// Palette: range: before, after.
+    pub fact_range: &'static str,
+    /// Palette: sight: before, after.
+    pub fact_sight: &'static str,
+    /// Palette: energy: before, after.
+    pub fact_energy: &'static str,
+    /// Palette: time between attacks: before, after.
+    pub fact_cooldown: &'static str,
+    /// Palette: Interceptors or Scarabs: before, after.
+    pub fact_capacity: &'static str,
+    /// Palette: it becomes a transport.
+    pub fact_transport: &'static str,
+    /// Palette: Siege Tank in siege mode.
+    pub fact_sieged: &'static str,
+    /// Palette: weapon against ground units, after the name.
+    pub fact_ground: &'static str,
+    /// Palette: weapon against air units, after the name.
+    pub fact_air: &'static str,
+    /// Palette: what a tech unlocks.
+    pub fact_attack: &'static str,
+    /// Palette: label of an attack without a unit of the list.
+    pub fact_attack_label: &'static str,
+    /// Palette: label of the energy of a tech.
+    pub fact_use: &'static str,
+    /// Palette: energy a tech takes.
+    pub fact_use_energy: &'static str,
     pub item_time: &'static str,
     pub anim_warp: &'static str,
     pub anim_construct: &'static str,
@@ -989,6 +1045,484 @@ pub(crate) struct Catalog {
     pub place_enemy_natural: &'static str,
     /// A place: the enemy's main base.
     pub place_enemy_main: &'static str,
+    /// Tabs: the half of a file that shows its map.
+    pub big_map_tab: &'static str,
+    /// Tabs: button that shows both halves of a file.
+    pub big_map_side_by_side: &'static str,
+    /// Editor panel: opens the big map.
+    pub big_map_open: &'static str,
+    /// Big map: shows the building chosen in the timeline.
+    pub big_map_to_timeline: &'static str,
+    /// Big map: shows the ways of the scouts.
+    pub big_map_scouting: &'static str,
+    /// Big map: shows the names of the buildings.
+    pub big_map_names: &'static str,
+    /// Big map: shows the lines between tiles.
+    pub big_map_grid: &'static str,
+    /// Big map: help of a button.
+    pub big_map_zoom_in: &'static str,
+    /// Big map: help of a button.
+    pub big_map_zoom_out: &'static str,
+    /// Big map: help of a button.
+    pub big_map_fit: &'static str,
+    /// Big map: help of a button.
+    pub big_map_play: &'static str,
+    /// Big map: help of a button.
+    pub big_map_pause: &'static str,
+    /// Big map: help of a button.
+    pub big_map_speed: &'static str,
+    /// Big map: no building is chosen.
+    pub big_map_choose: &'static str,
+    /// Big map, layer: the units.
+    pub big_map_units: &'static str,
+    /// Big map, details of a unit: its rally point.
+    pub big_map_rally: &'static str,
+    /// Big map, details of a unit without a rally point.
+    pub big_map_no_rally: &'static str,
+    /// Big map, notice: the places were in a replay that is not found.
+    pub big_map_no_replay: &'static str,
+    /// Status bar with only the map shown.
+    pub big_map_hint: &'static str,
+    /// Big map: heading of the list. {0} = time, {1} = how many.
+    pub big_map_built: &'static str,
+    /// Big map: {0} = when a building starts, {1} = when it is finished.
+    pub big_map_times: &'static str,
+    /// Big map: the building a player starts with.
+    pub big_map_start_building: &'static str,
+    /// Big map: {0} = when a building landed.
+    pub big_map_landed: &'static str,
+    /// Big map: {0}, {1} = the tile, {2}, {3} = columns and rows.
+    pub big_map_tile: &'static str,
+    /// Big map: only the place of a building is known.
+    pub big_map_approximate: &'static str,
+    /// Big map: the game does not record the tile of a building.
+    pub big_map_deduced: &'static str,
+    /// Big map: {0} = when a building stopped being there.
+    pub big_map_gone: &'static str,
+    /// Big map: {0} = buildings that cannot be drawn.
+    pub big_map_placeless: &'static str,
+    /// Big map: the game's graphics are missing.
+    pub big_map_no_game: &'static str,
+    /// Big map: the layer with the distances between bases.
+    pub big_map_distances: &'static str,
+    /// When a scout with no known way left.
+    pub big_map_scout_left: &'static str,
+    /// A scout that was not sent to another base, or whose way was not measured.
+    pub big_map_scout_no_way: &'static str,
+    /// When a scout leaves and arrives.
+    pub big_map_scout_times: &'static str,
+    /// Where a scout leaves and arrives, in pixels.
+    pub big_map_scout_way: &'static str,
+    /// The length of the way of a scout.
+    pub big_map_scout_length: &'static str,
+    /// Big map: a scout's trip; {0} = when it leaves, {1} = when it arrives, {2} = tiles.
+    pub big_map_scout_trip: &'static str,
+    /// The Maps space of the side bar.
+    pub panel_maps: &'static str,
+    /// Menu: shows the Maps space.
+    pub cmd_show_maps: &'static str,
+    /// Maps: the empty search box.
+    pub maps_search_hint: &'static str,
+    /// Maps: nothing is found.
+    pub maps_none: &'static str,
+    /// Maps: the filter of those on the ladder before.
+    pub maps_earlier: &'static str,
+    /// Maps: the filter of those never on the ladder.
+    pub maps_never: &'static str,
+    /// Maps: over the maps opened last.
+    pub maps_seen: &'static str,
+    /// Maps: {0} of {1}.
+    pub maps_count: &'static str,
+    /// Maps: before what the maps are sorted by.
+    pub maps_sort: &'static str,
+    /// Maps: sorts them by the ladder.
+    pub maps_by_ladder: &'static str,
+    /// Maps: sorts them by their names.
+    pub maps_by_name: &'static str,
+    /// Maps: sorts them by how near the mains are.
+    pub maps_by_near: &'static str,
+    /// Maps: shows them as pictures.
+    pub maps_gallery: &'static str,
+    /// Maps: shows them in a table.
+    pub maps_table: &'static str,
+    /// Maps: the maps on the ladder now; {0} = season, {1} = how many.
+    pub maps_group_season: &'static str,
+    /// Maps: maps that were on the ladder; {0} = how many.
+    pub maps_group_ladder: &'static str,
+    /// Maps: maps that were never on the ladder; {0} = how many.
+    pub maps_group_other: &'static str,
+    /// Maps: the author is not known.
+    pub maps_author_unknown: &'static str,
+    /// Maps: tiles between the two mains nearest each other.
+    pub maps_near: &'static str,
+    /// Maps: no trip over the ground was measured.
+    pub maps_unmeasured: &'static str,
+    /// Maps, table: the name.
+    pub maps_col_map: &'static str,
+    /// Maps, table: the seasons on the ladder.
+    pub maps_col_seasons: &'static str,
+    /// Maps, table: tiles between the two mains nearest each other.
+    pub maps_col_near: &'static str,
+    /// Maps: first and last seasons on the ladder.
+    pub maps_season_range: &'static str,
+    /// Status bar over the maps found.
+    pub maps_hint: &'static str,
+    /// Status bar while a map is open.
+    pub maps_sheet_hint: &'static str,
+    /// Open map: goes back to the maps found.
+    pub maps_back: &'static str,
+    /// Open map: how many players.
+    pub maps_player_count: &'static str,
+    /// Open map: its seasons on the ladder.
+    pub maps_on_ladder: &'static str,
+    /// Open map: it was never on the ladder.
+    pub maps_never_on_ladder: &'static str,
+    /// Open map: leaves it in a tab.
+    pub maps_open: &'static str,
+    /// Open map: help of the button that leaves it in a tab.
+    pub maps_open_tip: &'static str,
+    /// Open map: help of the button of the map before.
+    pub maps_previous: &'static str,
+    /// Open map: help of the button of the map after.
+    pub maps_next: &'static str,
+    /// Open map: the part with what is known of it.
+    pub maps_info: &'static str,
+    /// Open map: over its facts.
+    pub maps_facts: &'static str,
+    /// Open map: the name in its file, when players know it by another.
+    pub maps_original: &'static str,
+    /// Open map: which of those with the same name.
+    pub maps_variants: &'static str,
+    /// Open map: which of the maps with the same name; {0} = number, {1} = how many.
+    pub maps_variant: &'static str,
+    /// Open map: it has no seasons on the ladder.
+    pub maps_never_there: &'static str,
+    /// Open map: the two mains nearest each other.
+    pub maps_near_label: &'static str,
+    /// Open map: tiles between the two mains nearest each other.
+    pub maps_nearest: &'static str,
+    /// Open map: over the start locations and naturals.
+    pub maps_places: &'static str,
+    /// Open map: over its file.
+    pub maps_file: &'static str,
+    /// Open map: there is no file to download.
+    pub maps_no_file: &'static str,
+    /// Maps: the filter that shows every map.
+    pub maps_all: &'static str,
+    /// Map card: who made it.
+    pub maps_author: &'static str,
+    /// Map card: the author is not known.
+    pub maps_no_author: &'static str,
+    /// Map card: how many players.
+    pub maps_players: &'static str,
+    /// Map card: its size.
+    pub maps_size: &'static str,
+    /// Map card: width and height in tiles.
+    pub maps_size_tiles: &'static str,
+    /// Map card: its tileset.
+    pub maps_tileset: &'static str,
+    /// Map card: its time on the ladder.
+    pub maps_ladder: &'static str,
+    /// Map card: the only season it was on the ladder.
+    pub maps_season: &'static str,
+    /// Map card: heading of the description.
+    pub maps_description: &'static str,
+    /// Map card: there is no description.
+    pub maps_no_description: &'static str,
+    /// Map card: heading of the download, and title of its messages.
+    pub maps_download_title: &'static str,
+    /// Map card: downloads the file; {0} = its size.
+    pub maps_download: &'static str,
+    /// Map card: the file is on its way.
+    pub maps_downloading: &'static str,
+    /// Map card: copies the address of the file.
+    pub maps_copy_link: &'static str,
+    /// Notice after copying the address of a map.
+    pub maps_link_copied: &'static str,
+    /// Title of the dialog that saves a map.
+    pub maps_save_title: &'static str,
+    /// Notice after a download; {0} = its path.
+    pub maps_downloaded: &'static str,
+    /// A failed download; {0} = the reason.
+    pub maps_download_error: &'static str,
+    /// Why a download was not saved.
+    pub maps_wrong_file: &'static str,
+    /// The Players space of the side bar.
+    pub panel_players: &'static str,
+    /// Menu: shows the Players space.
+    pub cmd_show_players: &'static str,
+    /// Players: the empty search box.
+    pub players_search_hint: &'static str,
+    /// Players: the Korean ranking, and who is in it.
+    pub players_korean: &'static str,
+    /// Players: over the filter by region.
+    pub players_region: &'static str,
+    /// Players: over the filter by race.
+    pub players_race: &'static str,
+    /// Players: the filter that shows every race or server.
+    pub players_all: &'static str,
+    /// Players: the filter that shows every region.
+    pub players_world: &'static str,
+    /// Players: a country and a gateway.
+    pub players_korea: &'static str,
+    /// Players: a region and a gateway.
+    pub players_europe: &'static str,
+    /// Players: a region.
+    pub players_north_america: &'static str,
+    /// Players: a region.
+    pub players_south_america: &'static str,
+    /// Players: over those whose card was seen last.
+    pub players_seen: &'static str,
+    /// Players: the title of the Korean ranking.
+    pub players_korea_title: &'static str,
+    /// Players: the title of the ranking of the league.
+    pub players_bsl_title: &'static str,
+    /// Players: what the Korean ranking is by.
+    pub players_korea_about: &'static str,
+    /// Players: who is in the ranking of the league.
+    pub players_bsl_about: &'static str,
+    /// Players: how old a ranking is; {0} = the time.
+    pub players_updated: &'static str,
+    /// A length of time; {0} = minutes.
+    pub players_minutes: &'static str,
+    /// A length of time; {0} = hours.
+    pub players_hours: &'static str,
+    /// A length of time; {0} = days.
+    pub players_days: &'static str,
+    /// Players: downloads the rankings or reads the games again.
+    pub players_update: &'static str,
+    /// Players, a column: the player.
+    pub players_col_player: &'static str,
+    /// Players, a column: the name in Korean.
+    pub players_col_name: &'static str,
+    /// Players, a column: the country.
+    pub players_col_country: &'static str,
+    /// Players, a column: games played.
+    pub players_col_games: &'static str,
+    /// Players, a column: the share of games won.
+    pub players_col_wins: &'static str,
+    /// Players, a column: what the last match did to the rating.
+    pub players_col_change: &'static str,
+    /// Players, a column: games won and lost.
+    pub players_col_record: &'static str,
+    /// Players, a column: when a game was.
+    pub players_col_date: &'static str,
+    /// Players, a column: where a game was.
+    pub players_col_server: &'static str,
+    /// Players, a column: the map.
+    pub players_col_map: &'static str,
+    /// Players, a column: the races and the rival.
+    pub players_col_rival: &'static str,
+    /// Players, a column: how long a game was.
+    pub players_col_length: &'static str,
+    /// Players, a column: who won.
+    pub players_col_result: &'static str,
+    /// Players: an account that can be of someone else.
+    pub players_to_confirm: &'static str,
+    /// Players: how many accounts, when it is one.
+    pub players_account: &'static str,
+    /// Players: how many accounts; {0} = the number.
+    pub players_accounts: &'static str,
+    /// Players: under the Korean ranking.
+    pub players_past_note: &'static str,
+    /// Players: nobody goes with the search.
+    pub players_none: &'static str,
+    /// Players: there are no rankings on this PC yet.
+    pub players_empty: &'static str,
+    /// Players: the rankings are being downloaded.
+    pub players_loading: &'static str,
+    /// Players: the rankings could not be downloaded; {0} = why.
+    pub players_ranking_problem: &'static str,
+    /// Players: looks for the accounts with a nick; {0} = the nick.
+    pub players_find: &'static str,
+    /// Players: under the name of a nick looked for.
+    pub players_any_nick: &'static str,
+    /// Players: other names of a player; {0} = the names.
+    pub players_also: &'static str,
+    /// Players: goes back to the ranking.
+    pub players_back: &'static str,
+    /// Players, a figure: the rating in the league.
+    pub players_rating: &'static str,
+    /// Players, a figure: the highest rating.
+    pub players_peak: &'static str,
+    /// Players, a figure: games won and lost in the league.
+    pub players_record: &'static str,
+    /// Players, a figure: when they last played.
+    pub players_last_match: &'static str,
+    /// Players, a figure: the place on the 1v1 ladder.
+    pub players_place: &'static str,
+    /// Players: a place; {0} = the number.
+    pub players_place_number: &'static str,
+    /// Players, a figure: games won and lost this season.
+    pub players_season: &'static str,
+    /// Players, a figure: the share of games won.
+    pub players_wins: &'static str,
+    /// Players, a figure: games played in all.
+    pub players_played: &'static str,
+    /// Players: no account is known on a server.
+    pub players_no_account: &'static str,
+    /// Players: the account has no place on the ladder.
+    pub players_not_this_season: &'static str,
+    /// Players: the figures are of the season before.
+    pub players_past_season: &'static str,
+    /// Players: how an account is known.
+    pub players_deduced: &'static str,
+    /// Players: how an account is known.
+    pub players_same_name: &'static str,
+    /// Players: how an account is known.
+    pub players_unconfirmed: &'static str,
+    /// Players: over a button that looks for the name.
+    pub players_unknown: &'static str,
+    /// Players: over the games.
+    pub players_recent: &'static str,
+    /// Players: the filter that shows the games against every race.
+    pub players_any_race: &'static str,
+    /// Players: between two races.
+    pub players_versus: &'static str,
+    /// Players: the result of a game.
+    pub players_win: &'static str,
+    /// Players: the result of a game.
+    pub players_loss: &'static str,
+    /// Players: opens a replay.
+    pub players_open: &'static str,
+    /// Players: saves a replay.
+    pub players_keep: &'static str,
+    /// Players: a replay is being downloaded.
+    pub players_downloading: &'static str,
+    /// Players: the server has not the replay any more.
+    pub players_replay_gone: &'static str,
+    /// Players: the replay cannot be asked for now.
+    pub players_replay_closed: &'static str,
+    /// Players: the games are being read.
+    pub players_loading_games: &'static str,
+    /// Players: the filter that shows the games of both servers.
+    pub players_any_server: &'static str,
+    /// Players: those on the side of the player; {0} is their names.
+    pub players_with: &'static str,
+    /// Players: none of the games read goes with the filters, and there are more.
+    pub players_none_so_far: &'static str,
+    /// Players: goes on looking among older games.
+    pub players_older: &'static str,
+    /// Players: there are no games.
+    pub players_no_games: &'static str,
+    /// Players: the page before.
+    pub players_previous: &'static str,
+    /// Players: the page after.
+    pub players_next: &'static str,
+    /// Players: what a page shows; {0}, {1} = first and last, {2} = how many there are.
+    pub players_range: &'static str,
+    /// Players: asks again for what failed.
+    pub players_retry: &'static str,
+    /// Players: a server did not answer; {0} = which one, {1} = why.
+    pub players_server_problem: &'static str,
+    /// Players: the game is needed and is not open.
+    pub players_game_closed: &'static str,
+    /// Players: the game is open and does not answer.
+    pub players_game_silent: &'static str,
+    /// Players: a server was asked too much.
+    pub players_busy: &'static str,
+    /// Players: the server has not the replay any more.
+    pub players_no_replay: &'static str,
+    /// Players: a column, and the title of a message.
+    pub players_replay_title: &'static str,
+    /// Players: a replay could not be downloaded; {0} = why.
+    pub players_replay_problem: &'static str,
+    /// Title of the dialog that saves a replay.
+    pub players_save_title: &'static str,
+    /// Players: a replay was saved; {0} = where.
+    pub players_kept: &'static str,
+    /// Status bar over the ranking.
+    pub players_list_hint: &'static str,
+    /// Status bar over a card.
+    pub players_hint: &'static str,
+    /// A day of this year, as Windows writes dates.
+    pub date_picture: &'static str,
+    /// A day of another year, as Windows writes dates.
+    pub date_picture_year: &'static str,
+    /// Distances: a player's main base, in few letters.
+    pub ways_main: &'static str,
+    /// Distances: a player's natural expansion, in few letters.
+    pub ways_natural: &'static str,
+    /// Distances: over the place they are seen from.
+    pub ways_from: &'static str,
+    /// Distances: over the places they go to.
+    pub ways_to: &'static str,
+    /// Distances: button to go the other way.
+    pub ways_swap: &'static str,
+    /// Distances: help of the button to go the other way.
+    pub ways_swap_tip: &'static str,
+    /// Distances: {0} = tiles.
+    pub ways_tiles: &'static str,
+    /// Distances: head of the column with the lengths.
+    pub ways_tiles_column: &'static str,
+    /// Distances: head of the column with the times.
+    pub ways_time_column: &'static str,
+    /// Distances: box to have a speed upgrade; {0} = the upgrade.
+    pub ways_with: &'static str,
+    /// Distances: button to tell the times with everything.
+    pub ways_exact: &'static str,
+    /// Distances: help of that button.
+    pub ways_exact_tip: &'static str,
+    /// Distances: button to tell the times by the top speed alone.
+    pub ways_speed_only: &'static str,
+    /// Distances: help of that button.
+    pub ways_speed_only_tip: &'static str,
+    /// Distances: the unit chosen flies.
+    pub ways_flies: &'static str,
+    /// Distances: the unit chosen goes over the ground.
+    pub ways_walks: &'static str,
+    /// Distances: {0} = time, {1} = frames.
+    pub ways_time: &'static str,
+    /// Distances: {0} = pixels, {1} = tiles.
+    pub ways_length: &'static str,
+    /// Distances: {0} = time at the top speed, {1} = what the start and the turns add.
+    pub ways_parts: &'static str,
+    /// Distances: {0} = time with everything, when only the speed is shown.
+    pub ways_whole: &'static str,
+    /// Distances: {0} = point it leaves from, {1} = point it gets to.
+    pub ways_points: &'static str,
+    /// Distances: how the trip is known.
+    pub ways_measured: &'static str,
+    /// Distances: how the trip is known.
+    pub ways_reversed: &'static str,
+    /// Distances: how the trip is known.
+    pub ways_reckoned: &'static str,
+    /// Distances: how the trip is known.
+    pub ways_no_drawing: &'static str,
+    /// Distances: the map has no measured trips.
+    pub ways_no_map: &'static str,
+    /// Distances: in the place of the time of a trip with none.
+    pub ways_not_measured: &'static str,
+    /// Distances: a trip with no reliable time.
+    pub ways_unknown: &'static str,
+    /// Distances: the map has fewer than two start locations.
+    pub ways_no_starts: &'static str,
+    /// Open dialog: map files.
+    pub open_filter_maps: &'static str,
+    /// Status bar with a map file.
+    pub map_file_hint: &'static str,
+    /// Notice: a command that needs a game, on a map file.
+    pub map_file_only: &'static str,
+    /// {0} and {1} = width and height of a map, {2} = start locations.
+    pub map_file_summary: &'static str,
+    /// Details of a map file: its trips are measured.
+    pub map_file_measured: &'static str,
+    /// Details of a map file: its trips are not measured.
+    pub map_file_unmeasured: &'static str,
+    /// {0} = why a map file could not be read.
+    pub map_file_error: &'static str,
+    /// A map file could not be read.
+    pub map_file_not_a_map: &'static str,
+    /// A map file could not be read.
+    pub map_file_damaged: &'static str,
+    /// A map file could not be read.
+    pub map_file_compression: &'static str,
+    /// A map file could not be read.
+    pub map_file_size: &'static str,
+    /// Tabs: help of the half that shows the map.
+    pub tip_tab_map: &'static str,
+    /// Tabs: help of the button that shows both halves.
+    pub tip_side_by_side: &'static str,
     /// Map tab: label of the map chosen.
     pub plan_map: &'static str,
     /// Map tab: label of the player's start location.
@@ -1261,6 +1795,7 @@ mod tests {
             ("editor_notes", c.editor_notes),
             ("editor_step", c.editor_step),
             ("editor_step_none", c.editor_step_none),
+            ("editor_step_hidden", c.editor_step_hidden),
             ("editor_step_hint", c.editor_step_hint),
             ("editor_time", c.editor_time),
             ("editor_frame", c.editor_frame),
@@ -1274,6 +1809,33 @@ mod tests {
             ("group_research", c.group_research),
             ("editor_bad_time", c.editor_bad_time),
             ("editor_bad_frame", c.editor_bad_frame),
+            ("fact_speed", c.fact_speed),
+            ("fact_speed_value", c.fact_speed_value),
+            ("fact_size", c.fact_size),
+            ("fact_size_unit", c.fact_size_unit),
+            ("fact_size_building", c.fact_size_building),
+            ("size_small", c.size_small),
+            ("size_medium", c.size_medium),
+            ("size_large", c.size_large),
+            ("fact_faster", c.fact_faster),
+            ("fact_damage", c.fact_damage),
+            ("fact_damage_levels", c.fact_damage_levels),
+            ("fact_armor", c.fact_armor),
+            ("fact_armor_levels", c.fact_armor_levels),
+            ("fact_all_shields", c.fact_all_shields),
+            ("fact_range", c.fact_range),
+            ("fact_sight", c.fact_sight),
+            ("fact_energy", c.fact_energy),
+            ("fact_cooldown", c.fact_cooldown),
+            ("fact_capacity", c.fact_capacity),
+            ("fact_transport", c.fact_transport),
+            ("fact_sieged", c.fact_sieged),
+            ("fact_ground", c.fact_ground),
+            ("fact_air", c.fact_air),
+            ("fact_attack", c.fact_attack),
+            ("fact_attack_label", c.fact_attack_label),
+            ("fact_use", c.fact_use),
+            ("fact_use_energy", c.fact_use_energy),
             ("item_time", c.item_time),
             ("anim_warp", c.anim_warp),
             ("anim_construct", c.anim_construct),
@@ -1595,6 +2157,245 @@ mod tests {
             ("place_middle", c.place_middle),
             ("place_enemy_natural", c.place_enemy_natural),
             ("place_enemy_main", c.place_enemy_main),
+            ("big_map_tab", c.big_map_tab),
+            ("big_map_side_by_side", c.big_map_side_by_side),
+            ("big_map_open", c.big_map_open),
+            ("big_map_to_timeline", c.big_map_to_timeline),
+            ("big_map_scouting", c.big_map_scouting),
+            ("big_map_names", c.big_map_names),
+            ("big_map_grid", c.big_map_grid),
+            ("big_map_zoom_in", c.big_map_zoom_in),
+            ("big_map_zoom_out", c.big_map_zoom_out),
+            ("big_map_fit", c.big_map_fit),
+            ("big_map_play", c.big_map_play),
+            ("big_map_pause", c.big_map_pause),
+            ("big_map_speed", c.big_map_speed),
+            ("big_map_choose", c.big_map_choose),
+            ("big_map_units", c.big_map_units),
+            ("big_map_rally", c.big_map_rally),
+            ("big_map_no_rally", c.big_map_no_rally),
+            ("big_map_no_replay", c.big_map_no_replay),
+            ("big_map_hint", c.big_map_hint),
+            ("big_map_built", c.big_map_built),
+            ("big_map_times", c.big_map_times),
+            ("big_map_start_building", c.big_map_start_building),
+            ("big_map_landed", c.big_map_landed),
+            ("big_map_tile", c.big_map_tile),
+            ("big_map_approximate", c.big_map_approximate),
+            ("big_map_deduced", c.big_map_deduced),
+            ("big_map_gone", c.big_map_gone),
+            ("big_map_placeless", c.big_map_placeless),
+            ("big_map_no_game", c.big_map_no_game),
+            ("big_map_distances", c.big_map_distances),
+            ("big_map_scout_left", c.big_map_scout_left),
+            ("big_map_scout_no_way", c.big_map_scout_no_way),
+            ("big_map_scout_times", c.big_map_scout_times),
+            ("big_map_scout_way", c.big_map_scout_way),
+            ("big_map_scout_length", c.big_map_scout_length),
+            ("big_map_scout_trip", c.big_map_scout_trip),
+            ("panel_maps", c.panel_maps),
+            ("cmd_show_maps", c.cmd_show_maps),
+            ("maps_search_hint", c.maps_search_hint),
+            ("maps_all", c.maps_all),
+            ("maps_none", c.maps_none),
+            ("maps_earlier", c.maps_earlier),
+            ("maps_never", c.maps_never),
+            ("maps_seen", c.maps_seen),
+            ("maps_count", c.maps_count),
+            ("maps_sort", c.maps_sort),
+            ("maps_by_ladder", c.maps_by_ladder),
+            ("maps_by_name", c.maps_by_name),
+            ("maps_by_near", c.maps_by_near),
+            ("maps_gallery", c.maps_gallery),
+            ("maps_table", c.maps_table),
+            ("maps_group_season", c.maps_group_season),
+            ("maps_group_ladder", c.maps_group_ladder),
+            ("maps_group_other", c.maps_group_other),
+            ("maps_author_unknown", c.maps_author_unknown),
+            ("maps_near", c.maps_near),
+            ("maps_unmeasured", c.maps_unmeasured),
+            ("maps_col_map", c.maps_col_map),
+            ("maps_col_seasons", c.maps_col_seasons),
+            ("maps_col_near", c.maps_col_near),
+            ("maps_season_range", c.maps_season_range),
+            ("maps_hint", c.maps_hint),
+            ("maps_sheet_hint", c.maps_sheet_hint),
+            ("maps_back", c.maps_back),
+            ("maps_player_count", c.maps_player_count),
+            ("maps_on_ladder", c.maps_on_ladder),
+            ("maps_never_on_ladder", c.maps_never_on_ladder),
+            ("maps_open", c.maps_open),
+            ("maps_open_tip", c.maps_open_tip),
+            ("maps_previous", c.maps_previous),
+            ("maps_next", c.maps_next),
+            ("maps_info", c.maps_info),
+            ("maps_facts", c.maps_facts),
+            ("maps_original", c.maps_original),
+            ("maps_variants", c.maps_variants),
+            ("maps_variant", c.maps_variant),
+            ("maps_never_there", c.maps_never_there),
+            ("maps_near_label", c.maps_near_label),
+            ("maps_nearest", c.maps_nearest),
+            ("maps_places", c.maps_places),
+            ("maps_file", c.maps_file),
+            ("maps_no_file", c.maps_no_file),
+            ("maps_author", c.maps_author),
+            ("maps_no_author", c.maps_no_author),
+            ("maps_players", c.maps_players),
+            ("maps_size", c.maps_size),
+            ("maps_size_tiles", c.maps_size_tiles),
+            ("maps_tileset", c.maps_tileset),
+            ("maps_ladder", c.maps_ladder),
+            ("maps_season", c.maps_season),
+            ("maps_description", c.maps_description),
+            ("maps_no_description", c.maps_no_description),
+            ("maps_download_title", c.maps_download_title),
+            ("maps_download", c.maps_download),
+            ("maps_downloading", c.maps_downloading),
+            ("maps_copy_link", c.maps_copy_link),
+            ("maps_link_copied", c.maps_link_copied),
+            ("maps_save_title", c.maps_save_title),
+            ("maps_downloaded", c.maps_downloaded),
+            ("maps_download_error", c.maps_download_error),
+            ("maps_wrong_file", c.maps_wrong_file),
+            ("panel_players", c.panel_players),
+            ("cmd_show_players", c.cmd_show_players),
+            ("players_search_hint", c.players_search_hint),
+            ("players_korean", c.players_korean),
+            ("players_region", c.players_region),
+            ("players_race", c.players_race),
+            ("players_all", c.players_all),
+            ("players_world", c.players_world),
+            ("players_korea", c.players_korea),
+            ("players_europe", c.players_europe),
+            ("players_north_america", c.players_north_america),
+            ("players_south_america", c.players_south_america),
+            ("players_seen", c.players_seen),
+            ("players_korea_title", c.players_korea_title),
+            ("players_bsl_title", c.players_bsl_title),
+            ("players_korea_about", c.players_korea_about),
+            ("players_bsl_about", c.players_bsl_about),
+            ("players_updated", c.players_updated),
+            ("players_minutes", c.players_minutes),
+            ("players_hours", c.players_hours),
+            ("players_days", c.players_days),
+            ("players_update", c.players_update),
+            ("players_col_player", c.players_col_player),
+            ("players_col_name", c.players_col_name),
+            ("players_col_country", c.players_col_country),
+            ("players_col_games", c.players_col_games),
+            ("players_col_wins", c.players_col_wins),
+            ("players_col_change", c.players_col_change),
+            ("players_col_record", c.players_col_record),
+            ("players_col_date", c.players_col_date),
+            ("players_col_server", c.players_col_server),
+            ("players_col_map", c.players_col_map),
+            ("players_col_rival", c.players_col_rival),
+            ("players_col_length", c.players_col_length),
+            ("players_col_result", c.players_col_result),
+            ("players_to_confirm", c.players_to_confirm),
+            ("players_account", c.players_account),
+            ("players_accounts", c.players_accounts),
+            ("players_past_note", c.players_past_note),
+            ("players_none", c.players_none),
+            ("players_empty", c.players_empty),
+            ("players_loading", c.players_loading),
+            ("players_ranking_problem", c.players_ranking_problem),
+            ("players_find", c.players_find),
+            ("players_any_nick", c.players_any_nick),
+            ("players_also", c.players_also),
+            ("players_back", c.players_back),
+            ("players_rating", c.players_rating),
+            ("players_peak", c.players_peak),
+            ("players_record", c.players_record),
+            ("players_last_match", c.players_last_match),
+            ("players_place", c.players_place),
+            ("players_place_number", c.players_place_number),
+            ("players_season", c.players_season),
+            ("players_wins", c.players_wins),
+            ("players_played", c.players_played),
+            ("players_no_account", c.players_no_account),
+            ("players_not_this_season", c.players_not_this_season),
+            ("players_past_season", c.players_past_season),
+            ("players_deduced", c.players_deduced),
+            ("players_same_name", c.players_same_name),
+            ("players_unconfirmed", c.players_unconfirmed),
+            ("players_unknown", c.players_unknown),
+            ("players_recent", c.players_recent),
+            ("players_any_race", c.players_any_race),
+            ("players_versus", c.players_versus),
+            ("players_win", c.players_win),
+            ("players_loss", c.players_loss),
+            ("players_open", c.players_open),
+            ("players_keep", c.players_keep),
+            ("players_downloading", c.players_downloading),
+            ("players_replay_gone", c.players_replay_gone),
+            ("players_replay_closed", c.players_replay_closed),
+            ("players_loading_games", c.players_loading_games),
+            ("players_any_server", c.players_any_server),
+            ("players_with", c.players_with),
+            ("players_none_so_far", c.players_none_so_far),
+            ("players_older", c.players_older),
+            ("players_no_games", c.players_no_games),
+            ("players_previous", c.players_previous),
+            ("players_next", c.players_next),
+            ("players_range", c.players_range),
+            ("players_retry", c.players_retry),
+            ("players_server_problem", c.players_server_problem),
+            ("players_game_closed", c.players_game_closed),
+            ("players_game_silent", c.players_game_silent),
+            ("players_busy", c.players_busy),
+            ("players_no_replay", c.players_no_replay),
+            ("players_replay_title", c.players_replay_title),
+            ("players_replay_problem", c.players_replay_problem),
+            ("players_save_title", c.players_save_title),
+            ("players_kept", c.players_kept),
+            ("players_list_hint", c.players_list_hint),
+            ("players_hint", c.players_hint),
+            ("date_picture", c.date_picture),
+            ("date_picture_year", c.date_picture_year),
+            ("ways_main", c.ways_main),
+            ("ways_natural", c.ways_natural),
+            ("ways_from", c.ways_from),
+            ("ways_to", c.ways_to),
+            ("ways_swap", c.ways_swap),
+            ("ways_swap_tip", c.ways_swap_tip),
+            ("ways_tiles", c.ways_tiles),
+            ("ways_tiles_column", c.ways_tiles_column),
+            ("ways_time_column", c.ways_time_column),
+            ("ways_with", c.ways_with),
+            ("ways_exact", c.ways_exact),
+            ("ways_exact_tip", c.ways_exact_tip),
+            ("ways_speed_only", c.ways_speed_only),
+            ("ways_speed_only_tip", c.ways_speed_only_tip),
+            ("ways_flies", c.ways_flies),
+            ("ways_walks", c.ways_walks),
+            ("ways_time", c.ways_time),
+            ("ways_length", c.ways_length),
+            ("ways_parts", c.ways_parts),
+            ("ways_whole", c.ways_whole),
+            ("ways_points", c.ways_points),
+            ("ways_measured", c.ways_measured),
+            ("ways_reversed", c.ways_reversed),
+            ("ways_reckoned", c.ways_reckoned),
+            ("ways_no_drawing", c.ways_no_drawing),
+            ("ways_no_map", c.ways_no_map),
+            ("ways_not_measured", c.ways_not_measured),
+            ("ways_unknown", c.ways_unknown),
+            ("ways_no_starts", c.ways_no_starts),
+            ("open_filter_maps", c.open_filter_maps),
+            ("map_file_hint", c.map_file_hint),
+            ("map_file_only", c.map_file_only),
+            ("map_file_summary", c.map_file_summary),
+            ("map_file_measured", c.map_file_measured),
+            ("map_file_unmeasured", c.map_file_unmeasured),
+            ("map_file_error", c.map_file_error),
+            ("map_file_not_a_map", c.map_file_not_a_map),
+            ("map_file_damaged", c.map_file_damaged),
+            ("map_file_compression", c.map_file_compression),
+            ("map_file_size", c.map_file_size),
+            ("tip_tab_map", c.tip_tab_map),
+            ("tip_side_by_side", c.tip_side_by_side),
             ("plan_map", c.plan_map),
             ("plan_you", c.plan_you),
             ("plan_enemy", c.plan_enemy),

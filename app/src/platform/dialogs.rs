@@ -106,13 +106,14 @@ pub(crate) fn pick_folder(hwnd: HWND, start: &Path) -> Option<PathBuf> {
     show(&dialog, hwnd)
 }
 
-/// Asks for a replay or build order to open in the viewer.
+/// Asks for a replay, a build order or a map to open in the viewer.
 pub(crate) fn open_document(hwnd: HWND, start: &Path) -> Option<PathBuf> {
     let t = s::tr();
     let types = [
-        FileType { name: t.open_filter_known, pattern: "*.rep;*.bo" },
+        FileType { name: t.open_filter_known, pattern: "*.rep;*.bo;*.scx;*.scm" },
         FileType { name: t.open_filter_replays, pattern: "*.rep" },
         FileType { name: t.open_filter_bo, pattern: "*.bo" },
+        FileType { name: t.open_filter_maps, pattern: "*.scx;*.scm" },
         FileType { name: t.open_filter_all, pattern: "*.*" },
     ];
     open(hwnd, &Open { title: t.open_title, button: t.open_button, types: &types, start: existing(start) })
@@ -155,6 +156,20 @@ pub(crate) fn save_build_order(hwnd: HWND, folder: &Path, name: &str) -> Option<
     let t = s::tr();
     let types = [FileType { name: t.open_filter_bo, pattern: "*.bo" }];
     save(hwnd, &Save { title: t.save_title, types: &types, extension: buildorder::bo::EXTENSION, folder, name })
+}
+
+/// Asks where to save the file of a map, starting in `folder` with the file name `name`.
+pub(crate) fn save_map(hwnd: HWND, folder: &Path, name: &str) -> Option<PathBuf> {
+    let t = s::tr();
+    let types = [FileType { name: t.open_filter_maps, pattern: "*.scx;*.scm" }];
+    save(hwnd, &Save { title: t.maps_save_title, types: &types, extension: "scx", folder, name })
+}
+
+/// Asks where to save a replay, starting in `folder` with the file name `name`.
+pub(crate) fn save_replay(hwnd: HWND, folder: &Path, name: &str) -> Option<PathBuf> {
+    let t = s::tr();
+    let types = [FileType { name: t.open_filter_replays, pattern: "*.rep" }];
+    save(hwnd, &Save { title: t.players_save_title, types: &types, extension: "rep", folder, name })
 }
 
 fn open_dialog() -> Option<IFileDialog> {

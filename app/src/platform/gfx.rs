@@ -56,7 +56,13 @@ pub(crate) fn rect(left: f32, top: f32, right: f32, bottom: f32) -> D2D_RECT_F {
 /// Text formats used by the interface.
 pub(crate) struct Fonts {
     pub title: IDWriteTextFormat,
+    /// The name at the top of a card.
+    pub heading: IDWriteTextFormat,
+    /// A figure over its label, and the title of a part of a card.
+    pub figure: IDWriteTextFormat,
     pub body: IDWriteTextFormat,
+    pub body_right: IDWriteTextFormat,
+    pub body_center: IDWriteTextFormat,
     pub bold: IDWriteTextFormat,
     pub bold_right: IDWriteTextFormat,
     pub small: IDWriteTextFormat,
@@ -68,6 +74,7 @@ pub(crate) struct Fonts {
     pub badge: IDWriteTextFormat,
     /// Panel titles ("EXPLORER").
     pub section: IDWriteTextFormat,
+    pub section_right: IDWriteTextFormat,
     /// Interface icons (Segoe MDL2 Assets), at two sizes.
     pub icons: IDWriteTextFormat,
     pub icons_big: IDWriteTextFormat,
@@ -94,6 +101,39 @@ pub(crate) struct Surface {
     tinted: std::cell::RefCell<Vec<(u32, ID2D1Bitmap1)>>,
     /// Pictures made when first drawn.
     sprites: std::cell::RefCell<std::collections::HashMap<BitmapKey, Option<ID2D1Bitmap1>>>,
+    /// Pictures of the big map (see [`Painter::picture`]).
+    pictures: std::cell::RefCell<std::collections::HashMap<PictureKey, KeptPicture>>,
+    /// Number of the frame being drawn.
+    frame: std::cell::Cell<u64>,
+}
+
+/// Most bytes of [`Painter::picture`] kept once a frame does not use them.
+const PICTURES_KEPT: usize = 96 << 20;
+
+/// Names a picture of the big map.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum PictureKey {
+    /// A square of the ground: the map, the square's column and row, and how many times it is halved.
+    Ground { map: maps::MapId, column: usize, row: usize, level: usize },
+    /// A whole map seen from afar, halved `level` times.
+    Map { map: maps::MapId, level: usize },
+    /// A sprite of the game in a colour, halved `level` times.
+    Sprite { kind: UnitType, color: u32, level: usize },
+}
+
+/// Premultiplied BGRA pixels, row by row.
+pub(crate) struct Picture {
+    pub pixels: Vec<u8>,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// A picture already in Direct2D.
+struct KeptPicture {
+    bitmap: Option<ID2D1Bitmap1>,
+    bytes: usize,
+    /// Number of the last frame that drew it.
+    used: u64,
 }
 
 /// A picture kept after its first use, in the colour it was drawn with.
@@ -107,6 +147,25 @@ enum BitmapKey {
     AppIcon,
     /// A map from above.
     Terrain(maps::MapId),
+    /// The flag of a country.
+    Flag(players::country::Country),
+}
+
+impl Surface {
+    /// Ends a frame: when the pictures of the big map take too much, those it did not draw go away.
+    pub(crate) fn trim_pictures(&self) {
+        let now = self.frame.get();
+        let mut pictures = self.pictures.borrow_mut();
+        if pictures.values().map(|p| p.bytes).sum::<usize>() > PICTURES_KEPT {
+            pictures.retain(|_, p| p.used == now);
+        }
+        self.frame.set(now + 1);
+    }
+
+    /// Frees the pictures of the big map.
+    pub(crate) fn drop_pictures(&self) {
+        self.pictures.borrow_mut().clear();
+    }
 }
 
 /// Direct3D device created on a worker thread at the very start of the
@@ -233,7 +292,11 @@ fn make_fonts(dw: &IDWriteFactory) -> Result<Fonts> {
     let (normal, semi) = (DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_WEIGHT_SEMI_BOLD);
     Ok(Fonts {
         title: text_format(dw, w!("Segoe UI Variable Display"), 20.0, semi, lead)?,
+        heading: text_format(dw, w!("Segoe UI Variable Display"), 25.0, semi, lead)?,
+        figure: text_format(dw, ui, 17.0, semi, lead)?,
         body: text_format(dw, ui, 13.0, normal, lead)?,
+        body_right: text_format(dw, ui, 13.0, normal, trail)?,
+        body_center: text_format(dw, ui, 13.0, normal, center)?,
         bold: text_format(dw, ui, 13.0, semi, lead)?,
         bold_right: text_format(dw, ui, 13.0, semi, trail)?,
         small: text_format(dw, ui, 11.5, normal, lead)?,
@@ -243,6 +306,7 @@ fn make_fonts(dw: &IDWriteFactory) -> Result<Fonts> {
         mono_center: text_format(dw, mono, 11.0, normal, center)?,
         badge: text_format(dw, ui, 10.0, DWRITE_FONT_WEIGHT_BOLD, center)?,
         section: text_format(dw, ui, 11.0, semi, lead)?,
+        section_right: text_format(dw, ui, 11.0, semi, trail)?,
         icons: text_format(dw, icon_family(dw), 12.0, normal, center)?,
         icons_big: text_format(dw, icon_family(dw), 18.0, normal, center)?,
     })
@@ -400,6 +464,8 @@ impl Gfx {
                 scale: self.dpi / 96.0,
                 tinted: RefCell::default(),
                 sprites: RefCell::default(),
+                pictures: RefCell::default(),
+                frame: std::cell::Cell::default(),
             };
             surface.icons_scaled = scale_icons(&surface);
             bind_back_buffer(&surface)?;

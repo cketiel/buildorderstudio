@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use replay::header::Race;
 
 use crate::app::{Answer, App, Deferred, Doc, Focus};
-use crate::document::places;
+use crate::document::{places, scene};
 use crate::settings::{self, Panel};
 use crate::strings as s;
 use crate::ui::dialog::{By, ColorForm, Dest, Dialog, Form, Outcome, PlayerSpec, PlayersForm, RangeForm, SaveForm, What};
@@ -284,12 +284,14 @@ impl App {
             What::Player(i) if i < d.bo.players.len() => {
                 let mut file = BoFile::from_replay(&d.bo, i, &d.file_name);
                 places::fill(&mut file, &d.bo, i, d.map.as_ref());
+                keep_positions(&mut file, d, i, None);
                 file
             }
             What::Both if d.bo.players.len() == 2 => {
                 let mut file = BoFile::from_replay_both(&d.bo, 0, 1, &d.file_name);
                 places::fill(&mut file, &d.bo, 0, d.map.as_ref());
                 places::fill(file.opponent_mut(), &d.bo, 1, d.map.as_ref());
+                keep_positions(&mut file, d, 0, Some(1));
                 file
             }
             _ => return None,
@@ -427,6 +429,7 @@ impl App {
         self.commit_field();
         self.save_view_state();
         let ordinals = crate::ui::layout::ordinals(&bo);
+        self.close_cards();
         self.docs.push(Doc::new(Kind::BuildOrder, bo, Some(file), PathBuf::new(), file_name, String::new(), ordinals));
         self.active = self.docs.len() - 1;
         self.refresh_doc();
@@ -439,4 +442,12 @@ impl App {
 
 fn file_name(p: &Path) -> String {
     p.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned())
+}
+
+/// Keeps where everything went in a build order just read from a replay, and the ground of its map.
+pub(crate) fn keep_positions(file: &mut BoFile, d: &Doc, player: usize, opponent: Option<usize>) {
+    if let Some(overview) = d.overview.as_deref() {
+        scene::fill(file, &d.bo, overview, player, opponent);
+        scene::keep_ground(overview);
+    }
 }

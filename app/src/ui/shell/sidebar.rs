@@ -12,6 +12,7 @@ use crate::strings as s;
 use crate::ui::explorer::{self, Kind};
 use crate::ui::theme::{ACCENT, BG, BORDER, CARD, CARD_HOVER, DANGER, FAINT, FOLDER, MUTED, PANEL, PURPLE, SUCCESS, TEXT, WARNING};
 use crate::ui::view::centered;
+use crate::ui::{maps, players};
 
 use super::{
     DetailButton, Details, Hit, ICON_ADD_STUDY, ICON_BUILD_ORDER, ICON_CHANGE_FOLDER, ICON_CHEVRON_DOWN, ICON_CHEVRON_RIGHT, ICON_COLLAPSE,
@@ -42,6 +43,8 @@ pub(super) fn paint_sidebar(p: &Painter, g: &Gfx, st: &State, side: D2D_RECT_F) 
         Panel::Explorer => t.panel_explorer,
         Panel::Study => t.panel_study,
         Panel::Database => t.panel_database,
+        Panel::Maps => t.panel_maps,
+        Panel::Players => t.panel_players,
     };
     let buttons_left = r.side_buttons.iter().map(|(_, b)| b.left).fold(side.right, f32::min);
     p.text(
@@ -83,30 +86,44 @@ pub(super) fn paint_sidebar(p: &Painter, g: &Gfx, st: &State, side: D2D_RECT_F) 
         Panel::Database => {
             let head = side.top + SIDE_HEAD_H;
             p.text(st.db_summary, &f.small, rect(side.left + 14.0, head, side.right - 12.0, head + 22.0), rgba(FAINT, 1.0));
-            if let Some(sr) = r.search {
-                let on = st.search_focused || st.hover == Some(Hit::Search);
-                p.fill_round(sr, 5.0, rgba(BG, 1.0));
-                p.stroke_round(
-                    rect(sr.left + 0.5, sr.top + 0.5, sr.right - 0.5, sr.bottom - 0.5),
-                    5.0,
-                    rgba(if st.search_focused { ACCENT } else { BORDER }, if on { 1.0 } else { 0.8 }),
-                    1.0,
-                );
-                p.text(ICON_SEARCH, &f.icons, rect(sr.left + 6.0, sr.top, sr.left + 26.0, sr.bottom), rgba(FAINT, 1.0));
-                let inner = rect(sr.left + 30.0, sr.top, sr.right - 8.0, sr.bottom);
-                if st.search.is_empty() && !st.search_focused {
-                    p.text(t.db_search_hint, &f.small, inner, rgba(FAINT, 1.0));
-                } else {
-                    let caret = if st.search_focused { "|" } else { "" };
-                    p.text(&format!("{}{caret}", st.search), &f.body, inner, rgba(TEXT, 1.0));
-                }
-            }
+            paint_search(p, g, st, t.db_search_hint);
             paint_list(p, g, st);
+        }
+        Panel::Maps => {
+            paint_search(p, g, st, t.maps_search_hint);
+            maps::paint_side(p, g, st.maps);
+        }
+        Panel::Players => {
+            paint_search(p, g, st, t.players_search_hint);
+            players::paint_side(p, g, st.players);
         }
     }
 
     if let (Some(d), Some(details)) = (r.details, st.details) {
         paint_details(p, g, st, d, details);
+    }
+}
+
+/// The search box over a list.
+fn paint_search(p: &Painter, g: &Gfx, st: &State, hint: &str) {
+    let (f, r) = (&g.fonts, st.rects);
+    if let Some(sr) = r.search {
+        let on = st.search_focused || st.hover == Some(Hit::Search);
+        p.fill_round(sr, 5.0, rgba(BG, 1.0));
+        p.stroke_round(
+            rect(sr.left + 0.5, sr.top + 0.5, sr.right - 0.5, sr.bottom - 0.5),
+            5.0,
+            rgba(if st.search_focused { ACCENT } else { BORDER }, if on { 1.0 } else { 0.8 }),
+            1.0,
+        );
+        p.text(ICON_SEARCH, &f.icons, rect(sr.left + 6.0, sr.top, sr.left + 26.0, sr.bottom), rgba(FAINT, 1.0));
+        let inner = rect(sr.left + 30.0, sr.top, sr.right - 8.0, sr.bottom);
+        if st.search.is_empty() && !st.search_focused {
+            p.text(hint, &f.small, inner, rgba(FAINT, 1.0));
+        } else {
+            let caret = if st.search_focused { "|" } else { "" };
+            p.text(&format!("{}{caret}", st.search), &f.body, inner, rgba(TEXT, 1.0));
+        }
     }
 }
 
@@ -118,22 +135,7 @@ pub(crate) fn paint_wrapped(p: &Painter, g: &Gfx, text: &str, r: D2D_RECT_F) {
 /// Like [`paint_wrapped`], with its own format and colour. A `\n` starts a
 /// new line.
 pub(crate) fn paint_wrapped_in(p: &Painter, g: &Gfx, text: &str, r: D2D_RECT_F, format: &IDWriteTextFormat, color: u32) {
-    // Words are split into lines that fit the width.
-    let f = &g.fonts;
-    let mut lines: Vec<String> = Vec::new();
-    for paragraph in text.split('\n') {
-        let start = lines.len();
-        for word in paragraph.split(' ') {
-            let in_paragraph = lines.len() > start;
-            match lines.last_mut() {
-                Some(l) if in_paragraph && g.measure(&format!("{l} {word}"), &f.small) <= r.right - r.left => {
-                    l.push(' ');
-                    l.push_str(word);
-                }
-                _ => lines.push(word.to_owned()),
-            }
-        }
-    }
+    let lines = wrap(g, text, r.right - r.left, &g.fonts.small);
     for (i, l) in lines.iter().enumerate() {
         let y = r.top + i as f32 * 17.0;
         if y + 17.0 > r.bottom {
@@ -141,6 +143,25 @@ pub(crate) fn paint_wrapped_in(p: &Painter, g: &Gfx, text: &str, r: D2D_RECT_F, 
         }
         p.text(l, format, rect(r.left, y, r.right, y + 17.0), rgba(color, 1.0));
     }
+}
+
+/// Splits a text into lines that fit a width, between words. A `\n` starts a new line.
+pub(crate) fn wrap(g: &Gfx, text: &str, width: f32, format: &IDWriteTextFormat) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for paragraph in text.split('\n') {
+        let start = lines.len();
+        for word in paragraph.split(' ') {
+            let in_paragraph = lines.len() > start;
+            match lines.last_mut() {
+                Some(l) if in_paragraph && g.measure(&format!("{l} {word}"), format) <= width => {
+                    l.push(' ');
+                    l.push_str(word);
+                }
+                _ => lines.push(word.to_owned()),
+            }
+        }
+    }
+    lines
 }
 
 /// The folder tree.
@@ -273,6 +294,7 @@ pub(super) fn paint_details(p: &Painter, g: &Gfx, st: &State, d: D2D_RECT_F, det
         Details::Error { name, .. } => (name, Kind::of_file(Path::new(name)).unwrap_or(Kind::Replay)),
         Details::Folder { name, .. } => (name, Kind::Folder),
         Details::Study { name, .. } => (name, Kind::Study),
+        Details::Map { name, .. } => (name, Kind::Map),
         Details::Entry { name, .. } => (name, Kind::BuildOrder),
     };
     let (icon, color) = kind_icon(kind, false);
@@ -299,7 +321,7 @@ pub(super) fn paint_details(p: &Painter, g: &Gfx, st: &State, d: D2D_RECT_F, det
         Details::Folder { count, .. } => {
             p.text(&s::folder_count(*count), &f.small, rect(x0, line(1.0), x1, line(2.0)), rgba(MUTED, 1.0));
         }
-        Details::Study { lines, .. } | Details::Entry { lines, .. } => {
+        Details::Study { lines, .. } | Details::Entry { lines, .. } | Details::Map { lines, .. } => {
             can_open = true;
             for (i, l) in lines.iter().take(5).enumerate() {
                 p.text(

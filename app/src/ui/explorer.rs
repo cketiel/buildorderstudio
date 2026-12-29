@@ -25,6 +25,8 @@ pub(crate) enum Kind {
     BuildOrder,
     /// A study (`.bos`).
     Study,
+    /// A StarCraft map (`.scm`, `.scx`).
+    Map,
 }
 
 impl Kind {
@@ -35,6 +37,7 @@ impl Kind {
             "rep" => Some(Kind::Replay),
             "bo" => Some(Kind::BuildOrder),
             "bos" => Some(Kind::Study),
+            "scm" | "scx" => Some(Kind::Map),
             _ => None,
         }
     }

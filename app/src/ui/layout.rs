@@ -223,6 +223,27 @@ impl Options {
         out
     }
 
+    /// The number of each step: its place among those the view shows, from 1, one list per player with one value
+    /// per event. 0 is a step the filters hide: it takes no number. The viewer, the editor and the map say
+    /// these numbers, and the printed page has one line for each.
+    pub(crate) fn numbers(&self, doc: &BuildOrder) -> Vec<Vec<u32>> {
+        doc.players
+            .iter()
+            .map(|pb| {
+                let mut last = 0;
+                let cards = self.cards_of(&pb.events, data::worker(pb.player.race));
+                let number = |shown: u16| {
+                    if shown == 0 {
+                        return 0;
+                    }
+                    last += 1;
+                    last
+                };
+                cards.into_iter().map(number).collect()
+            })
+            .collect()
+    }
+
     /// How many steps of each player the view shows (hidden players too).
     pub(crate) fn counts(&self, doc: &BuildOrder) -> Vec<u32> {
         doc.players

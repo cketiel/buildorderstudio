@@ -144,7 +144,7 @@ impl App {
     pub(crate) fn study_add_replay(&mut self, path: &Path) {
         let folder = self.study_target.take();
         self.open(&path.to_string_lossy());
-        if self.doc().is_some_and(|d| d.file.is_none()) {
+        if self.doc().is_some_and(|d| d.kind == Kind::Replay) {
             self.open_save_dialog(folder);
         }
     }
@@ -297,22 +297,36 @@ impl App {
         }
     }
 
-    /// Typing in the Database panel's search box.
+    /// Typing in the search box of the Database, Maps and Players panels.
     pub(crate) fn search_char(&mut self, c: char) -> bool {
-        if !self.search_focused || self.settings.panel != Panel::Database {
-            return false;
-        }
+        let search = match self.settings.panel {
+            _ if !self.search_focused => return false,
+            Panel::Database => &mut self.library.search,
+            Panel::Maps => &mut self.maps.search,
+            Panel::Players => &mut self.players.search,
+            Panel::Explorer | Panel::Study => return false,
+        };
         match c {
             '\u{8}' => {
-                self.library.search.pop();
+                search.pop();
             }
             '\u{1b}' => {
-                self.library.search.clear();
+                search.clear();
                 self.search_focused = false;
             }
             '\r' | '\n' | '\t' => self.search_focused = false,
-            c if !c.is_control() => self.library.search.push(c),
+            c if !c.is_control() => search.push(c),
             _ => return true,
+        }
+        if self.settings.panel == Panel::Maps {
+            self.maps.search_changed();
+            self.relayout();
+            return true;
+        }
+        if self.settings.panel == Panel::Players {
+            self.players.restart(&self.settings.players_seen);
+            self.relayout();
+            return true;
         }
         self.library.selected = None;
         self.library.scroll = 0.0;

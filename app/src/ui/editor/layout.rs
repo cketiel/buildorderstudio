@@ -10,8 +10,9 @@ use buildorder::bo::{self, BoFile};
 
 use super::keys::DB_KEYS;
 use super::{
-    CARD_H, CARD_ICON, CARD_LABEL_W, CELL, CELL_RESEARCH, Credit, Editor, Field, Group, HelpLine, HelpRow, Hit, InfoRow, LABEL_W, MapLine,
-    MapLineKind, Minimap, Note, PAD, PaletteContext, ROW_H, Rects, SCROLL_W, STATUS_H, STEP_H, SUGGEST_H, StepCard, Tab, WARN_H, item_kind,
+    CARD_H, CARD_ICON, CARD_LABEL_W, CELL, CELL_RESEARCH, Credit, Editor, FACT_H, Field, Group, HelpLine, HelpRow, Hit, InfoRow, LABEL_W,
+    MapLine, MapLineKind, Minimap, Note, PAD, PaletteContext, ROW_H, Rects, SCROLL_W, STATUS_H, STEP_H, SUGGEST_H, StepCard, Tab, WARN_H,
+    facts, item_kind,
 };
 
 /// Height of a line of the help preview.
@@ -73,7 +74,9 @@ pub(crate) fn layout_replay(panel: D2D_RECT_F, scroll: f32, map: Vec<MapLine>, m
                 let left = x0 + (x1 - x0 - width) / 2.0;
                 let caption = minimap.caption;
                 r.minimap = Some((minimap, rect(left, y, left + width, y + height)));
+                r.hits.push((Hit::Minimap, rect(left, y, left + width, y + height)));
                 y += height + 8.0;
+                y = open_map_button(&mut r, y, x0, x1);
                 if let Some(text) = caption {
                     y = map_line(&mut r, MapLine::text(text), y, x0, x1) + 6.0;
                 }
@@ -84,6 +87,12 @@ pub(crate) fn layout_replay(panel: D2D_RECT_F, scroll: f32, map: Vec<MapLine>, m
     }
     finish_scroll(&mut r, y + 10.0, scroll);
     r
+}
+
+/// Places the button that opens the big map; returns where the next thing goes.
+pub(super) fn open_map_button(r: &mut Rects, y: f32, x0: f32, x1: f32) -> f32 {
+    r.hits.push((Hit::OpenMap, rect(x0, y, x1, y + 28.0)));
+    y + 38.0
 }
 
 /// Places a line of the map section at `y`, wrapped; returns where the next one goes.
@@ -285,7 +294,14 @@ pub(super) fn layout_steps(r: &mut Rects, sf: &BoFile, step: Option<usize>, warn
 
     y += 10.0;
     if let Some((i, st)) = step.and_then(|i| sf.steps.get(i).map(|st| (i, st))) {
-        r.headings.push((s::editor_step(i + 1, sf.steps.len()), y));
+        let total = ctx.numbers.iter().copied().max().unwrap_or(0);
+        r.headings.push((
+            match ctx.numbers.get(i) {
+                Some(&number) if number > 0 => s::editor_step(number, total),
+                _ => t.editor_step_hidden.to_owned(),
+            },
+            y,
+        ));
         y += 26.0;
         // The card: the big icon on the left, the name and the fields on the right.
         let card = rect(x0, y, x1, y + CARD_H);
@@ -325,7 +341,11 @@ pub(super) fn layout_steps(r: &mut Rects, sf: &BoFile, step: Option<usize>, warn
         let half = (x1 - x0 - 8.0) / 2.0;
         r.hits.push((Hit::Delete, rect(x0, y + 2.0, x0 + half, y + 30.0)));
         r.hits.push((Hit::Duplicate, rect(x0 + half + 8.0, y + 2.0, x1, y + 30.0)));
-        y += 40.0;
+        // In the room between the step and the palette.
+        if matches!(st.item, Item::Building(_)) {
+            r.hits.push((Hit::OpenMap, rect(x0, y + 36.0, x1, y + 62.0)));
+        }
+        y += 68.0;
     } else {
         r.headings.push((t.editor_step_none.to_owned(), y));
         y += 26.0;
@@ -354,8 +374,11 @@ pub(super) fn layout_steps(r: &mut Rects, sf: &BoFile, step: Option<usize>, warn
     }
     y += items.len().div_ceil(per_row) as f32 * cell + 6.0;
     // What the item pointed at needs, always in the same place.
-    r.status = Some(rect(x0, y, x1, y + STATUS_H));
-    y += STATUS_H + 8.0;
+    // As tall as the item with most to say, so nothing moves with the pointer.
+    let rows = items.iter().map(|&item| facts::of(item).len()).max().unwrap_or(0);
+    let height = STATUS_H + rows as f32 * FACT_H + 6.0;
+    r.status = Some(rect(x0, y, x1, y + height));
+    y += height + 8.0;
     r.hints.push((t.avail_legend, rect(x0, y, x1, y + 34.0)));
     y += 48.0;
     // Frames and seconds: every rule counts frames, the clock shows seconds.

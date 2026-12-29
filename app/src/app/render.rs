@@ -4,15 +4,19 @@ use std::time::Instant;
 
 use windows::Win32::Foundation::D2DERR_RECREATE_TARGET;
 use windows::Win32::Graphics::Dxgi::{DXGI_ERROR_DEVICE_REMOVED, DXGI_ERROR_DEVICE_RESET};
+use windows::Win32::UI::WindowsAndMessaging::IsIconic;
 
 use crate::platform::gfx;
+use crate::settings::Panel;
 use crate::strings as s;
 use crate::ui::editor;
 use crate::ui::explorer::Kind;
 use crate::ui::layout::ViewMode;
+use crate::ui::map_view::Face;
 use crate::ui::shell;
 use crate::ui::theme;
 use crate::ui::view;
+use crate::ui::{maps, players};
 
 use super::{App, Drag, Focus, SCROLL_SMOOTHING, WARMUP_FRAMES};
 
@@ -23,6 +27,17 @@ impl App {
         let mut right = Vec::new();
         if let Some(notice) = &self.notice {
             left += notice;
+        } else if self.card_shown() {
+            left += match self.players.main {
+                _ if self.maps.sheet().is_some() && !self.players_shown() => s::tr().maps_sheet_hint,
+                _ if !self.players_shown() => s::tr().maps_hint,
+                players::Main::Card => s::tr().players_hint,
+                _ => s::tr().players_list_hint,
+            };
+        } else if self.is_map_file() {
+            left += s::tr().map_file_hint;
+        } else if self.face() == Face::Map {
+            left += s::tr().big_map_hint;
         } else if let Some(doc) = self.doc() {
             left += &s::element_count(self.layout.cards.len());
             left += s::SEP;
@@ -38,7 +53,7 @@ impl App {
         } else {
             left += &self.explorer.root().display().to_string();
         }
-        if self.doc().is_some() {
+        if self.doc().is_some() && !self.card_shown() {
             if self.frames >= WARMUP_FRAMES {
                 right.push(s::draw_time(self.frame_ms));
             }
@@ -53,11 +68,18 @@ impl App {
     /// Draws one frame. `sync` = 1 waits for the monitor; 0 is for benchmarks.
     /// Returns `false` if nothing could be drawn.
     pub(crate) fn render(&mut self, sync: u32) -> bool {
+        // SAFETY: `self.hwnd` is our window.
+        if unsafe { IsIconic(self.hwnd) }.as_bool() {
+            return false;
+        }
         let (w, h) = self.logical_size();
         // Advance the scroll animation (exponential smoothing).
         let now = Instant::now();
-        let dt = (now - self.last_tick).as_secs_f32().min(0.05);
+        let elapsed = now - self.last_tick;
+        let dt = elapsed.as_secs_f32().min(0.05);
         self.last_tick = now;
+        let playing = self.play(elapsed);
+        self.layout_map();
         let animating = (self.scroll_target - self.scroll).abs() > 0.5;
         if animating {
             self.scroll += (self.scroll_target - self.scroll) * (1.0 - (-dt * SCROLL_SMOOTHING).exp());
@@ -85,6 +107,7 @@ impl App {
             options: &self.options,
             buttons: &self.buttons,
             counts: &self.counts,
+            numbers: &self.numbers,
             ordinals: doc.map_or(&[], |d| d.ordinals.as_slice()),
             location: doc.map_or("", |d| d.location.as_str()),
             heading: doc.and_then(|d| d.heading.as_deref()),
@@ -99,15 +122,32 @@ impl App {
             info: self.file_info(),
             branches: &branches,
         };
+        let maps_shown = maps::Shown {
+            space: &self.maps,
+            rects: &self.maps_rects,
+            hover: self.maps_hover.filter(|_| !matches!(self.drag, Some(Drag::MapsPan(_)))),
+            mouse: self.mouse,
+            focused: self.focus == Focus::Tree && !self.search_focused,
+            distances: self.distances,
+            art: &self.art,
+        };
+        let players_shown = players::Shown {
+            space: &self.players,
+            rects: &self.players_rects,
+            hover: self.players_hover,
+            focused: self.focus == Focus::Tree && !self.search_focused,
+        };
         let shell_state = shell::State {
             rects: &self.shell,
             explorer: &self.explorer,
             panel: self.settings.panel,
             hover: self.shell_hover,
+            maps: &maps_shown,
+            players: &players_shown,
             menu_open: self.menu_open,
             tree_focused: self.focus == Focus::Tree,
             tabs: &tabs,
-            active_tab: self.active,
+            active_tab: self.shown_tab(),
             details: self.details.as_ref(),
             recent: &self.settings.recent,
             replays_dir: self.explorer.root(),
@@ -120,7 +160,11 @@ impl App {
             list: &self.library.rows,
             list_scroll: self.library.scroll,
             list_selected: self.library.selected,
-            search: &self.library.search,
+            search: match self.settings.panel {
+                Panel::Maps => &self.maps.search,
+                Panel::Players => &self.players.search,
+                _ => &self.library.search,
+            },
             search_focused: self.search_focused,
             study_open: self.library.study.is_some(),
             db_summary: &db_summary,
@@ -131,13 +175,22 @@ impl App {
             surface.target.BeginDraw();
             surface.target.Clear(Some(&gfx::rgba(theme::BG, 1.0)));
             shell::clear_race_icons();
-            if doc.is_some() {
+            if doc.is_some() && self.face().has_timeline() && !self.card_shown() {
                 // The viewer draws in its own coordinates, clipped to its area.
                 painter.clip(viewer);
                 painter.translate(viewer.left, viewer.top);
                 view::paint(&painter, &self.gfx, &state, vw, vh);
+                if let Some(frame) = self.scene.is_some().then(|| self.map_frame()) {
+                    view::paint_moment(&painter, &self.layout, state.scroll, frame, (vw, vh));
+                }
                 painter.reset_transform();
                 painter.unclip();
+            }
+            self.paint_map(&painter);
+            if self.players_shown() {
+                players::paint_main(&painter, &self.gfx, &players_shown);
+            } else if self.card_shown() {
+                maps::paint_main(&painter, &self.gfx, &maps_shown);
             }
             shell::paint(&painter, &self.gfx, &shell_state, w, h);
             if self.shell.editor.is_some()
@@ -163,6 +216,7 @@ impl App {
             let r = surface.target.EndDraw(None, None);
             self.frame_ms = t.elapsed().as_secs_f64() * 1000.0;
             let r = r.and_then(|()| surface.present(sync));
+            surface.trim_pictures();
             let total = t.elapsed().as_secs_f64() * 1000.0;
             self.prof = [issued, self.frame_ms - issued, total - self.frame_ms];
             self.frames += 1;
@@ -176,7 +230,7 @@ impl App {
             self.invalidate();
             return false;
         }
-        if animating {
+        if animating || playing {
             self.invalidate();
         }
         true

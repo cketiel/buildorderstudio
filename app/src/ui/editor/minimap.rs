@@ -14,7 +14,7 @@ use windows::Win32::Graphics::Direct2D::Common::D2D_RECT_F;
 use crate::platform::gfx::{Painter, rect, rgba};
 use crate::strings as s;
 use crate::ui::theme::{BG, BORDER, SHADOW, WHITE};
-use crate::ui::view::pcolor;
+use crate::ui::view::{lighter, pcolor};
 
 /// Largest height of the picture, in pixels.
 const MAX_HEIGHT: f32 = 340.0;
@@ -60,6 +60,20 @@ impl Overview {
             })
             .collect();
         Some(Self { terrain: Rc::new(terrain), starts })
+    }
+
+    /// A map without a game on it.
+    pub(crate) fn of_map(terrain: Terrain) -> Self {
+        Self { terrain: Rc::new(terrain), starts: Vec::new() }
+    }
+
+    pub(crate) fn terrain(&self) -> Rc<Terrain> {
+        Rc::clone(&self.terrain)
+    }
+
+    /// Where the player of a slot of the header started, if it is known.
+    pub(crate) fn start_of(&self, slot_index: u8) -> Option<Position> {
+        self.starts.iter().find(|s| s.slot_index == slot_index).map(|s| s.position)
     }
 }
 
@@ -188,7 +202,7 @@ impl Minimap {
     }
 }
 
-/// The way of each player's first scout from base to base, and the straight trip to the enemy in a 1v1.
+/// The way of each player's scouts from base to base, and the straight trip to the enemy in a 1v1.
 fn scouting_ways(game: &Game<'_>, bo: &BuildOrder) -> Vec<Way> {
     let players: Vec<_> = (0..bo.players.len())
         .filter_map(|i| {
@@ -200,16 +214,18 @@ fn scouting_ways(game: &Game<'_>, bo: &BuildOrder) -> Vec<Way> {
     for (k, &(side, base, color)) in players.iter().enumerate() {
         let worker = data::worker(side.race);
         let enemy = if players.len() == 2 { players.get(1 - k).map(|e| e.1) } else { None };
-        let visits = side.scouts.first().map_or(&[][..], |s| s.visits.as_slice());
-        // What came after finding the enemy is no longer scouting.
-        let upto = visits.iter().position(|&v| Some(v) == enemy).map_or(visits.len(), |at| at + 1);
-        let mut at = base;
-        for &visit in &visits[..upto] {
-            if let Some(points) = game.path(at, visit, worker) {
-                out.push(Way { points: points.to_vec(), color, dashed: false });
+        for scout in &side.scouts {
+            // What came after finding the enemy is no longer scouting.
+            let upto = scout.visits.iter().position(|&v| Some(v) == enemy).map_or(scout.visits.len(), |at| at + 1);
+            let mut at = base;
+            for &visit in &scout.visits[..upto] {
+                if let Some(points) = game.path(at, visit, worker) {
+                    out.push(Way { points: points.to_vec(), color, dashed: false });
+                }
+                at = visit;
             }
-            at = visit;
         }
+        let visits = side.scouts.first().map_or(&[][..], |s| s.visits.as_slice());
         if let Some(enemy) = enemy
             && visits.first() != Some(&enemy)
             && let Some(points) = game.path(base, enemy, worker)
@@ -218,15 +234,6 @@ fn scouting_ways(game: &Game<'_>, bo: &BuildOrder) -> Vec<Way> {
         }
     }
     out
-}
-
-/// A player's colour a third of the way to white: the game's dark blue and brown are lost on dark ground.
-fn lighter(color: u32) -> u32 {
-    let channel = |shift: u32| {
-        let c = (color >> shift) & 0xff;
-        (c + (0xff - c) / 3) << shift
-    };
-    channel(16) | channel(8) | channel(0)
 }
 
 /// Whether the ways of the map were recorded.
@@ -325,9 +332,9 @@ mod tests {
 
     #[test]
     fn an_unknown_map_is_still_drawn() {
-        let Some(data) = corpus("scr121_1v1_pvz_polypoid.rep") else { return };
+        let Some(data) = corpus("legacy_ums_1v1_hunters_short.rep") else { return };
         let map = minimap(&data);
-        assert_eq!((map.starts.len(), map.ways.len(), map.caption), (2, 0, None));
+        assert_eq!((map.starts.len(), map.ways.len(), map.caption), (1, 0, None));
         let (width, height) = map.size(300.0);
         assert!(width <= 300.0 && height <= MAX_HEIGHT);
     }

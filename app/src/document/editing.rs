@@ -68,8 +68,7 @@ fn new_side_problem(before: &BoFile, after: &BoFile) -> Option<String> {
 
 /// Frames as seconds, one decimal ("8.4 s").
 pub(crate) fn secs(frames: u32) -> String {
-    let text = format!("{:.1} s", f64::from(frames) * 42.0 / 1000.0);
-    if crate::i18n::active().locale().starts_with("es") { text.replace('.', ",") } else { text }
+    format!("{} s", s::decimal(f64::from(frames) * 42.0 / 1000.0, 1))
 }
 
 /// What the game's rules say about one step of a player: it starts before
@@ -242,7 +241,7 @@ impl App {
         }
         self.editor_rects = match (self.shell.editor, self.docs.get(self.active)) {
             (Some(r), Some(d)) if d.file.is_some() && locked(d) => {
-                editor::layout_locked(r, &reference_id(d), &Self::palette_context(d, self.editor.group))
+                editor::layout_locked(r, &reference_id(d), &Self::palette_context(d, self.editor.group, &self.numbers))
             }
             (Some(r), Some(d)) if self.editor.tab == editor::Tab::Map && self.plan(d).is_some() => {
                 let mut rects = editor::layout_plan(r, &self.editor, self.plan(d).expect("checked"));
@@ -257,7 +256,7 @@ impl App {
             (Some(r), Some(d)) if d.file.is_some() => {
                 let f = d.file.as_ref().expect("checked");
                 let warnings = Self::step_warnings(d);
-                let ctx = Self::palette_context(d, self.editor.group);
+                let ctx = Self::palette_context(d, self.editor.group, &self.numbers);
                 let mut rects = editor::layout(r, f, &edited_side(d).expect("bo doc"), d.selected, &self.editor, &warnings, &ctx);
                 // Keep the scroll inside the content.
                 let max = (rects.content_h - (r.bottom - r.top)).max(0.0);
@@ -292,7 +291,7 @@ impl App {
 
     /// What the palette needs: the moment a new step would get, whether each
     /// item can be ordered then, the players and their colours.
-    fn palette_context(d: &Doc, group: editor::Group) -> editor::PaletteContext {
+    fn palette_context(d: &Doc, group: editor::Group, numbers: &[Vec<u32>]) -> editor::PaletteContext {
         let f = d.file.as_ref().expect("bo doc");
         let view = edited_side(d).unwrap_or(std::borrow::Cow::Borrowed(f));
         let sf: &BoFile = &view;
@@ -329,6 +328,7 @@ impl App {
                     .map(|k| format!("{} {}", bo::item_name(p.events[k].item, p.events[k].level), bo::clock(p.events[k].frame)))
                     .collect()
             }),
+            numbers: numbers.get(d.side).cloned().unwrap_or_default(),
             tint: crate::ui::view::pcolor(&d.bo, d.side.min(d.bo.players.len().saturating_sub(1))),
             worker: Some(replay::data::worker(race)),
         }
@@ -344,6 +344,7 @@ impl App {
         self.commit_field();
         self.save_view_state();
         let ordinals = layout::ordinals(&bo);
+        self.close_cards();
         self.docs.push(Doc::new(Kind::BuildOrder, bo, Some(file), PathBuf::new(), file_name, String::new(), ordinals));
         self.active = self.docs.len() - 1;
         self.refresh_doc();

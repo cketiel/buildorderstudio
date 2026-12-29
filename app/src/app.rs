@@ -14,14 +14,20 @@
 //! | `commands` | Commands of the menus, the toolbar and the shortcuts |
 //! | `files` | Opening, closing and saving documents; file details |
 //! | `input` | The mouse and the keyboard |
+//! | `map` | The big map of the active document |
+//! | `maps_space` | The Maps space: the gallery, the open map and the downloads |
+//! | `players_space` | The Players space: the rankings, the card and the replays |
 //! | `render` | Drawing a frame |
 
 mod commands;
 mod files;
 mod input;
+mod map;
+pub(crate) mod maps_space;
+pub(crate) mod players_space;
 mod render;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -34,15 +40,20 @@ use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, KillTimer, SetTimer};
 
 use crate::document::editing::Snapshot;
+use crate::document::scene;
 use crate::i18n::{self, Lang};
 use crate::platform::gfx::{Gfx, rect};
+use crate::services::game_art::GameArt;
 use crate::services::library::Library;
 use crate::settings::{self, Panel, Settings};
 use crate::strings as s;
 use crate::ui::editor::{self, Editor, Overview};
 use crate::ui::explorer::{Explorer, Kind};
 use crate::ui::layout::{self, Layout, Options};
+use crate::ui::map_view::{self, Layers, MapState, Scene};
+use crate::ui::maps::{self as ui_maps, MapsSpace};
 use crate::ui::menu::Menu;
+use crate::ui::players::{self as ui_players, PlayersSpace};
 use crate::ui::shell::{self, Details, Hit};
 use crate::ui::theme;
 use crate::ui::view::{self, Button, Hover};
@@ -93,6 +104,10 @@ pub(crate) enum Deferred {
     /// The system's Save dialog for the build order the Save dialog left
     /// waiting (`App::pending_save`): folder and file name suggested.
     SaveFileDialog(PathBuf, String),
+    /// Ask where to save the file of a map: folder and file name suggested.
+    MapSaveDialog(PathBuf, String),
+    /// Ask where to save the replay of a game of the card of a player: folder and file name suggested.
+    ReplaySaveDialog(Box<players::game::Game>, PathBuf, String),
     /// Ask where to save the open build order as a proposal file.
     ProposalExportDialog,
     /// Ask for a proposal file and the database copy it goes into.
@@ -147,6 +162,8 @@ pub(crate) struct Doc {
     pub map: Option<maps::Game<'static>>,
     /// The map of a replay, to draw it.
     pub overview: Option<Rc<Overview>>,
+    /// How its big map is being looked at.
+    pub map_state: MapState,
 }
 
 impl Doc {
@@ -179,6 +196,7 @@ impl Doc {
             redo: Vec::new(),
             map: None,
             overview: None,
+            map_state: MapState::default(),
         }
     }
 
@@ -205,6 +223,12 @@ pub(crate) enum Drag {
     TreeThumb(f32, f32),
     /// The editor panel's scroll bar thumb: initial pointer y and scroll offset.
     EditorThumb(f32, f32),
+    /// The thumb of the Maps space: initial pointer y and scroll offset.
+    MapsThumb(f32, f32),
+    /// The open map of the Maps space: the last pointer position.
+    MapsPan((f32, f32)),
+    /// The thumb of the Players space's list or card: initial pointer y and scroll offset.
+    PlayersThumb { from: (f32, f32) },
     /// The splitter: initial pointer x and side bar width.
     Splitter(f32, f32),
     /// The editor's splitter: initial pointer x and editor width.
@@ -212,7 +236,14 @@ pub(crate) enum Drag {
     /// A step of a build order (its event), from a pointer position along the
     /// timeline; it moves once the pointer has gone a few pixels.
     Step(usize, f32),
+    /// The big map: the last pointer position, and whether it went far enough to be a drag.
+    Pan { last: (f32, f32), moved: bool },
+    /// The moment, on the time bar of the big map.
+    Seek,
 }
+
+/// Size taken for a window that starts minimised, in logical pixels.
+const FIRST_SIZE: (f32, f32) = (1280.0, 800.0);
 
 #[expect(clippy::struct_excessive_bools, reason = "each flag is an independent part of the window's state")]
 pub(crate) struct App {
@@ -229,6 +260,8 @@ pub(crate) struct App {
     pub buttons: Vec<Button>,
     /// Steps the view shows of each player of the active document.
     pub counts: Vec<u32>,
+    /// Number of each step of the active document (see `Options::numbers`).
+    pub numbers: Vec<Vec<u32>>,
     /// Everything around the viewer.
     pub shell: shell::Rects,
     pub settings: Settings,
@@ -239,6 +272,8 @@ pub(crate) struct App {
     pub scroll: f32,
     /// Target of the scroll animation.
     pub scroll_target: f32,
+    /// The client area the last time it had a size, in logical pixels.
+    last_size: Cell<(f32, f32)>,
     /// Time of the last animation step.
     pub last_tick: Instant,
     /// What is under the pointer in the viewer.
@@ -289,6 +324,23 @@ pub(crate) struct App {
     pub pending_save: Option<BoFile>,
     /// Folder of the open study that "Add from a replay" files into.
     pub study_target: Option<String>,
+    /// What the big map shows of the active document, and where; `None` while it is not shown.
+    pub scene: Option<Scene>,
+    pub map_rects: map_view::Rects,
+    pub map_hover: Option<map_view::Hit>,
+    pub map_layers: Layers,
+    /// What the form of distances of the big map shows.
+    pub distances: map_view::DistanceChoice,
+    /// The graphics of the installed game.
+    pub art: GameArt,
+    /// The Maps space, and what is under the pointer in it.
+    pub maps: MapsSpace,
+    pub maps_rects: ui_maps::Rects,
+    pub maps_hover: Option<ui_maps::Hit>,
+    /// The Players space, and what is under the pointer in it.
+    pub players: PlayersSpace,
+    pub players_rects: ui_players::Rects,
+    pub players_hover: Option<ui_players::Hit>,
 }
 
 thread_local! {
@@ -323,7 +375,7 @@ impl App {
             library.close_study();
         }
         library.rebuild(settings.panel);
-        Self {
+        let mut app = Self {
             hwnd,
             gfx,
             docs: Vec::new(),
@@ -333,12 +385,14 @@ impl App {
             layout: Layout::empty(),
             buttons: Vec::new(),
             counts: Vec::new(),
+            numbers: Vec::new(),
             shell: shell::Rects::default(),
             settings,
             explorer,
             details: None,
             scroll: 0.0,
             scroll_target: 0.0,
+            last_size: Cell::new(FIRST_SIZE),
             last_tick: Instant::now(),
             hover: Hover::None,
             shell_hover: None,
@@ -367,7 +421,26 @@ impl App {
             dialog_hover: None,
             pending_save: None,
             study_target: None,
+            scene: None,
+            map_rects: map_view::Rects::default(),
+            map_hover: None,
+            map_layers: Layers::default(),
+            distances: map_view::DistanceChoice::default(),
+            art: GameArt::default(),
+            maps: MapsSpace::default(),
+            maps_rects: ui_maps::Rects::default(),
+            maps_hover: None,
+            players: PlayersSpace::default(),
+            players_rects: ui_players::Rects::default(),
+            players_hover: None,
+        };
+        if app.settings.panel == Panel::Maps {
+            app.open_maps();
         }
+        if app.settings.panel == Panel::Players {
+            app.open_players(true);
+        }
+        app
     }
 
     /// The active document.
@@ -405,6 +478,12 @@ impl App {
             self.library.selected = None;
             self.library.scroll = 0.0;
             self.search_focused = false;
+        }
+        if p == Panel::Maps {
+            self.open_maps();
+        }
+        if p == Panel::Players {
+            self.open_players(false);
         }
         self.relayout();
         self.rebuild_list();
@@ -474,7 +553,12 @@ impl App {
             let _ = GetClientRect(self.hwnd, &raw mut rc);
         }
         let s = self.scale();
-        ((rc.right - rc.left) as f32 / s, (rc.bottom - rc.top) as f32 / s)
+        let size = ((rc.right - rc.left) as f32 / s, (rc.bottom - rc.top) as f32 / s);
+        // Minimised, the window measures nothing: what changes meanwhile is laid out for when it is back.
+        if size.0 > 0.0 && size.1 > 0.0 {
+            self.last_size.set(size);
+        }
+        self.last_size.get()
     }
 
     /// Size of the viewer, in logical pixels.
@@ -490,12 +574,20 @@ impl App {
 
     /// The pointer is over the viewer of an open document.
     fn in_viewer(&self) -> bool {
-        self.doc().is_some() && contains(&self.shell.viewer, self.mouse.0, self.mouse.1)
+        self.doc().is_some() && !self.card_shown() && self.face().has_timeline() && contains(&self.shell.viewer, self.mouse.0, self.mouse.1)
+    }
+
+    /// The tab whose document is seen; none while a card is in its place.
+    pub(super) fn shown_tab(&self) -> usize {
+        if self.card_shown() { usize::MAX } else { self.active }
     }
 
     /// Tabs of the open documents, for the shell.
     fn tabs(&self) -> Vec<shell::Tab> {
-        self.docs.iter().map(|d| shell::Tab { title: d.tab_title(), kind: d.kind }).collect()
+        self.docs
+            .iter()
+            .map(|d| shell::Tab { title: d.tab_title(), kind: d.kind, has_map: scene::has_map(d), face: d.map_state.face })
+            .collect()
     }
 
     /// Recomputes the positions of everything after a change of document,
@@ -508,13 +600,19 @@ impl App {
             panel: self.settings.panel,
             details: self.details.is_some(),
             tabs: &tabs,
+            active_tab: self.shown_tab(),
+            card: self.card_shown(),
             recent: self.settings.recent.len(),
-            editor: self.editor_shown(),
+            editor: self.editor_shown() && !self.card_shown() && self.editor_beside_map(w),
             editor_w: self.settings.editor_w,
         };
         self.shell = shell::layout(&self.gfx, &input, w, h);
+        self.numbers = self.doc().map_or_else(Vec::new, |d| self.options.numbers(&d.bo));
+        self.rebuild_scene();
         self.layout_dialog();
         self.layout_editor();
+        self.layout_maps();
+        self.layout_players();
         let tree_h = self.shell.tree.bottom - self.shell.tree.top;
         self.explorer.clamp_scroll(tree_h);
         self.library.clamp_scroll(tree_h);
@@ -664,9 +762,24 @@ impl App {
             self.editor_hover = editor_hover;
             self.invalidate();
         }
+        let map_hover = if on_editor_splitter || editor_hover.is_some() { None } else { self.map_hit() };
+        if map_hover != self.map_hover {
+            self.map_hover = map_hover;
+            self.invalidate();
+        }
+        let maps_hover = self.maps_hit();
+        if maps_hover != self.maps_hover {
+            self.maps_hover = maps_hover;
+            self.invalidate();
+        }
+        let players_hover = self.players_hit();
+        if players_hover != self.players_hover {
+            self.players_hover = players_hover;
+            self.invalidate();
+        }
         let (hover, shell_hover) = if on_editor_splitter {
             (Hover::None, Some(Hit::EditorSplitter))
-        } else if editor_hover.is_some() {
+        } else if editor_hover.is_some() || map_hover.is_some() || maps_hover.is_some() || players_hover.is_some() {
             (Hover::None, None)
         } else if self.in_viewer() {
             let (w, h) = self.viewer_size();

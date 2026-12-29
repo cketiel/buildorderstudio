@@ -23,6 +23,7 @@ impl App {
             && d.selected != step
         {
             d.selected = step;
+            d.map_state.hall = None;
             self.layout_editor();
             self.invalidate();
         }
@@ -112,7 +113,7 @@ impl App {
     }
 
     /// Scrolls the viewer so the selected step's card is in sight.
-    pub(super) fn scroll_to_selected(&mut self) {
+    pub(crate) fn scroll_to_selected(&mut self) {
         let Some((side, sel)) = self.doc().and_then(|d| Some((d.side, d.selected?))) else { return };
         let Some(c) = self.layout.cards.iter().find(|c| c.player == side && c.event == sel) else { return };
         let (w, h) = self.viewer_size();
@@ -151,7 +152,7 @@ impl App {
     pub(super) fn palette_click(&mut self, item: Item) {
         use replay::tech::Availability;
         let Some(d) = self.bo_doc() else { return };
-        let ctx = Self::palette_context(d, self.editor.group);
+        let ctx = Self::palette_context(d, self.editor.group, &self.numbers);
         let Some(&(_, a)) = ctx.avail.iter().find(|(i, _)| *i == item) else { return self.add_step(item) };
         let name = s::item_label(item, 0);
         match a {

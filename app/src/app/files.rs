@@ -8,15 +8,22 @@ use windows::Win32::UI::WindowsAndMessaging::SetWindowTextW;
 use windows::core::HSTRING;
 
 use crate::document::places;
+use crate::document::saving::keep_positions;
+use crate::document::source::{self, Places};
 use crate::platform::launch;
 use crate::settings::{self, Panel};
 use crate::strings as s;
-use crate::ui::editor::Overview;
+use crate::ui::editor::{MapChoice, Overview, map_title};
 use crate::ui::explorer::Kind;
 use crate::ui::layout::{self, Options};
+use crate::ui::map_view::{Face, Layer};
 use crate::ui::shell::{self, Details};
 use crate::ui::view;
 use buildorder::bo::{self, BoFile};
+use maps::MapFile;
+use replay::build_order::BuildOrder;
+use replay::container::Format;
+use replay::header::Header;
 
 use super::{App, Doc, Focus, credit_line, explorer_roots, matchup_of};
 
@@ -26,6 +33,7 @@ impl App {
     pub(crate) fn open(&mut self, path: &str) {
         // Absolute, so the recent files list and the tabs work from anywhere.
         let path = std::path::absolute(path).unwrap_or_else(|_| PathBuf::from(path));
+        self.hide_card();
         if let Some(i) = self.docs.iter().position(|d| settings::same_path(&d.path, &path)) {
             self.activate(i);
             return;
@@ -40,8 +48,16 @@ impl App {
         let mut elapsed = 0.0;
         let result = std::fs::read(&path).map_err(|e| s::read_error(&e)).and_then(|bytes| {
             let t = Instant::now();
-            let r = if kind == Kind::BuildOrder {
-                read_bo(&bytes).map(|f| (f.to_build_order(), Some(f), None, None)).map_err(|e| s::bo_error(&e))
+            let r = if kind == Kind::Map {
+                read_map(&bytes, &file_name).map(|(bo, overview)| (bo, None, None, Some(Rc::new(overview)))).map_err(s::map_error)
+            } else if kind == Kind::BuildOrder {
+                read_bo(&bytes)
+                    .map(|mut f| {
+                        let places = Places { beside: path.parent(), recent: &self.settings.recent, replays: &self.settings.replays_dir() };
+                        source::restore_positions(&mut f, &places);
+                        (f.to_build_order(), Some(f), None, None)
+                    })
+                    .map_err(|e| s::bo_error(&e))
             } else {
                 // The map's times are a help: a replay that reads but whose map does not is still shown.
                 let sections = replay::container::read_sections(&bytes).ok();
@@ -65,6 +81,11 @@ impl App {
                 let mut doc = Doc::new(kind, bo, file, path.clone(), file_name, location, ordinals);
                 doc.map = map;
                 doc.overview = overview;
+                if kind == Kind::Map {
+                    // Its distances are what there is to see.
+                    doc.map_state.face = Face::Map;
+                    self.map_layers.show(Layer::Distances);
+                }
                 self.docs.push(doc);
                 self.active = self.docs.len() - 1;
                 // The build order the main line is played against comes from
@@ -104,6 +125,7 @@ impl App {
 
     /// Brings back the active tab's scroll and visible players.
     pub(crate) fn load_view_state(&mut self) {
+        self.close_cards();
         let (scroll, visible) = self.doc().map_or((0.0, [true; 8]), |d| (d.scroll, d.visible));
         self.scroll = scroll;
         self.scroll_target = scroll;
@@ -111,6 +133,10 @@ impl App {
         self.frames = 0;
         self.editor.end();
         self.editor.scroll = 0.0;
+        // The map chosen goes on to the next build order, unless that one has its own tiles.
+        if self.bo_doc().and_then(|d| d.file.as_ref()?.tile_map()).is_some() {
+            self.editor.map = MapChoice::default();
+        }
         self.set_title();
     }
 
@@ -183,6 +209,20 @@ impl App {
     pub(crate) fn file_details(path: &Path, kind: Kind, name: String) -> Option<Details> {
         Some(match kind {
             Kind::Folder => return None,
+            Kind::Map => match std::fs::read(path).map_err(|e| s::read_error(&e)).and_then(|b| MapFile::read(&b).map_err(s::map_error)) {
+                Ok(map) => {
+                    let known = maps::Table::builtin().map(map.terrain.id());
+                    Details::Map {
+                        name,
+                        lines: vec![
+                            known.map_or(map.title, map_title),
+                            s::map_summary(&map.terrain),
+                            if known.is_some() { s::tr().map_file_measured } else { s::tr().map_file_unmeasured }.to_owned(),
+                        ],
+                    }
+                }
+                Err(message) => Details::Error { name, message },
+            },
             Kind::Study => {
                 let is_zip = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("bosz"));
                 let lines = if is_zip {
@@ -274,6 +314,7 @@ impl App {
             None if player < d.bo.players.len() => {
                 let mut file = BoFile::from_replay(&d.bo, player, &d.file_name);
                 places::fill(&mut file, &d.bo, player, d.map.as_ref());
+                keep_positions(&mut file, d, player, None);
                 file
             }
             None => return,
@@ -310,7 +351,7 @@ impl App {
     pub(crate) fn print_doc(&mut self, o: &Options, variations: bool) {
         use crate::ui::print::{Row, Section};
         let Some(d) = self.docs.get(self.active) else { return };
-        let rows_of = |events: &[replay::build_order::Event], race: replay::header::Race, from: usize| -> Vec<Row> {
+        let rows_of = |events: &[replay::build_order::Event], race: replay::header::Race, from: usize, numbers: &[u32]| -> Vec<Row> {
             let worker = replay::data::worker(race);
             let cards = o.cards_of(events, worker);
             events
@@ -318,7 +359,8 @@ impl App {
                 .enumerate()
                 .skip(from)
                 .filter(|(i, e)| cards[*i] > 0 && o.shows(e, worker))
-                .map(|(_, e)| Row {
+                .map(|(i, e)| Row {
+                    number: numbers.get(i).copied().unwrap_or(0),
                     supply_x2: e.supply_x2,
                     cap_x2: e.supply_cap_x2,
                     item: e.item,
@@ -339,17 +381,17 @@ impl App {
             }
             own_chosen |= !p.reference;
             let title = if shown.players.len() > 1 || d.file.is_none() { p.player.name.clone() } else { s::tr().var_main.to_owned() };
-            let rows = rows_of(&p.events, p.player.race, 0);
+            let rows = rows_of(&p.events, p.player.race, 0, self.numbers.get(i).map_or(&[], Vec::as_slice));
             sections.push(Section { title, note: String::new(), rows });
         }
         // The main line's variations, when asked for and its own player is chosen.
         if let Some(f) = d.file.as_ref().filter(|_| variations && own_chosen && d.variation.is_none()) {
             for v in &f.variations {
                 let bo = f.to_build_order_with(Some(&v.id), &|_| None, s::tr().var_word);
-                let Some(p) = bo.players.iter().find(|p| !p.reference) else { continue };
+                let Some((p, numbers)) = bo.players.iter().zip(self.options.numbers(&bo)).find(|(p, _)| !p.reference) else { continue };
                 let from = f.shared_steps(&v.id);
                 let title = if v.name.is_empty() { v.id.clone() } else { format!("{} · {}", v.id, v.name) };
-                sections.push(Section { title, note: v.trigger.clone(), rows: rows_of(&p.events, p.player.race, from) });
+                sections.push(Section { title, note: v.trigger.clone(), rows: rows_of(&p.events, p.player.race, from, &numbers) });
             }
         }
         sections.retain(|s| !s.rows.is_empty());
@@ -372,6 +414,33 @@ impl App {
         }
         launch::open_url(&path.to_string_lossy());
     }
+}
+
+/// Reads a map file: its map, and a game without players to stand in the tab.
+fn read_map(bytes: &[u8], file_name: &str) -> Result<(BuildOrder, Overview), maps::map_file::Error> {
+    let map = MapFile::read(bytes)?;
+    let stem = Path::new(file_name).file_stem().map_or(String::new(), |s| s.to_string_lossy().into_owned());
+    let name = if map.title.is_empty() { stem } else { map.title };
+    Ok((empty_game(&map.terrain, name), Overview::of_map(map.terrain)))
+}
+
+/// A game without players on a map, to stand in the tab of the map alone.
+pub(super) fn empty_game(terrain: &maps::Terrain, map_name: String) -> BuildOrder {
+    let header = Header {
+        engine: 1,
+        frames: 0,
+        start_time: 0,
+        title: String::new(),
+        map_width: terrain.width(),
+        map_height: terrain.height(),
+        speed: 6,
+        game_type: 0,
+        sub_type: 0,
+        host: String::new(),
+        map_name,
+        players: Vec::new(),
+    };
+    BuildOrder { format: Format::Scr121, header, players: Vec::new(), skipped_blocks: 0, truncated: false }
 }
 
 /// Reads a `.bo` file from its bytes.

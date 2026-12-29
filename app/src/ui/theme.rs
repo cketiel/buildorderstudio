@@ -36,6 +36,12 @@ pub(crate) const DANGER: u32 = 0xf85149;
 pub(crate) const WARNING: u32 = 0xd29922;
 /// Something that is right (a build order that follows the rules).
 pub(crate) const SUCCESS: u32 = 0x3fb950;
+/// A filter that is chosen.
+pub(crate) const CHOSEN: u32 = 0x1f3a5f;
+/// The main button of a row of a table.
+pub(crate) const BUTTON: u32 = 0x1f5fb0;
+/// Between the rows of a table.
+pub(crate) const ROW_LINE: u32 = 0x1c232d;
 /// Studies and research.
 pub(crate) const PURPLE: u32 = 0xbc8cff;
 /// Text on a coloured badge.
@@ -46,6 +52,18 @@ pub(crate) const BRANCH_COLORS: [u32; 4] = [0x7f77dd, 0x1d9e75, 0xd85a30, 0xd453
 pub(crate) const RESEARCH_YELLOW: u32 = 0xfcfc38;
 /// Shadows.
 pub(crate) const SHADOW: u32 = 0x000000;
+/// Around the big map.
+pub(crate) const MAP_VOID: u32 = 0x06080b;
+/// Resources of the map, without the game's graphics.
+pub(crate) const MAP_MINERALS: u32 = 0x5ac8ff;
+pub(crate) const MAP_GAS: u32 = 0x3ce678;
+
+/// Protoss, Terran and Zerg, in the Players space.
+pub(crate) const RACE_COLORS: [u32; 3] = [0xe8c268, 0x6cb6ff, 0xc39bff];
+
+/// What flies, and what walks, on the big map.
+pub(crate) const AIR: u32 = 0x4fd8e8;
+pub(crate) const GROUND: u32 = 0xe3a04a;
 
 /// Accent colour of a card, by category.
 pub(crate) fn card_color(item: Item, cat: Category) -> u32 {

@@ -3,12 +3,14 @@
 //! The build order names places and moments; the table of travel times turns them into positions, ways and
 //! arrival times.
 
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use maps::{Base, Game, KnownMap, MapId, Route, Table, Terrain, Travel};
 use replay::build_order::{Item, PlayerBuild, Status};
 use replay::data;
 use replay::ids::UnitType;
+use replay::position::Position;
 use windows::Win32::Graphics::Direct2D::Common::D2D_RECT_F;
 
 use crate::document::places;
@@ -18,7 +20,7 @@ use crate::strings as s;
 use crate::ui::theme::DANGER;
 use buildorder::bo::{self, BoFile, Place};
 
-use super::layout::{finish_scroll, layout_tabs, map_line};
+use super::layout::{finish_scroll, layout_tabs, map_line, open_map_button};
 use super::map_section::{clock, map_title, relation_text};
 use super::minimap::{BuildingGroup, Marker, Minimap, Way, has_ways};
 use super::{Editor, Hit, MapLine, MapLineKind, PAD, Rects};
@@ -61,29 +63,45 @@ impl MapChoice {
         (self.own, self.enemy) = (Some(own), Some(base));
     }
 
-    /// What the tab shows for a build order: the choice, or the map the file names, or the first map whose
-    /// ways are recorded.
+    /// Whether a map was chosen.
+    pub(crate) fn is_made(&self) -> bool {
+        self.map.is_some()
+    }
+
+    /// What the tab shows for a build order: the choice, or the map its tiles are for, or the one the file
+    /// names, or the first map whose ways are recorded.
     pub(crate) fn view(&self, file: &BoFile) -> Option<PlanView> {
         let table = Table::builtin();
         let named = |m: &&KnownMap| !file.map.is_empty() && (m.title == file.map || m.aka == file.map);
+        let tiles = file.tile_map();
         let map = self
             .map
             .and_then(|id| table.map(id))
+            .or_else(|| table.map(tiles.as_ref()?.map.parse().ok()?))
             .or_else(|| table.maps().iter().find(named))
             .or_else(|| table.maps().iter().find(|m| has_ways(&Game::on_map(table, m))))
             .or_else(|| table.maps().first())?;
         let base = |number: Option<u8>| map.bases.iter().copied().find(|b| Some(b.number) == number);
-        let own = base(self.own).or_else(|| map.bases.first().copied())?;
-        let enemy = base(self.enemy).filter(|b| *b != own).or_else(|| map.bases.iter().copied().find(|b| *b != own))?;
+        // On the map of its tiles, the players start where they did.
+        let tiles = tiles.filter(|t| t.map == map.id.to_string());
+        let started = |at: Option<Position>| {
+            let at = at?;
+            map.bases.iter().copied().min_by_key(|b| b.main.distance_squared(at))
+        };
+        let own = base(self.own).or_else(|| started(tiles.as_ref().map(|t| t.start))).or_else(|| map.bases.first().copied())?;
+        let enemy = base(self.enemy)
+            .or_else(|| started(tiles.as_ref()?.enemy_start))
+            .filter(|b| *b != own)
+            .or_else(|| map.bases.iter().copied().find(|b| *b != own))?;
         Some(PlanView { game: Game::on_map(table, map), own, enemy })
     }
 }
 
 /// A map with a start location for each player.
 pub(crate) struct PlanView {
-    game: Game<'static>,
-    own: Base,
-    enemy: Base,
+    pub game: Game<'static>,
+    pub own: Base,
+    pub enemy: Base,
 }
 
 /// The build order on the map.
@@ -116,7 +134,7 @@ pub(crate) fn layout_plan(panel: D2D_RECT_F, ed: &Editor, plan: Plan) -> Rects {
     r.hits.push((Hit::MapList, rect(x0 + LABEL_W, y, x1, y + BUTTON_H)));
     y += BUTTON_H + 2.0;
     if ed.map.open {
-        for (i, known) in Table::builtin().maps().iter().enumerate() {
+        for (i, known) in listed(Table::builtin(), map) {
             r.choices.push(Choice { hit: Hit::MapPick(i), text: map_title(known), chosen: known.id == map.id, list: false });
             r.hits.push((Hit::MapPick(i), rect(x0 + LABEL_W, y, x1, y + LIST_ROW)));
             y += LIST_ROW;
@@ -144,7 +162,9 @@ pub(crate) fn layout_plan(panel: D2D_RECT_F, ed: &Editor, plan: Plan) -> Rects {
     let left = x0 + (x1 - x0 - width) / 2.0;
     let caption = minimap.caption;
     r.minimap = Some((minimap, rect(left, y, left + width, y + height)));
+    r.hits.push((Hit::Minimap, rect(left, y, left + width, y + height)));
     y += height + 8.0;
+    y = open_map_button(&mut r, y, x0, x1);
     if let Some(text) = caption {
         y = map_line(&mut r, MapLine::text(text), y, x0, x1) + 6.0;
     }
@@ -163,6 +183,24 @@ pub(super) struct Choice {
     pub chosen: bool,
     /// It opens a list.
     pub list: bool,
+}
+
+/// The maps to choose from, with their index in the table: the season's first and then the others by name. A map
+/// that is known by the name of another before it is left out, unless it is the chosen one.
+fn listed<'a>(table: &'a Table, chosen: &KnownMap) -> Vec<(usize, &'a KnownMap)> {
+    let mut maps: Vec<_> = table.maps().iter().enumerate().collect();
+    let season = table.season().len();
+    maps[season..].sort_by_cached_key(|(_, map)| {
+        // Some names start with the number of players: "(4)Nostalgic".
+        let name = if map.aka.is_empty() { &map.title } else { &map.aka };
+        name.trim_start_matches(|c: char| !c.is_alphabetic()).to_lowercase()
+    });
+    let mut names = HashSet::new();
+    if table.map(chosen.id).is_some() {
+        names.insert(map_title(chosen));
+    }
+    maps.retain(|(_, map)| map.id == chosen.id || names.insert(map_title(map)));
+    maps
 }
 
 /// The map with the players, the buildings away from the main and the ways of a scout.
@@ -374,5 +412,17 @@ map = KnockOut 1.4
             let again = choice.view(&file).unwrap();
             assert_eq!((again.own, again.enemy), (before.own, before.enemy));
         }
+    }
+    #[test]
+    fn the_list_starts_with_the_season_and_repeats_no_name() {
+        let table = Table::builtin();
+        for chosen in table.maps() {
+            let maps = listed(table, chosen);
+            assert!(maps.iter().any(|(_, map)| map.id == chosen.id));
+            let names: HashSet<_> = maps.iter().map(|(_, map)| map_title(map)).collect();
+            assert_eq!(names.len(), maps.len());
+            assert!(maps.iter().all(|&(i, map)| table.maps()[i].id == map.id));
+        }
+        assert_eq!(listed(table, &table.maps()[0])[0].1.id, table.maps()[0].id);
     }
 }

@@ -67,7 +67,7 @@ pub(crate) fn lines(game: Option<&Game<'_>>, bo: &BuildOrder) -> Vec<MapLine> {
 }
 
 /// A map's name, with the one players know it by.
-pub(super) fn map_title(map: &KnownMap) -> String {
+pub(crate) fn map_title(map: &KnownMap) -> String {
     if map.aka.is_empty() { map.title.clone() } else { format!("{} ({})", map.title, map.aka) }
 }
 

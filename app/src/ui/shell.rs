@@ -29,7 +29,7 @@
 mod sidebar;
 mod start;
 use sidebar::paint_sidebar;
-pub(crate) use sidebar::{paint_wrapped, paint_wrapped_in, tree_thumb};
+pub(crate) use sidebar::{paint_wrapped, paint_wrapped_in, tree_thumb, wrap};
 pub(crate) use start::StartItem;
 use start::{paint_start, start_page};
 
@@ -43,9 +43,11 @@ use crate::services::library;
 use crate::settings::Panel;
 use crate::strings as s;
 use crate::ui::explorer::{self, Explorer, Kind};
+use crate::ui::map_view::Face;
 use crate::ui::menu::{self, Menu};
-use crate::ui::theme::{ACCENT, ACTIVITY, BG, BORDER, CARD_HOVER, FAINT, FOLDER, MUTED, PANEL, PURPLE, SUCCESS, TEXT, TOOLTIP};
+use crate::ui::theme::{ACCENT, ACTIVITY, AIR, BG, BORDER, CARD_HOVER, FAINT, FOLDER, MUTED, PANEL, PURPLE, SUCCESS, TEXT, TOOLTIP};
 use crate::ui::view::centered;
+use crate::ui::{maps, players};
 
 /// Height of the menu bar.
 pub(crate) const MENU_H: f32 = 30.0;
@@ -62,6 +64,10 @@ const DETAILS_H: f32 = 172.0;
 /// Narrowest side bar, and narrowest viewer the side bar leaves.
 pub(crate) const SIDEBAR_MIN: f32 = 200.0;
 pub(crate) const VIEWER_MIN: f32 = 440.0;
+/// Next to the map, the timeline takes what its two columns of cards need, or this part of the width.
+const TIMELINE_W: f32 = 640.0;
+const TIMELINE_SHARE: f32 = 0.45;
+const TIMELINE_MAX_SHARE: f32 = 0.6;
 /// Width of the strip where the splitter can be grabbed.
 const SPLIT_GRAB: f32 = 6.0;
 /// Width of the side bar's scroll bar.
@@ -77,7 +83,7 @@ const ICON_STUDY: &str = "\u{E8F1}";
 const ICON_CHEVRON_RIGHT: &str = "\u{E76C}";
 const ICON_CHEVRON_DOWN: &str = "\u{E70D}";
 const ICON_CHANGE_FOLDER: &str = "\u{EC50}";
-const ICON_REFRESH: &str = "\u{E72C}";
+pub(crate) const ICON_REFRESH: &str = "\u{E72C}";
 const ICON_COLLAPSE: &str = "\u{E70E}";
 const ICON_HIDE: &str = "\u{E8A0}";
 const ICON_CLOSE: &str = "\u{E711}";
@@ -92,7 +98,16 @@ const ICON_SUGGEST: &str = "\u{E8BD}";
 const ICON_SEARCH: &str = "\u{E721}";
 const ICON_LINK: &str = "\u{E71B}";
 const ICON_NEW_STUDY: &str = "\u{E8A5}";
-/// Height of the search box of the Database panel.
+const ICON_MAP: &str = "\u{E707}";
+const ICON_BOTH: &str = "\u{E89F}";
+/// Width of the map half of a tab that is not active: only its icon.
+const TAB_MAP_W: f32 = 32.0;
+/// Width of the close button of a tab, and the gap between two tabs.
+const TAB_CLOSE_W: f32 = 28.0;
+const TAB_GAP: f32 = 6.0;
+/// Height of the choice of ranking of the Players panel.
+const SEGMENT_H: f32 = 44.0;
+/// Height of the search box of the Database, Maps and Players panels.
 const SEARCH_H: f32 = 34.0;
 
 /// Buttons of the side bar header.
@@ -130,13 +145,17 @@ pub(crate) enum Hit {
     /// A row of the tree (index into `Explorer::rows`).
     Row(usize),
     TreeScrollbar,
-    /// The search box of the Database panel.
+    /// The search box of the Database and Maps panels.
     Search,
     Splitter,
     /// The splitter between the viewer and the build order editor.
     EditorSplitter,
     Tab(usize),
+    /// The half of a tab that shows the file's map.
+    TabMap(usize),
     TabClose(usize),
+    /// Shows both halves of the active file.
+    SideBySide,
     Start(StartItem),
     Recent(usize),
     Details(DetailButton),
@@ -156,6 +175,11 @@ pub(crate) enum Details {
     Folder {
         name: String,
         count: usize,
+    },
+    /// A map file.
+    Map {
+        name: String,
+        lines: Vec<String>,
     },
     /// A study file: double click or Open shows it in the Study panel.
     Study {
@@ -177,6 +201,26 @@ pub(crate) enum Details {
 pub(crate) struct Tab {
     pub title: String,
     pub kind: Kind,
+    /// The file has a map to show.
+    pub has_map: bool,
+    /// The half shown.
+    pub face: Face,
+}
+
+impl Tab {
+    /// Whether it has two halves: a map file is only its map.
+    fn has_halves(&self) -> bool {
+        self.has_map && self.kind != Kind::Map
+    }
+}
+
+/// Where a document tab goes: a pill with the file on the left and its map on the right.
+pub(crate) struct TabRects {
+    pub whole: D2D_RECT_F,
+    /// The half of the timeline.
+    timeline: D2D_RECT_F,
+    map: Option<D2D_RECT_F>,
+    close: D2D_RECT_F,
 }
 
 /// What [`layout`] needs to know.
@@ -185,7 +229,10 @@ pub(crate) struct Input<'a> {
     pub panel: Panel,
     pub details: bool,
     pub tabs: &'a [Tab],
+    pub active_tab: usize,
     pub recent: usize,
+    /// The card of a map or of a player is in the place of the documents.
+    pub card: bool,
     /// The active document shows the build order editor.
     pub editor: bool,
     /// Width of the build order editor.
@@ -200,18 +247,25 @@ pub(crate) struct Rects {
     pub sidebar: Option<D2D_RECT_F>,
     pub side_buttons: Vec<(SideButton, D2D_RECT_F)>,
     pub tree: D2D_RECT_F,
-    /// Search box above the list (Database panel).
+    /// Search box above the list (Database, Maps and Players panels).
     pub search: Option<D2D_RECT_F>,
+    /// The choice of ranking, over the search box (Players panel).
+    pub segment: Option<D2D_RECT_F>,
+    /// Filters under the search box (Maps and Players panels).
+    pub filters: Option<D2D_RECT_F>,
     pub details: Option<D2D_RECT_F>,
     pub detail_buttons: Vec<(DetailButton, D2D_RECT_F)>,
     pub splitter: Option<D2D_RECT_F>,
     /// Where the editor's splitter can be grabbed.
     pub editor_splitter: Option<D2D_RECT_F>,
-    /// Each tab and its close button.
-    pub tabs: Vec<(D2D_RECT_F, D2D_RECT_F)>,
+    pub tabs: Vec<TabRects>,
+    /// The button that shows both halves of the active file.
+    side_by_side: Option<D2D_RECT_F>,
     /// Document area: tabs and viewer, or the start page.
     pub doc: D2D_RECT_F,
     pub viewer: D2D_RECT_F,
+    /// The big map: in the viewer's place or next to it.
+    pub map: Option<D2D_RECT_F>,
     /// The build order editor, right of the viewer.
     pub editor: Option<D2D_RECT_F>,
     pub start: Vec<(StartItem, D2D_RECT_F)>,
@@ -249,7 +303,7 @@ pub(crate) fn layout(g: &Gfx, inp: &Input, width: f32, height: f32) -> Rects {
         r.menu.push((m, rect(mx, 3.0, mx + w, MENU_H - 3.0)));
         mx += w + 2.0;
     }
-    for (i, p) in [Panel::Explorer, Panel::Study, Panel::Database].into_iter().enumerate() {
+    for (i, p) in [Panel::Explorer, Panel::Study, Panel::Database, Panel::Maps, Panel::Players].into_iter().enumerate() {
         let y = body_top + 4.0 + i as f32 * 46.0;
         r.activity.push((p, rect(0.0, y, ACTIVITY_W, y + 44.0)));
     }
@@ -267,6 +321,7 @@ pub(crate) fn layout(g: &Gfx, inp: &Input, width: f32, height: f32) -> Rects {
                 // Adding to the official database waits for the collaborators' work.
                 &[SideButton::DbDownload, SideButton::DbAddMine, SideButton::Hide]
             }
+            Panel::Maps | Panel::Players => &[SideButton::Hide],
         };
         let mut bx = side.right - 6.0;
         for &b in buttons.iter().rev() {
@@ -279,6 +334,16 @@ pub(crate) fn layout(g: &Gfx, inp: &Input, width: f32, height: f32) -> Rects {
             tree_top += 22.0;
             r.search = Some(rect(side.left + 10.0, tree_top, side.right - 10.0, tree_top + SEARCH_H - 6.0));
             tree_top += SEARCH_H;
+        }
+        if inp.panel == Panel::Players {
+            r.segment = Some(rect(side.left + 12.0, tree_top, side.right - 12.0, tree_top + SEGMENT_H - 10.0));
+            tree_top += SEGMENT_H;
+        }
+        if matches!(inp.panel, Panel::Maps | Panel::Players) {
+            r.search = Some(rect(side.left + 10.0, tree_top, side.right - 10.0, tree_top + SEARCH_H - 6.0));
+            tree_top += SEARCH_H;
+            // They take the rest of the side bar.
+            r.filters = Some(rect(side.left, tree_top, side.right, body_bottom.max(tree_top)));
         }
         let details_top = if inp.details { body_bottom - DETAILS_H } else { body_bottom };
         r.tree = rect(side.left, tree_top, side.right, details_top.max(tree_top));
@@ -298,20 +363,11 @@ pub(crate) fn layout(g: &Gfx, inp: &Input, width: f32, height: f32) -> Rects {
     r.status = rect(0.0, body_bottom, width, height);
     if inp.tabs.is_empty() {
         r.viewer = r.doc;
-        start_page(inp, &mut r);
-    } else {
-        let widths: Vec<f32> = inp.tabs.iter().map(|t| (g.measure(&t.title, &f.body) + 64.0).clamp(110.0, 240.0)).collect();
-        let total: f32 = widths.iter().sum();
-        let room = width - doc_left - 8.0;
-        let k = if total > room { room / total } else { 1.0 };
-        let mut x = doc_left;
-        for w in widths {
-            let w = (w * k).max(70.0);
-            let tab = rect(x, body_top, x + w, body_top + TABS_H);
-            let close = rect(tab.right - 28.0, tab.top + 7.0, tab.right - 8.0, tab.bottom - 7.0);
-            r.tabs.push((tab, close));
-            x += w;
+        if !inp.card {
+            start_page(inp, &mut r);
         }
+    } else {
+        layout_tabs(g, inp, &mut r, rect(doc_left, body_top, width, body_top + TABS_H));
         r.viewer = rect(doc_left, body_top + TABS_H, width, body_bottom);
         if inp.editor {
             let left = (width - inp.editor_w.clamp(EDITOR_MIN, max_editor(width - doc_left))).max(doc_left + VIEWER_MIN / 2.0);
@@ -319,8 +375,50 @@ pub(crate) fn layout(g: &Gfx, inp: &Input, width: f32, height: f32) -> Rects {
             r.editor_splitter = Some(rect(left - SPLIT_GRAB / 2.0, body_top + TABS_H, left + SPLIT_GRAB / 2.0, body_bottom));
             r.viewer.right = left;
         }
+        match inp.tabs.get(inp.active_tab).filter(|t| t.has_map).map(|t| t.face) {
+            Some(Face::Map) => r.map = Some(r.viewer),
+            Some(Face::Both) => {
+                let room = (r.viewer.right - r.viewer.left).max(0.0);
+                let timeline = TIMELINE_W.clamp(room * TIMELINE_SHARE, room * TIMELINE_MAX_SHARE);
+                let middle = (r.viewer.left + timeline).round();
+                r.map = Some(rect(middle, r.viewer.top, r.viewer.right, r.viewer.bottom));
+                r.viewer.right = middle;
+            }
+            _ => {}
+        }
     }
     r
+}
+
+/// Places the document tabs, and the button that shows both halves of the active one.
+fn layout_tabs(g: &Gfx, inp: &Input, r: &mut Rects, strip: D2D_RECT_F) {
+    let (f, t) = (&g.fonts, s::tr());
+    let (top, bottom) = (strip.top + 4.0, strip.bottom - 4.0);
+    let mut right = strip.right - 8.0;
+    if inp.tabs.get(inp.active_tab).is_some_and(Tab::has_halves) {
+        let w = g.measure(t.big_map_side_by_side, &f.small) + 44.0;
+        r.side_by_side = Some(rect(right - w, top, right, bottom));
+        right -= w + 10.0;
+    }
+    let map_width = |i: usize| match &inp.tabs[i] {
+        tab if !tab.has_halves() => 0.0,
+        _ if i == inp.active_tab => g.measure(t.big_map_tab, &f.body) + 42.0,
+        _ => TAB_MAP_W,
+    };
+    // What a tab takes besides its title.
+    let fixed: f32 = (0..inp.tabs.len()).map(|i| map_width(i) + TAB_CLOSE_W + TAB_GAP).sum();
+    let titles: Vec<f32> = inp.tabs.iter().map(|t| (g.measure(&t.title, &f.body) + 44.0).clamp(80.0, 230.0)).collect();
+    let room = (right - strip.left - 8.0 - fixed).max(0.0);
+    let k = (room / titles.iter().sum::<f32>()).min(1.0);
+    let mut x = strip.left + 8.0;
+    for (i, title) in titles.into_iter().enumerate() {
+        let timeline = rect(x, top, x + (title * k).max(34.0), bottom);
+        let map = inp.tabs[i].has_halves().then(|| rect(timeline.right, top, timeline.right + map_width(i), bottom));
+        let end = map.map_or(timeline.right, |m| m.right);
+        let close = rect(end, top, end + TAB_CLOSE_W, bottom);
+        r.tabs.push(TabRects { whole: rect(x, top, close.right, bottom), timeline, map, close });
+        x = close.right + TAB_GAP;
+    }
 }
 
 /// What is under the pointer, outside the viewer.
@@ -361,11 +459,17 @@ pub(crate) fn hit(r: &Rects, rows: usize, scroll: f32, x: f32, y: f32) -> Option
         let row = ((y - r.tree.top + scroll) / explorer::ROW_H) as usize;
         return (row < rows).then_some(Hit::Row(row));
     }
-    for (i, (tab, close)) in r.tabs.iter().enumerate() {
-        if contains(close, x, y) {
+    if r.side_by_side.is_some_and(|b| contains(&b, x, y)) {
+        return Some(Hit::SideBySide);
+    }
+    for (i, tab) in r.tabs.iter().enumerate() {
+        if contains(&tab.close, x, y) {
             return Some(Hit::TabClose(i));
         }
-        if contains(tab, x, y) {
+        if tab.map.is_some_and(|b| contains(&b, x, y)) {
+            return Some(Hit::TabMap(i));
+        }
+        if contains(&tab.whole, x, y) {
             return Some(Hit::Tab(i));
         }
     }
@@ -385,6 +489,8 @@ pub(crate) fn tooltip(h: Hit) -> Option<&'static str> {
         Hit::Activity(Panel::Explorer) => t.panel_explorer_tip,
         Hit::Activity(Panel::Study) => t.panel_study,
         Hit::Activity(Panel::Database) => t.panel_database,
+        Hit::Activity(Panel::Maps) => t.panel_maps,
+        Hit::Activity(Panel::Players) => t.panel_players,
         Hit::SideButton(SideButton::StudyNew) => t.tip_study_new,
         Hit::SideButton(SideButton::StudyOpen) => t.tip_study_open,
         Hit::SideButton(SideButton::StudyAdd) => t.tip_study_add,
@@ -399,6 +505,8 @@ pub(crate) fn tooltip(h: Hit) -> Option<&'static str> {
         Hit::SideButton(SideButton::Hide) => t.explorer_hide,
         Hit::Details(DetailButton::NewWindow) => t.details_new_window,
         Hit::TabClose(_) => t.tab_close,
+        Hit::TabMap(_) => t.tip_tab_map,
+        Hit::SideBySide => t.tip_side_by_side,
         _ => return None,
     })
 }
@@ -410,6 +518,9 @@ pub(crate) struct State<'a> {
     pub explorer: &'a Explorer,
     pub panel: Panel,
     pub hover: Option<Hit>,
+    pub maps: &'a maps::Shown<'a>,
+    /// The list of the Players space.
+    pub players: &'a players::Shown<'a>,
     pub menu_open: Option<Menu>,
     /// The tree has the keyboard.
     pub tree_focused: bool,
@@ -442,6 +553,7 @@ fn kind_icon(k: Kind, open: bool) -> (&'static str, u32) {
         Kind::Replay => (ICON_REPLAY, ACCENT),
         Kind::BuildOrder => (ICON_BUILD_ORDER, SUCCESS),
         Kind::Study => (ICON_STUDY, PURPLE),
+        Kind::Map => (ICON_MAP, AIR),
     }
 }
 
@@ -470,12 +582,17 @@ pub(crate) fn paint(p: &Painter, g: &Gfx, st: &State, width: f32, height: f32) {
         if active {
             p.fill(rect(b.left, b.top + 8.0, b.left + 2.0, b.bottom - 8.0), rgba(ACCENT, 1.0));
         }
+        let color = if active || lit(Hit::Activity(panel)) { TEXT } else { FAINT };
         let icon = match panel {
             Panel::Explorer => ICON_FOLDER,
             Panel::Study => ICON_STUDY,
             Panel::Database => ICON_DATABASE,
+            Panel::Maps => ICON_MAP,
+            Panel::Players => {
+                paint_cup(p, (f32::midpoint(b.left, b.right), f32::midpoint(b.top, b.bottom)), color);
+                continue;
+            }
         };
-        let color = if active || lit(Hit::Activity(panel)) { TEXT } else { FAINT };
         p.text(icon, &f.icons_big, b, rgba(color, 1.0));
     }
 
@@ -499,7 +616,10 @@ pub(crate) fn paint(p: &Painter, g: &Gfx, st: &State, width: f32, height: f32) {
     }
 
     if st.tabs.is_empty() {
-        paint_start(p, g, st);
+        // Without a start page, the card of a map is there.
+        if !r.start.is_empty() {
+            paint_start(p, g, st);
+        }
     } else {
         paint_tabs(p, g, st);
     }
@@ -596,8 +716,30 @@ pub(crate) fn paint_race_tip(p: &Painter, g: &Gfx, mouse: (f32, f32)) {
 }
 
 /// The race's name in a small tooltip under a point.
-pub(crate) fn race_tip(p: &Painter, g: &Gfx, race: Race, (cx, top): (f32, f32)) {
-    let text = race_name(race);
+pub(crate) fn race_tip(p: &Painter, g: &Gfx, race: Race, at: (f32, f32)) {
+    paint_tip(p, g, race_name(race), at);
+}
+
+/// A cup, for the Players space: the icon font has none. `(x, y)` is its centre.
+fn paint_cup(p: &Painter, (x, y): (f32, f32), color: u32) {
+    /// The strokes, in a square of 20 with its centre at (10, 10).
+    const STROKES: [&[(f32, f32)]; 5] = [
+        &[(6.0, 3.0), (14.0, 3.0), (14.0, 8.0), (13.5, 9.9), (12.0, 11.5), (10.0, 12.0), (8.0, 11.5), (6.5, 9.9), (6.0, 8.0), (6.0, 3.0)],
+        &[(6.0, 4.5), (3.0, 4.5), (3.4, 6.4), (4.5, 7.8), (6.0, 8.2)],
+        &[(14.0, 4.5), (17.0, 4.5), (16.6, 6.4), (15.5, 7.8), (14.0, 8.2)],
+        &[(10.0, 12.0), (10.0, 16.5)],
+        &[(6.0, 16.5), (14.0, 16.5)],
+    ];
+    for stroke in STROKES {
+        for pair in stroke.windows(2) {
+            let [from, to] = [pair[0], pair[1]].map(|(px, py)| (x + px - 10.0, y + py - 10.0));
+            p.line(from.0, from.1, to.0, to.1, rgba(color, 1.0), 1.4);
+        }
+    }
+}
+
+/// A text in a small tooltip under a point.
+pub(crate) fn paint_tip(p: &Painter, g: &Gfx, text: &str, (cx, top): (f32, f32)) {
     let w = g.measure(text, &g.fonts.small) + 14.0;
     let r = rect(cx - w / 2.0, top, cx + w / 2.0, top + 20.0);
     p.fill_round(r, 4.0, rgba(PANEL, 0.98));
@@ -612,37 +754,61 @@ fn paint_tabs(p: &Painter, g: &Gfx, st: &State) {
     let d = r.doc;
     p.fill(rect(d.left, d.top, d.right, d.top + TABS_H), rgba(PANEL, 1.0));
     p.fill(rect(d.left, d.top + TABS_H - 1.0, d.right, d.top + TABS_H), rgba(BORDER, 1.0));
-    for (i, ((tab, close), info)) in r.tabs.iter().zip(st.tabs).enumerate() {
+    let on = |h: Hit| st.hover == Some(h);
+    for (i, (tab, info)) in r.tabs.iter().zip(st.tabs).enumerate() {
         let active = i == st.active_tab;
-        let hovered = matches!(st.hover, Some(Hit::Tab(k) | Hit::TabClose(k)) if k == i);
-        let bg = if active {
-            BG
-        } else if hovered {
-            CARD_HOVER
-        } else {
-            PANEL
-        };
-        p.fill(rect(tab.left, tab.top, tab.right, tab.bottom - if active { 0.0 } else { 1.0 }), rgba(bg, 1.0));
-        if active {
-            p.fill(rect(tab.left, tab.top, tab.right, tab.top + 2.0), rgba(ACCENT, 1.0));
-        }
-        p.fill(rect(tab.right - 1.0, tab.top + 6.0, tab.right, tab.bottom - 6.0), rgba(BORDER, 0.8));
-        let (icon, color) = kind_icon(info.kind, false);
-        p.text(icon, &f.icons, rect(tab.left + 8.0, tab.top, tab.left + 28.0, tab.bottom), rgba(color, 1.0));
-        p.text(
-            &info.title,
-            &f.body,
-            rect(tab.left + 32.0, tab.top, close.left - 4.0, tab.bottom),
-            rgba(if active { TEXT } else { MUTED }, 1.0),
-        );
-        // The close button shows on the active tab and
-        // on the one under the pointer.
-        if active || hovered {
-            let on = st.hover == Some(Hit::TabClose(i));
-            if on {
-                p.fill_round(*close, 4.0, rgba(CARD_HOVER, 1.0));
+        let whole = tab.whole;
+        let radius = (whole.bottom - whole.top) / 2.0;
+        // A half: lit when it is the one shown. Its outer end follows the pill.
+        let half = |b: D2D_RECT_F, lit: bool, hovered: bool, first: bool| {
+            if !lit && !hovered {
+                return;
             }
-            p.text(ICON_CLOSE, &f.icons, *close, rgba(if on { TEXT } else { MUTED }, 1.0));
+            let color = if lit { rgba(ACCENT, 0.26) } else { rgba(CARD_HOVER, 1.0) };
+            p.clip(b);
+            p.fill_round(
+                if first { rect(b.left, b.top, b.right + radius * 2.0, b.bottom) } else { b },
+                if first { radius } else { 0.0 },
+                color,
+            );
+            p.unclip();
+        };
+        p.fill_round(whole, radius, rgba(BG, 1.0));
+        half(tab.timeline, active && (info.face.has_timeline() || !info.has_halves()), on(Hit::Tab(i)), true);
+        if let Some(map) = tab.map {
+            half(map, active && info.face.has_map(), on(Hit::TabMap(i)), false);
+            let edge = rgba(if active { ACCENT } else { BORDER }, if active { 0.6 } else { 1.0 });
+            p.fill(rect(map.left, map.top, map.left + 1.0, map.bottom), edge);
+            p.fill(rect(map.right - 1.0, map.top, map.right, map.bottom), edge);
+            let ink = if active && info.face.has_map() || on(Hit::TabMap(i)) { TEXT } else { MUTED };
+            p.text(ICON_MAP, &f.icons, rect(map.left + 6.0, map.top, map.left + 26.0, map.bottom), rgba(ink, 1.0));
+            if active {
+                p.text(s::tr().big_map_tab, &f.body, rect(map.left + 30.0, map.top, map.right, map.bottom), rgba(ink, 1.0));
+            }
         }
+        let edge = rgba(if active { ACCENT } else { BORDER }, if active { 0.8 } else { 1.0 });
+        p.stroke_round(rect(whole.left + 0.5, whole.top + 0.5, whole.right - 0.5, whole.bottom - 0.5), radius, edge, 1.0);
+        let b = tab.timeline;
+        let (icon, color) = kind_icon(info.kind, false);
+        p.text(icon, &f.icons, rect(b.left + 9.0, b.top, b.left + 29.0, b.bottom), rgba(color, 1.0));
+        let ink = if active { TEXT } else { MUTED };
+        p.text(&info.title, &f.body, rect(b.left + 33.0, b.top, b.right - 4.0, b.bottom), rgba(ink, 1.0));
+        // One cross closes the file, with both its halves.
+        let close = rect(tab.close.left - 2.0, tab.close.top, tab.close.right - 4.0, tab.close.bottom);
+        p.text(ICON_CLOSE, &f.icons, close, rgba(if on(Hit::TabClose(i)) { TEXT } else { MUTED }, 1.0));
+    }
+    if let (Some(b), Some(info)) = (r.side_by_side, st.tabs.get(st.active_tab)) {
+        let lit = info.face == Face::Both;
+        let radius = (b.bottom - b.top) / 2.0;
+        p.fill_round(b, radius, if lit { rgba(ACCENT, 0.26) } else { rgba(if on(Hit::SideBySide) { CARD_HOVER } else { BG }, 1.0) });
+        p.stroke_round(
+            rect(b.left + 0.5, b.top + 0.5, b.right - 0.5, b.bottom - 0.5),
+            radius,
+            rgba(if lit { ACCENT } else { BORDER }, 1.0),
+            1.0,
+        );
+        let ink = rgba(if lit || on(Hit::SideBySide) { TEXT } else { MUTED }, 1.0);
+        p.text(ICON_BOTH, &f.icons, rect(b.left + 9.0, b.top, b.left + 29.0, b.bottom), ink);
+        p.text(s::tr().big_map_side_by_side, &f.small, rect(b.left + 34.0, b.top, b.right, b.bottom), ink);
     }
 }

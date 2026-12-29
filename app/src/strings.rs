@@ -29,9 +29,37 @@ pub(crate) fn window_title(file_name: &str) -> String {
     format!("{file_name} — {APP_NAME}")
 }
 
+/// A number with some decimals, with the decimal mark of the interface language.
+pub(crate) fn decimal(value: f64, decimals: usize) -> String {
+    let text = format!("{value:.decimals$}");
+    if i18n::active().locale().starts_with("es") { text.replace('.', ",") } else { text }
+}
+
 /// Game time as `m:ss`.
 fn minutes(seconds: u32) -> String {
     format!("{}:{:02}", seconds / 60, seconds % 60)
+}
+
+/// A moment of the game with its frame: `1:20 (1905)`.
+pub(crate) fn moment(frame: u32) -> String {
+    format!("{} ({frame})", crate::ui::view::clock(frame))
+}
+
+/// How long some frames last at Fastest, to the tenth of a second: `39.9 s`, or `2:50.1` from a minute on.
+pub(crate) fn trip_seconds(frames: u32) -> String {
+    let seconds = replay::build_order::frame_to_ms(frames) as f64 / 1000.0;
+    let tenths = (seconds * 10.0).round();
+    if tenths < 600.0 {
+        return format!("{} s", decimal(tenths / 10.0, 1));
+    }
+    let minutes = (tenths / 600.0).floor();
+    let rest = decimal((tenths - minutes * 600.0) / 10.0, 1);
+    format!("{minutes}:{rest:0>4}")
+}
+
+/// How long a trip takes, with its frames: two trips can last the same tenths and not the same frames.
+pub(crate) fn trip_time(frames: u32) -> String {
+    format!("{} ({frames})", trip_seconds(frames))
 }
 
 // --- Toolbar ------------------------------------------------------------------
@@ -170,25 +198,66 @@ pub(crate) fn replay_summary(matchup: &str, length: &str) -> String {
     format!("{matchup}  ·  {length}")
 }
 
-/// A moment (seconds since the Unix epoch) as a short local date and time,
-/// written the way the interface language does.
-pub(crate) fn local_date(unix: u64) -> String {
+/// A moment (seconds since the Unix epoch) in the time of the PC.
+fn local_time(unix: u64) -> Option<windows::Win32::Foundation::SYSTEMTIME> {
     use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
-    use windows::Win32::Globalization::{DATE_SHORTDATE, GetDateFormatEx, GetTimeFormatEx, TIME_NOSECONDS};
     use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
-    use windows::core::HSTRING;
     // FILETIME counts 100 ns intervals since 1601.
     let ticks = (unix + 11_644_473_600) * 10_000_000;
     let ft = FILETIME { dwLowDateTime: ticks as u32, dwHighDateTime: (ticks >> 32) as u32 };
-    let locale = HSTRING::from(i18n::active().locale());
+    let (mut utc, mut local) = (SYSTEMTIME::default(), SYSTEMTIME::default());
     // SAFETY: the structures are locals and outlive the calls that fill them.
     unsafe {
-        let (mut utc, mut local) = (SYSTEMTIME::default(), SYSTEMTIME::default());
-        if FileTimeToSystemTime(&raw const ft, &raw mut utc).is_err()
-            || SystemTimeToTzSpecificLocalTime(None, &raw const utc, &raw mut local).is_err()
-        {
-            return String::new();
-        }
+        FileTimeToSystemTime(&raw const ft, &raw mut utc).ok()?;
+        SystemTimeToTzSpecificLocalTime(None, &raw const utc, &raw mut local).ok()?;
+    }
+    Some(local)
+}
+
+/// A moment (seconds since the Unix epoch) for the name of a file: `2026-12-28 2015`.
+pub(crate) fn file_date(unix: u64) -> String {
+    local_time(unix).map_or_else(String::new, |t| format!("{}-{:02}-{:02} {:02}{:02}", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute))
+}
+
+/// A moment (seconds since the Unix epoch) for a column of a table: `27 dic, 22:50`, with the year when it is not
+/// this one.
+pub(crate) fn table_date(unix: u64) -> String {
+    use windows::Win32::Globalization::{ENUM_DATE_FORMATS_FLAGS, GetDateFormatEx};
+    use windows::core::HSTRING;
+    let Some(local) = local_time(unix) else { return String::new() };
+    let now = std::time::UNIX_EPOCH.elapsed().ok().and_then(|now| local_time(now.as_secs()));
+    let is_this_year = now.is_some_and(|now| now.wYear == local.wYear);
+    let picture = HSTRING::from(if is_this_year { tr().date_picture } else { tr().date_picture_year });
+    let mut day = [0u16; 64];
+    // SAFETY: the structures are locals and outlive the call.
+    let length = unsafe {
+        let locale = HSTRING::from(i18n::active().locale());
+        GetDateFormatEx(&locale, ENUM_DATE_FORMATS_FLAGS(0), Some(&raw const local), &picture, Some(&mut day), None)
+    };
+    // Some languages end the short names of the months with a dot.
+    let day = String::from_utf16_lossy(&day[..length.max(1) as usize - 1]).replace('.', "");
+    format!("{day}, {:02}:{:02}", local.wHour, local.wMinute)
+}
+
+/// How long ago something was, in a few letters.
+pub(crate) fn age(age: std::time::Duration) -> String {
+    let minutes = age.as_secs() / 60;
+    match minutes {
+        0..60 => fill(tr().players_minutes, &[&minutes]),
+        60..2880 => fill(tr().players_hours, &[&(minutes / 60)]),
+        _ => fill(tr().players_days, &[&(minutes / 1440)]),
+    }
+}
+
+/// A moment (seconds since the Unix epoch) as a short local date and time,
+/// written the way the interface language does.
+pub(crate) fn local_date(unix: u64) -> String {
+    use windows::Win32::Globalization::{DATE_SHORTDATE, GetDateFormatEx, GetTimeFormatEx, TIME_NOSECONDS};
+    use windows::core::HSTRING;
+    let Some(local) = local_time(unix) else { return String::new() };
+    let locale = HSTRING::from(i18n::active().locale());
+    // SAFETY: the structures are locals and outlive the calls that read them.
+    unsafe {
         let mut date = [0u16; 64];
         let mut time = [0u16; 64];
         let dn = GetDateFormatEx(&locale, DATE_SHORTDATE, Some(&raw const local), None, Some(&mut date), None).max(1) as usize - 1;
@@ -234,6 +303,25 @@ pub(crate) fn read_error(e: &std::io::Error) -> String {
         ErrorKind::PermissionDenied => tr().read_denied.to_owned(),
         _ => fill(tr().read_other, &[e]),
     }
+}
+
+/// Message for a map file that could not be read.
+pub(crate) fn map_error(e: maps::map_file::Error) -> String {
+    use maps::map_file::Error;
+    let t = tr();
+    let reason = match e {
+        Error::NotAMap => t.map_file_not_a_map,
+        Error::UnknownCompression(_) => t.map_file_compression,
+        Error::InvalidSize => t.map_file_size,
+        // A kind of error this version does not know reads as a damaged file.
+        _ => t.map_file_damaged,
+    };
+    fill(t.map_file_error, &[&reason])
+}
+
+/// Size of a map and how many players it is for.
+pub(crate) fn map_summary(terrain: &maps::Terrain) -> String {
+    fill(tr().map_file_summary, &[&terrain.width(), &terrain.height(), &terrain.starts().len()])
 }
 
 /// Message for a replay the reader rejected.
@@ -289,7 +377,7 @@ pub(crate) fn bo_steps(n: usize) -> String {
 }
 
 /// Heading of the selected step in the editor.
-pub(crate) fn editor_step(n: usize, total: usize) -> String {
+pub(crate) fn editor_step(n: u32, total: u32) -> String {
     fill(tr().editor_step, &[&n, &total])
 }
 
@@ -439,20 +527,22 @@ pub(crate) fn db_download_error(e: &str) -> String {
     fill(tr().db_download_error_msg, &[&e])
 }
 
-/// A correction suggestion in one line of text, in the interface language.
+/// A correction suggestion in one line of text, in the interface language. Steps are named by what they make and
+/// when: their number depends on the filters of the viewer.
 pub(crate) fn describe_suggestion(s: &corrections::Suggestion, steps: &[bo::Step]) -> String {
     let t = tr();
     let fill = support::text::fill;
     let item = |step: usize| steps.get(step - 1).map_or(String::new(), |st| bo::item_name(st.item, st.level));
+    let when = |step: usize| steps.get(step - 1).map_or(String::new(), |st| bo::clock(st.frame));
     let what = match &s.kind {
         corrections::Kind::Time { step, frame, median, supply_x2 } => {
-            fill(t.sug_time, &[step, &item(*step), &bo::clock(*frame), &bo::clock(*median), &(supply_x2 / 2)])
+            fill(t.sug_time, &[&item(*step), &bo::clock(*frame), &bo::clock(*median), &(supply_x2 / 2)])
         }
         corrections::Kind::Add { item, level, nth, median } => fill(t.sug_add, &[&bo::item_name(*item, *level), nth, &bo::clock(*median)]),
-        corrections::Kind::Rare { step } => fill(t.sug_rare, &[step, &item(*step)]),
-        corrections::Kind::Swap { first, second } => fill(t.sug_swap, &[first, &item(*first), second, &item(*second)]),
+        corrections::Kind::Rare { step } => fill(t.sug_rare, &[&item(*step), &when(*step)]),
+        corrections::Kind::Swap { first, second } => fill(t.sug_swap, &[&item(*first), &when(*first), &item(*second), &when(*second)]),
         corrections::Kind::Branch { step, item: other, level, .. } => {
-            fill(t.sug_branch, &[step, &item(*step), &bo::item_name(*other, *level)])
+            fill(t.sug_branch, &[&item(*step), &when(*step), &bo::item_name(*other, *level)])
         }
     };
     format!("{what} [{}]", fill(t.sug_evidence, &[&s.replays.len(), &s.total]))

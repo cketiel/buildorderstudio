@@ -1,14 +1,17 @@
 //! HTTPS through `WinHTTP`, part of Windows: no extra library. Used only when
-//! the user asks for it: the official database (or its updates), and GitHub
-//! sign-in and proposals.
+//! the user asks for it: the official database (or its updates), GitHub
+//! sign-in and proposals, the files of maps, and the rankings, games and
+//! replays of the Players space. The game running on this PC is asked too,
+//! without encryption: what it says does not leave the PC.
 
 use std::ffi::c_void;
 use std::fmt;
 
 use windows::Win32::Networking::WinHttp::{
-    INTERNET_DEFAULT_HTTPS_PORT, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_FLAG_SECURE, WINHTTP_QUERY_FLAG_NUMBER,
-    WINHTTP_QUERY_STATUS_CODE, WinHttpCloseHandle, WinHttpConnect, WinHttpOpen, WinHttpOpenRequest, WinHttpQueryHeaders, WinHttpReadData,
-    WinHttpReceiveResponse, WinHttpSendRequest,
+    INTERNET_DEFAULT_HTTPS_PORT, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_FLAG_SECURE,
+    WINHTTP_OPEN_REQUEST_FLAGS, WINHTTP_OPTION_DECOMPRESSION, WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_STATUS_CODE, WinHttpCloseHandle,
+    WinHttpConnect, WinHttpOpen, WinHttpOpenRequest, WinHttpQueryHeaders, WinHttpReadData, WinHttpReceiveResponse, WinHttpSendRequest,
+    WinHttpSetOption, WinHttpSetTimeouts,
 };
 use windows::core::{HSTRING, PCWSTR};
 
@@ -16,6 +19,10 @@ use windows::core::{HSTRING, PCWSTR};
 const AGENT: &str = concat!("BuildOrderStudio/", env!("CARGO_PKG_VERSION"));
 /// Largest download accepted (the database is a few megabytes at most).
 const MAX_BYTES: usize = 64 << 20;
+/// Kinds of compression `WinHTTP` undoes by itself: gzip and deflate.
+const DECOMPRESSION: u32 = 3;
+/// How long the game is waited for, in milliseconds.
+const GAME_TIMEOUT: i32 = 20_000;
 
 /// Why a request failed.
 #[derive(Debug)]
@@ -86,10 +93,37 @@ pub(crate) fn get(url: &str, accept: &str) -> Result<Vec<u8>, Error> {
 pub(crate) fn request(method: &str, url: &str, headers: &str, body: &[u8]) -> Result<Response, Error> {
     let rest = url.strip_prefix("https://").ok_or(Error::NotHttps)?;
     let (host, path) = rest.split_once('/').map_or((rest, "/".to_owned()), |(h, p)| (h, format!("/{p}")));
+    send(&Server::Internet(host), method, &path, headers, body)
+}
+
+/// Asks the game running on this PC, which answers on `port`; a status other than 200 is an error.
+pub(crate) fn ask_game(port: u16, path: &str) -> Result<Vec<u8>, Error> {
+    let r = send(&Server::ThisPc(port), "GET", path, "Accept: application/json\r\n", &[])?;
+    if r.status == 200 { Ok(r.body) } else { Err(Error::Status(r.status)) }
+}
+
+/// Who is asked.
+enum Server<'a> {
+    /// A site, encrypted and through the proxy of the PC if it has one.
+    Internet(&'a str),
+    /// A port of this PC.
+    ThisPc(u16),
+}
+
+fn send(server: &Server<'_>, method: &str, path: &str, headers: &str, body: &[u8]) -> Result<Response, Error> {
+    let (host, port, proxy, flags) = match *server {
+        Server::Internet(host) => (host, INTERNET_DEFAULT_HTTPS_PORT, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_FLAG_SECURE),
+        Server::ThisPc(port) => ("127.0.0.1", port, WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_OPEN_REQUEST_FLAGS(0)),
+    };
     // SAFETY: every handle is wrapped in `Handle` and closed once when dropped; buffers passed are locals that outlive the calls.
     unsafe {
-        let session = handle(WinHttpOpen(&HSTRING::from(AGENT), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, PCWSTR::null(), PCWSTR::null(), 0))?;
-        let connect = handle(WinHttpConnect(session.0, &HSTRING::from(host), INTERNET_DEFAULT_HTTPS_PORT, 0))?;
+        let session = handle(WinHttpOpen(&HSTRING::from(AGENT), proxy, PCWSTR::null(), PCWSTR::null(), 0))?;
+        // An old Windows without it only downloads more.
+        let _ = WinHttpSetOption(Some(session.0), WINHTTP_OPTION_DECOMPRESSION, Some(&DECOMPRESSION.to_ne_bytes()));
+        if matches!(server, Server::ThisPc(_)) {
+            WinHttpSetTimeouts(session.0, GAME_TIMEOUT, GAME_TIMEOUT, GAME_TIMEOUT, GAME_TIMEOUT)?;
+        }
+        let connect = handle(WinHttpConnect(session.0, &HSTRING::from(host), port, 0))?;
         let request = handle(WinHttpOpenRequest(
             connect.0,
             &HSTRING::from(method),
@@ -97,7 +131,7 @@ pub(crate) fn request(method: &str, url: &str, headers: &str, body: &[u8]) -> Re
             PCWSTR::null(),
             PCWSTR::null(),
             std::ptr::null(),
-            WINHTTP_FLAG_SECURE,
+            flags,
         ))?;
         let headers: Vec<u16> = headers.encode_utf16().collect();
         let data = (!body.is_empty()).then_some(body.as_ptr().cast::<c_void>());

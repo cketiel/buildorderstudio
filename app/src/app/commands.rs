@@ -7,16 +7,59 @@ use crate::platform::{credentials, launch};
 use crate::settings::{self, Panel};
 use crate::strings as s;
 use crate::ui::layout::ViewMode;
+use crate::ui::map_view::Face;
 use crate::ui::menu::{self, Command, Menu};
 use crate::ui::shell::SideButton;
 use crate::ui::view::{self, Action, Filter};
 
 use super::{App, Deferred, ZOOM_STEP};
 
+/// Whether a command acts on the document of the active tab, which has to be seen then.
+fn acts_on_document(c: Command) -> bool {
+    use Command as C;
+    matches!(
+        c,
+        C::Save
+            | C::SaveAs
+            | C::SavePlayer(_)
+            | C::Print
+            | C::PrintPreview
+            | C::Close
+            | C::View(_)
+            | C::Orientation(_)
+            | C::Toggle(_)
+            | C::Durations
+            | C::Queues
+            | C::Scouting
+            | C::TimeLimit(_)
+            | C::Range
+            | C::ZoomIn
+            | C::ZoomOut
+            | C::ZoomReset
+            | C::Undo
+            | C::Redo
+            | C::DeleteStep
+            | C::Editor
+            | C::AddOpponent
+            | C::Retime
+            | C::VarAdd
+            | C::VarBranch
+            | C::VarPromote
+            | C::VarDelete
+            | C::DbAddMine
+            | C::EditHelp
+            | C::SuggestCorrections
+            | C::ProposalExport
+    )
+}
+
 impl App {
     /// Runs a toolbar action. `solo` (Ctrl held) keeps only the chosen filter
     /// or player.
     pub(crate) fn apply(&mut self, a: Action, solo: bool) {
+        if self.face() == Face::Map && self.zoom_map(a) {
+            return;
+        }
         let o = &mut self.options;
         match a {
             Action::View(m) => o.mode = m,
@@ -79,6 +122,15 @@ impl App {
             self.set_notice(s::not_available(&menu::plain(&c.text())));
             return None;
         }
+        let needs_game =
+            matches!(c, Command::Save | Command::SaveAs | Command::SavePlayer(_) | Command::Print | Command::Range | Command::TimeLimit(_));
+        if needs_game && self.is_map_file() {
+            self.set_notice(s::tr().map_file_only.to_owned());
+            return None;
+        }
+        if acts_on_document(c) {
+            self.hide_card();
+        }
         match c {
             Command::Open => return Some(Deferred::OpenDialog),
             Command::StudyNew => return Some(Deferred::Menu(Menu::StudyRace)),
@@ -99,6 +151,8 @@ impl App {
             Command::StudyClose => self.close_study(),
             Command::ShowStudy => self.show_panel(Panel::Study),
             Command::ShowDatabase => self.show_panel(Panel::Database),
+            Command::ShowMaps => self.show_panel(Panel::Maps),
+            Command::ShowPlayers => self.show_panel(Panel::Players),
             Command::DbDownload => self.db_download(),
             Command::DbAddMine => self.db_add_mine(),
             Command::DbAddToStudy => self.db_add_to_study(),
@@ -223,6 +277,7 @@ impl App {
             options: self.options,
             shown: self.layout.mode,
             has_doc: self.doc().is_some(),
+            is_map_file: self.is_map_file(),
             sidebar: self.settings.sidebar_visible,
             recent: self.settings.recent.clone(),
             can_undo: self.bo_doc().is_some_and(|d| !d.undo.is_empty()),

@@ -28,6 +28,10 @@ pub(crate) enum Panel {
     Study,
     /// The build order databases: the official one and the user's own.
     Database,
+    /// The known maps.
+    Maps,
+    /// The rankings of players and their games.
+    Players,
 }
 
 impl Panel {
@@ -36,6 +40,8 @@ impl Panel {
             Panel::Explorer => "explorer",
             Panel::Study => "study",
             Panel::Database => "database",
+            Panel::Maps => "maps",
+            Panel::Players => "players",
         }
     }
 }
@@ -57,6 +63,10 @@ pub(crate) struct Settings {
     pub recent: Vec<PathBuf>,
     /// The study open in the Study panel, opened again at start.
     pub study: Option<PathBuf>,
+    /// Players whose card was seen last, the latest first (see `ui::players::Who::key`).
+    pub players_seen: Vec<String>,
+    /// Maps opened last in the Maps space, the latest first, by their `MapId`.
+    pub maps_seen: Vec<String>,
 }
 
 impl Default for Settings {
@@ -71,6 +81,8 @@ impl Default for Settings {
             lang: None,
             recent: Vec::new(),
             study: None,
+            players_seen: Vec::new(),
+            maps_seen: Vec::new(),
         }
     }
 }
@@ -156,12 +168,16 @@ impl Settings {
                     st.panel = match value {
                         "study" => Panel::Study,
                         "database" => Panel::Database,
+                        "maps" => Panel::Maps,
+                        "players" => Panel::Players,
                         _ => Panel::Explorer,
                     }
                 }
                 "study" if !value.is_empty() => st.study = Some(PathBuf::from(value)),
                 "language" => st.lang = Lang::from_code(value),
                 "recent" if st.recent.len() < MAX_RECENT && !value.is_empty() => st.recent.push(PathBuf::from(value)),
+                "player" if st.players_seen.len() < MAX_RECENT && !value.is_empty() => st.players_seen.push(value.to_owned()),
+                "map" if st.maps_seen.len() < MAX_RECENT && !value.is_empty() => st.maps_seen.push(value.to_owned()),
                 _ => {}
             }
         }
@@ -187,6 +203,12 @@ impl Settings {
         }
         for r in &self.recent {
             let _ = writeln!(out, "recent={}", r.display());
+        }
+        for player in &self.players_seen {
+            let _ = writeln!(out, "player={player}");
+        }
+        for map in &self.maps_seen {
+            let _ = writeln!(out, "map={map}");
         }
         out
     }
@@ -225,7 +247,11 @@ mod tests {
         st.add_recent(Path::new(r"C:\a.rep"));
         st.add_recent(Path::new(r"C:\b.rep"));
         st.add_recent(Path::new(r"c:\A.REP"));
+        st.players_seen = vec!["korea:Snow".into(), "nick:a=b".into()];
+        st.maps_seen = vec!["0123".into(), "4567".into()];
         let back = Settings::parse(&st.to_text());
+        assert_eq!(back.maps_seen, st.maps_seen);
+        assert_eq!(back.players_seen, st.players_seen);
         assert_eq!(back.replays_dir, st.replays_dir);
         assert!(!back.sidebar_visible);
         assert_eq!(back.sidebar_w, 333.0);

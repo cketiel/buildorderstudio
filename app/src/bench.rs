@@ -1,20 +1,61 @@
 //! Rendering benchmark: `buildorderstudio.exe --bench <report.tsv> <replays...>`.
 //!
 //! Scrolls each replay from start to end in every view (common vertical,
-//! common horizontal and separate), with a card
+//! common horizontal and separate) and plays it on the big map, with a card
 //! highlighted and its tooltip open, without waiting for the monitor, and
 //! writes the frame times as tab-separated values. `scripts/bench-render.ps1`
 //! runs it over the whole corpus.
 
 use std::fmt::Write as _;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use crate::app::with_app;
+use crate::app::{App, with_app};
 use crate::ui::layout::{Orientation, ViewMode};
 use crate::ui::view;
 
 /// Report column names.
 const COLUMNS: &str = "replay\tview\tframes\tavg_ms\tmax_ms\tfps\tfirst_ms\tdraw_calls_ms\tend_draw_ms\tpresent_ms\n";
+
+/// Frames of the map measured, from the start of the game to its end.
+const MAP_FRAMES: u16 = 60;
+/// How long the game's graphics are waited for.
+const ART_WAIT: Duration = Duration::from_secs(8);
+
+/// Plays the game on the big map from start to end, with the game's graphics when they are installed.
+fn bench_map(app: &mut App, path: &str) -> Option<(String, f64)> {
+    app.show_map(false);
+    let end = app.scene.as_ref()?.end;
+    let asked = Instant::now();
+    while !app.art.is_ready() && asked.elapsed() < ART_WAIT {
+        std::thread::sleep(Duration::from_millis(20));
+        app.art.receive();
+    }
+    let first = Instant::now();
+    app.render(0);
+    let first = first.elapsed().as_secs_f64() * 1000.0;
+    let (mut worst, mut prof) = (0.0f64, [0.0f64; 3]);
+    let started = Instant::now();
+    for i in 0..MAP_FRAMES {
+        app.seek(end as f32 * f32::from(i) / f32::from(MAP_FRAMES));
+        let frame = Instant::now();
+        app.render(0);
+        worst = worst.max(frame.elapsed().as_secs_f64() * 1000.0);
+        for (sum, part) in prof.iter_mut().zip(app.prof) {
+            *sum += part;
+        }
+    }
+    let n = f64::from(MAP_FRAMES);
+    let average = started.elapsed().as_secs_f64() * 1000.0 / n;
+    let name = std::path::Path::new(path).file_name().map_or_else(|| path.to_owned(), |n| n.to_string_lossy().into_owned());
+    let line = format!(
+        "{name}\tmap\t{MAP_FRAMES}\t{average:.2}\t{worst:.2}\t{:.0}\t{first:.1}\t{:.2}\t{:.2}\t{:.2}\n",
+        1000.0 / average,
+        prof[0] / n,
+        prof[1] / n,
+        prof[2] / n
+    );
+    Some((line, 1000.0 / worst))
+}
 
 /// Runs the benchmark and writes the report to `out`.
 pub(crate) fn run(out: &str, files: &[String]) {
@@ -97,6 +138,10 @@ pub(crate) fn run(out: &str, files: &[String]) {
                 report += &line;
                 worst_fps = worst_fps.min(fps);
             }
+        }
+        if let Some((line, fps)) = with_app(|app| bench_map(app, path)).flatten() {
+            report += &line;
+            worst_fps = worst_fps.min(fps);
         }
         with_app(super::app::App::close);
     }

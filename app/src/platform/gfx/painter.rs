@@ -5,13 +5,15 @@ use replay::ids::UnitType;
 use windows::Win32::Graphics::Direct2D::Common::{D2D_RECT_F, D2D_SIZE_U, D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_PIXEL_FORMAT};
 use windows::Win32::Graphics::Direct2D::{
     D2D1_ANTIALIAS_MODE_ALIASED, D2D1_BITMAP_PROPERTIES1, D2D1_DRAW_TEXT_OPTIONS_CLIP, D2D1_ELLIPSE,
-    D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC, D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR, D2D1_ROUNDED_RECT, ID2D1Bitmap1,
-    ID2D1StrokeStyle,
+    D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC, D2D1_INTERPOLATION_MODE_LINEAR, D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR,
+    D2D1_ROUNDED_RECT, ID2D1Bitmap1, ID2D1StrokeStyle,
 };
 use windows::Win32::Graphics::DirectWrite::{IDWriteFactory, IDWriteTextFormat};
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 
-use super::{BitmapKey, ICON_DRAW, Surface, TextCache, app_icon_bgra, rect};
+use crate::ui::flags;
+
+use super::{BitmapKey, ICON_DRAW, KeptPicture, Picture, PictureKey, Surface, TextCache, app_icon_bgra, rect};
 
 /// Drawing helpers over a surface already inside `BeginDraw`.
 pub(crate) struct Painter<'a> {
@@ -340,8 +342,18 @@ impl Painter<'_> {
 
     /// Draws a map from above, stretched to `r`.
     pub(crate) fn terrain(&self, terrain: &maps::Terrain, r: D2D_RECT_F) {
+        self.terrain_of(terrain.id(), r, || terrain);
+    }
+
+    /// Like [`Self::terrain`], for a map that `make` gives the first time it is drawn.
+    pub(crate) fn terrain_of<T: std::borrow::Borrow<maps::Terrain>>(&self, map: maps::MapId, r: D2D_RECT_F, make: impl FnOnce() -> T) {
         let mut cache = self.s.sprites.borrow_mut();
-        let bitmap = cache.entry(BitmapKey::Terrain(terrain.id())).or_insert_with(|| {
+        let bitmap = cache.entry(BitmapKey::Terrain(map)).or_insert_with(|| {
+            let made = make();
+            let terrain = made.borrow();
+            if terrain.pixels().is_empty() {
+                return None;
+            }
             let px: Vec<u8> = terrain.pixels().iter().flat_map(|&[red, green, blue]| [blue, green, red, 255]).collect();
             let (width, height) = (u32::from(terrain.width()), u32::from(terrain.height()));
             let props = D2D1_BITMAP_PROPERTIES1 {
@@ -357,6 +369,60 @@ impl Painter<'_> {
             // SAFETY: the device context, brush and bitmaps are ours and alive; every pointer passed is to a local that outlives the call.
             unsafe { self.s.target.DrawBitmap(&*b, Some(&raw const r), 1.0, D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC, None, None) };
         }
+    }
+
+    /// Draws a picture kept from one frame to the next under `key`, made by `make` the first time.
+    pub(crate) fn picture(&self, key: PictureKey, r: D2D_RECT_F, opacity: f32, make: impl FnOnce() -> Picture) {
+        let mut cache = self.s.pictures.borrow_mut();
+        let now = self.s.frame.get();
+        let kept = cache.entry(key).or_insert_with(|| {
+            let Picture { pixels, width, height } = make();
+            debug_assert_eq!(pixels.len(), (width * height * 4) as usize);
+            let props = D2D1_BITMAP_PROPERTIES1 {
+                pixelFormat: D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED },
+                dpiX: 96.0,
+                dpiY: 96.0,
+                ..Default::default()
+            };
+            let size = D2D_SIZE_U { width, height };
+            // SAFETY: the device context is ours and alive; `pixels` holds `width` × `height` pixels of 4 bytes and outlives the call.
+            let bitmap = unsafe { self.s.target.CreateBitmap(size, Some(pixels.as_ptr().cast()), width * 4, &raw const props).ok() };
+            KeptPicture { bitmap, bytes: pixels.len(), used: now }
+        });
+        kept.used = now;
+        if let Some(b) = &kept.bitmap {
+            // SAFETY: the device context and the bitmap are ours and alive; `r` is a local that outlives the call.
+            unsafe { self.s.target.DrawBitmap(b, Some(&raw const r), opacity, D2D1_INTERPOLATION_MODE_LINEAR, None, None) };
+        }
+    }
+
+    /// Physical pixels per logical pixel.
+    pub(crate) fn scale(&self) -> f32 {
+        self.s.scale
+    }
+
+    /// Draws the flag of a country `width` wide, from `left` on, with its centre at the height `middle`. Returns whether
+    /// there is one.
+    pub(crate) fn flag(&self, country: players::country::Country, (left, middle): (f32, f32), width: f32) -> bool {
+        let Some(flag) = flags::get(country) else { return false };
+        let mut cache = self.s.sprites.borrow_mut();
+        let bitmap = cache.entry(BitmapKey::Flag(country)).or_insert_with(|| {
+            let props = D2D1_BITMAP_PROPERTIES1 {
+                pixelFormat: D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED },
+                dpiX: 96.0,
+                dpiY: 96.0,
+                ..Default::default()
+            };
+            let size = D2D_SIZE_U { width: flags::WIDTH, height: flag.height };
+            // SAFETY: the pixels, `size` rows of four bytes a pixel, outlive the call that copies them.
+            unsafe { self.s.target.CreateBitmap(size, Some(flag.bgra.as_ptr().cast()), flags::WIDTH * 4, &raw const props).ok() }
+        });
+        let Some(bitmap) = bitmap else { return false };
+        let half = width * flag.height as f32 / flags::WIDTH as f32 / 2.0;
+        let r = rect(left, middle - half, left + width, middle + half);
+        // SAFETY: the bitmap and the device context are ours and alive.
+        unsafe { self.s.target.DrawBitmap(&*bitmap, Some(&raw const r), 1.0, D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC, None, None) };
+        true
     }
 
     /// Draws the app's own icon (from the executable's resources) in `r`.

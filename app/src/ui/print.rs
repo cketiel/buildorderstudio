@@ -22,6 +22,8 @@ use crate::strings as s;
 
 /// One step on paper.
 pub(crate) struct Row {
+    /// Its number in the viewer.
+    pub number: u32,
     /// Supply used and available, in half units.
     pub supply_x2: u16,
     pub cap_x2: u16,
@@ -254,7 +256,8 @@ pub(crate) fn page(title: &str, subtitle: &str, sections: &[Section]) -> String 
             if r.scout {
                 let _ = write!(
                     body,
-                    "<div class=\"r sc\"><span class=\"s\"><b>{}</b></span><span class=\"d\">⇢</span>{icon}<span class=\"n\"><i>{}</i></span><span class=\"t\"></span></div>",
+                    "<div class=\"r sc\"><span class=\"num\">{}</span><span class=\"s\"><b>{}</b></span><span class=\"d\">⇢</span>{icon}<span class=\"n\"><i>{}</i></span><span class=\"t\"></span></div>",
+                    r.number,
                     buildorder::bo::clock(r.frame),
                     esc(t.scout_step)
                 );
@@ -262,7 +265,8 @@ pub(crate) fn page(title: &str, subtitle: &str, sections: &[Section]) -> String 
             }
             let _ = write!(
                 body,
-                "<div class=\"r\"><span class=\"s\"><b>{}</b><small>/{}</small></span><span class=\"d\">-</span>{icon}<span class=\"n\">{}{key}</span><span class=\"t\">→ {}</span></div>",
+                "<div class=\"r\"><span class=\"num\">{}</span><span class=\"s\"><b>{}</b><small>/{}</small></span><span class=\"d\">-</span>{icon}<span class=\"n\">{}{key}</span><span class=\"t\">→ {}</span></div>",
+                r.number,
                 esc(used),
                 esc(cap),
                 esc(&buildorder::bo::item_name(r.item, r.level)),
@@ -302,10 +306,11 @@ header .app img {{ width: 18px; height: 18px; display: block; }}
 .sec h2 {{ font-size: 14px; margin: 0; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }}
 .sec .note {{ color: #333; font-style: italic; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }}
 .cols {{ display: flex; justify-content: center; gap: 4mm; overflow: hidden; }}
-.col {{ display: grid; grid-template-columns: repeat(5, max-content); grid-auto-rows: 8mm; align-items: center; column-gap: 1.6mm; align-content: start; }}
+.col {{ display: grid; grid-template-columns: repeat(6, max-content); grid-auto-rows: 8mm; align-items: center; column-gap: 1.6mm; align-content: start; }}
 .col + .col {{ border-left: 1px solid #bbb; padding-left: 4mm; }}
 .r {{ display: contents; }}
 .r > * {{ border-bottom: 1px solid #ddd; height: 100%; display: flex; align-items: center; }}
+.num {{ font-size: .8em; color: #555; justify-content: flex-end; }}
 .s {{ white-space: nowrap; }}
 .sc > * {{ border-top: 1px dashed #000; border-bottom: 1px dashed #000; }}
 .sc .s b {{ font-size: 1.3em; }}
@@ -457,7 +462,8 @@ mod tests {
 
     #[test]
     fn page_has_supply_first_and_icons() {
-        let rows = vec![Row { supply_x2: 16, cap_x2: 18, item: Item::Building(UnitType::PYLON), level: 0, frame: 1200, scout: false }];
+        let rows =
+            vec![Row { number: 1, supply_x2: 16, cap_x2: 18, item: Item::Building(UnitType::PYLON), level: 0, frame: 1200, scout: false }];
         let html = page("2 Gateway", "PvZ", &[Section { title: "Main".into(), note: String::new(), rows }]);
         assert!(html.contains("<b>8</b><small>/9</small>"));
         assert!(!html.contains("<script>alert"));
@@ -468,8 +474,10 @@ mod tests {
 
     #[test]
     fn scouting_row_has_time_instead_of_supply() {
-        let rows = vec![Row { supply_x2: 0, cap_x2: 0, item: Item::Unit(UnitType::PROBE), level: 0, frame: 1659, scout: true }];
+        let rows = vec![Row { number: 1, supply_x2: 0, cap_x2: 0, item: Item::Unit(UnitType::PROBE), level: 0, frame: 1659, scout: true }];
         let html = page("t", "s", &[Section { title: "p".into(), note: String::new(), rows }]);
-        assert!(html.contains("<div class=\"r sc\"><span class=\"s\"><b>1:09</b></span><span class=\"d\">⇢</span>"));
+        assert!(
+            html.contains("<div class=\"r sc\"><span class=\"num\">1</span><span class=\"s\"><b>1:09</b></span><span class=\"d\">⇢</span>")
+        );
     }
 }

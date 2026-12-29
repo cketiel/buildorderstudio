@@ -20,13 +20,14 @@ use windows::Win32::UI::Shell::{DragAcceptFiles, DragFinish, DragQueryFileW, HDR
 use windows::Win32::UI::WindowsAndMessaging::{
     CS_DBLCLKS, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW, GetSystemMetrics,
     HICON, HTCLIENT, IDC_ARROW, IDC_HAND, IDC_SIZEWE, IMAGE_ICON, LR_DEFAULTCOLOR, LoadCursorW, LoadIconW, LoadImageW, MINMAXINFO, MSG,
-    PostQuitMessage, RegisterClassExW, SM_CXSMICON, SM_CYSMICON, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, SetCursor, SetWindowPos,
-    TranslateMessage, WHEEL_DELTA, WM_ACTIVATE, WM_CHAR, WM_CLOSE, WM_DESTROY, WM_DPICHANGED, WM_DROPFILES, WM_ERASEBKGND,
+    PostQuitMessage, RegisterClassExW, SIZE_MINIMIZED, SM_CXSMICON, SM_CYSMICON, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, SetCursor,
+    SetWindowPos, TranslateMessage, WHEEL_DELTA, WM_ACTIVATE, WM_CHAR, WM_CLOSE, WM_DESTROY, WM_DPICHANGED, WM_DROPFILES, WM_ERASEBKGND,
     WM_GETMINMAXINFO, WM_KEYDOWN, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_PAINT,
-    WM_SETCURSOR, WM_SIZE, WM_SYSCHAR, WM_SYSKEYDOWN, WM_TIMER, WNDCLASSEXW, WS_EX_ACCEPTFILES, WS_OVERLAPPEDWINDOW,
+    WM_RBUTTONDOWN, WM_SETCURSOR, WM_SIZE, WM_SYSCHAR, WM_SYSKEYDOWN, WM_TIMER, WNDCLASSEXW, WS_EX_ACCEPTFILES, WS_OVERLAPPEDWINDOW,
 };
 use windows::core::{HSTRING, PCWSTR, Result, w};
 
+use crate::app::players_space::PLAYERS_TIMER;
 use crate::app::{App, Deferred, Drag, NOTICE_TIMER, with_app};
 use crate::strings as s;
 use crate::ui::menu::Menu;
@@ -202,6 +203,8 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
         // only cause flicker.
         WM_ERASEBKGND if with_app(|app| app.gfx.surface.is_none()) == Some(true) => default(hwnd, msg, wparam, lparam),
         WM_ERASEBKGND => LRESULT(1),
+        // A minimised window has no size: everything waits as it was until it is back.
+        WM_SIZE if wparam.0 as u32 == SIZE_MINIMIZED => LRESULT(0),
         WM_SIZE => {
             let (w, h) = ((lparam.0 & 0xffff) as u32, ((lparam.0 >> 16) & 0xffff) as u32);
             with_app(|app| {
@@ -255,6 +258,11 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
             with_app(|app| app.on_double_click(x, y));
             LRESULT(0)
         }
+        WM_RBUTTONDOWN => {
+            let (x, y) = mouse_pos(hwnd, lparam);
+            with_app(|app| app.on_right_click(x, y));
+            LRESULT(0)
+        }
         WM_MBUTTONUP => {
             let (x, y) = mouse_pos(hwnd, lparam);
             let next = with_app(|app| app.on_middle_click(x, y)).flatten();
@@ -270,6 +278,9 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
                 let splitter = matches!(app.drag, Some(Drag::Splitter(..) | Drag::EditorSplitter(..)))
                     || matches!(app.shell_hover, Some(Hit::Splitter | Hit::EditorSplitter));
                 let hand = matches!(app.hover, Hover::Button(_))
+                    || app.map_hover.is_some_and(crate::ui::map_view::Hit::is_button)
+                    || app.maps_hover.is_some_and(crate::ui::maps::Hit::is_button)
+                    || app.players_hover.is_some_and(crate::ui::players::Hit::is_button)
                     || matches!(app.shell_hover, Some(Hit::Start(_) | Hit::Recent(_) | Hit::Details(_)));
                 if splitter {
                     IDC_SIZEWE
@@ -314,6 +325,10 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
             with_app(App::clear_notice);
             LRESULT(0)
         }
+        WM_TIMER if wparam.0 == PLAYERS_TIMER => {
+            with_app(App::ask_for_games);
+            LRESULT(0)
+        }
         WM_DROPFILES => {
             // Each dropped file opens in its own tab.
             let paths = dropped_files(HDROP(wparam.0 as *mut _));
@@ -340,8 +355,25 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
             }
             default(hwnd, msg, wparam, lparam)
         }
+        crate::services::game_art::WM_ART => {
+            with_app(|app| {
+                app.art.receive();
+                app.invalidate();
+            });
+            LRESULT(0)
+        }
         crate::ui::panels::WM_DOWNLOADED => {
             let next = with_app(App::download_done).flatten();
+            deferred::run(hwnd, next);
+            LRESULT(0)
+        }
+        crate::app::maps_space::WM_MAP_DOWNLOADED => {
+            let next = with_app(App::map_downloaded).flatten();
+            deferred::run(hwnd, next);
+            LRESULT(0)
+        }
+        crate::services::players::WM_PLAYERS => {
+            let next = with_app(App::players_news).flatten();
             deferred::run(hwnd, next);
             LRESULT(0)
         }

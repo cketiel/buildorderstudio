@@ -23,6 +23,8 @@
 //! | `paint` | Drawing the panel |
 //! | `plan` | The Map tab: a build order on a chosen map |
 
+mod facts;
+pub(crate) use facts::speed as speed_text;
 mod field;
 mod keys;
 mod layout;
@@ -32,10 +34,10 @@ mod paint;
 mod plan;
 pub(crate) use keys::{DB_KEYS, field_choices, key_problem, key_separator, key_single};
 pub(crate) use layout::{help_blocks, layout, layout_locked, layout_replay};
-pub(crate) use map_section::lines as map_lines;
+pub(crate) use map_section::{lines as map_lines, map_title};
 pub(crate) use minimap::{Minimap, Overview};
 pub(crate) use paint::{Edited, paint};
-pub(crate) use plan::{MapChoice, Plan, layout_plan};
+pub(crate) use plan::{MapChoice, Plan, PlanView, layout_plan};
 
 use replay::build_order::Item;
 use replay::data::{self, Kind};
@@ -66,11 +68,13 @@ const CARD_H: f32 = 34.0 + 5.0 * (ROW_H + 4.0) + 14.0;
 const CARD_ICON: f32 = 92.0;
 const CARD_LABEL_W: f32 = 66.0;
 /// Height of the selected step's part (card, warnings, buttons).
-const STEP_H: f32 = CARD_H + 8.0 + WARN_H + 40.0;
+const STEP_H: f32 = CARD_H + 8.0 + WARN_H + 40.0 + 28.0;
 /// Width of the panel's scroll bar.
 const SCROLL_W: f32 = 8.0;
 /// Height of the box that explains the palette item pointed at.
 const STATUS_H: f32 = 104.0;
+/// Height of a row of [`facts`] in it.
+const FACT_H: f32 = 17.0;
 /// Height of a suggested id under a field.
 const SUGGEST_H: f32 = 24.0;
 /// Most ids suggested at once.
@@ -149,6 +153,9 @@ pub(crate) enum Hit {
     MapPick(usize),
     OwnBase(u8),
     EnemyBase(u8),
+    /// Shows the build order, or its step chosen, on the big map: the minimap, and a button.
+    Minimap,
+    OpenMap,
     /// Anywhere else in the panel.
     Panel,
 }
@@ -401,6 +408,8 @@ pub(crate) struct PaletteContext {
     /// Steps of the edited player that break the game's rules (item and
     /// time); `None` for a line that is not edited here.
     pub rules: Option<Vec<String>>,
+    /// Number of each step of the player being edited (see `Options::numbers`).
+    pub numbers: Vec<u32>,
     /// Colour of the player being edited.
     pub tint: u32,
     /// Worker of the player being edited (the scouting step's icon).
@@ -465,8 +474,7 @@ pub(crate) fn calc_answer(text: &str) -> Option<String> {
         return Some(crate::i18n::fill(t.calc_frames, &[&frames, &crate::document::editing::secs(frames), &bo::clock(frames)]));
     };
     let frames = (secs / 0.042).round() as u32;
-    let shown = format!("{secs:.1} s");
-    let shown = if crate::i18n::active().locale().starts_with("es") { shown.replace('.', ",") } else { shown };
+    let shown = format!("{} s", s::decimal(secs, 1));
     Some(crate::i18n::fill(t.calc_secs, &[&shown, &bo::clock(frames), &frames]))
 }
 

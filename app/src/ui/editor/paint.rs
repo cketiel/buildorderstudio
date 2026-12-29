@@ -12,8 +12,8 @@ use buildorder::bo::{self, BoFile};
 
 use super::keys::{choice_label, field_choices};
 use super::{
-    CARD_ICON, CARD_LABEL_W, Credit, Editor, Field, HelpLine, HelpRow, Hit, InfoRow, LABEL_W, MapLineKind, Note, PAD, PaletteContext,
-    ROW_H, Rects, SidePlayer, StepCard, calc_answer, value,
+    CARD_ICON, CARD_LABEL_W, Credit, Editor, FACT_H, Field, HelpLine, HelpRow, Hit, InfoRow, LABEL_W, MapLineKind, Note, PAD,
+    PaletteContext, ROW_H, Rects, STATUS_H, SidePlayer, StepCard, calc_answer, facts, value,
 };
 
 /// What the panel edits.
@@ -201,6 +201,16 @@ pub(crate) fn paint(p: &Painter, g: &Gfx, r: &Rects, edited: Edited<'_>, ed: &Ed
                 let color = if h == Hit::Delete && on { DANGER } else { TEXT };
                 crate::ui::view::centered(p, g, text, &fonts.body, b, rgba(color, 1.0));
             }
+            Hit::Minimap => {
+                if on {
+                    p.stroke_round(b, 0.0, rgba(ACCENT, 1.0), 2.0);
+                }
+            }
+            Hit::OpenMap => {
+                p.fill_round(b, 5.0, rgba(if on { CARD_HOVER } else { CARD }, 1.0));
+                p.stroke_round(rect(b.left + 0.5, b.top + 0.5, b.right - 0.5, b.bottom - 0.5), 5.0, rgba(BORDER, 1.0), 1.0);
+                crate::ui::view::centered(p, g, t.big_map_open, &fonts.body, b, rgba(ACCENT, 1.0));
+            }
             Hit::Suggest(i) => {
                 let Some((id, title)) = ed.suggestions.get(i) else { continue };
                 let picked = i == ed.pick;
@@ -355,6 +365,14 @@ pub(super) fn paint_status(p: &Painter, g: &Gfx, r: &Rects, b: D2D_RECT_F, hover
     p.fill_round(rect(b.left, b.top, b.left + 3.0, b.bottom), 1.5, rgba(color, 0.9));
     crate::ui::shell::paint_wrapped_in(p, g, &why, rect(inner.left, inner.top, inner.right, inner.top + 38.0), &fonts.small, TEXT);
     crate::ui::shell::paint_wrapped_in(p, g, &how, rect(inner.left, inner.top + 38.0, inner.right, inner.bottom), &fonts.small, MUTED);
+    // What it is like, or what it improves.
+    let mut y = b.top + STATUS_H;
+    for fact in facts::of(item) {
+        let label_w = (g.measure(&fact.label, &fonts.small) + 8.0).min((inner.right - inner.left) * 0.45);
+        p.text(&fact.label, &fonts.small, rect(inner.left, y, inner.left + label_w, y + FACT_H), rgba(MUTED, 1.0));
+        p.text(&fact.value, &fonts.small, rect(inner.left + label_w, y, inner.right, y + FACT_H), rgba(TEXT, 1.0));
+        y += FACT_H;
+    }
 }
 
 /// How long an item takes and the animation added at its end, if any.
@@ -364,7 +382,7 @@ pub(super) fn time_line(item: Item) -> String {
         Item::Unit(id) | Item::Building(id) => replay::data::unit(id).map_or(0, |d| u32::from(d.time)),
         _ => bo::build_time(item, 0),
     };
-    let mut line = t.item_time.replace("{s}", &format!("{:.1}", f64::from(base) * 0.042)).replace("{f}", &base.to_string());
+    let mut line = t.item_time.replace("{s}", &s::decimal(f64::from(base) * 0.042, 1)).replace("{f}", &base.to_string());
     if let Item::Unit(id) | Item::Building(id) = item {
         use replay::data::Finish;
         let fin = replay::data::finish(id);

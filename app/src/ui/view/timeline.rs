@@ -12,7 +12,7 @@ use crate::ui::theme::{ACCENT, BG, BORDER, DANGER, FAINT, MUTED, SHADOW, TEXT, T
 use super::header::pill;
 use super::{
     BADGE, Branch, FOOTER_H, Geo, HEADER_H, Hover, PILL_H, PILL_W, STEP_NO_W, ViewState, branch_rects, centered, clock, frame_of_second,
-    pcolor,
+    pcolor, view_origin,
 };
 
 /// The variation badges: a big number in the variation's colour.
@@ -393,6 +393,24 @@ pub(super) fn paint_heads(p: &Painter, f: &Fonts, doc: &BuildOrder, v: &ViewStat
         let (x, y) = if v.layout.horizontal { (h.x, h.y + geo.dy) } else { (h.x + geo.dx, h.y + geo.dy) };
         let fmt = if h.align_right { &f.bold_right } else { &f.bold };
         p.text(&text, fmt, rect(x + 2.0, y, x + h.w - 2.0, y + 22.0), rgba(color, 1.0));
+    }
+}
+
+/// The moment the map shows, as a line across the common view.
+pub(crate) fn paint_moment(p: &Painter, l: &Layout, scroll: f32, frame: u32, (width, height): (f32, f32)) {
+    if l.mode != ViewMode::Common {
+        return;
+    }
+    let last = l.knots.last().map(|&(f, _)| f).unwrap_or_default();
+    let Some(t) = l.t_of_frame(frame.min(last)) else { return };
+    let at = t + ANCHOR - scroll + view_origin(l);
+    let color = rgba(ACCENT, 0.75);
+    if l.horizontal {
+        if at > 0.0 && at < width {
+            p.line(at, HEADER_H, at, height, color, 1.5);
+        }
+    } else if at > HEADER_H && at < height {
+        p.line(0.0, at, width, at, color, 1.5);
     }
 }
 

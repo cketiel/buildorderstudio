@@ -385,7 +385,7 @@ impl Library {
         self.rows = match panel {
             Panel::Study => self.study_rows(),
             Panel::Database => self.database_rows(),
-            Panel::Explorer => Vec::new(),
+            Panel::Explorer | Panel::Maps | Panel::Players => Vec::new(),
         };
         self.selected = keep.and_then(|t| self.rows.iter().position(|r| r.target == t && t != Target::None));
     }

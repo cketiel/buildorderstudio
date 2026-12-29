@@ -85,6 +85,10 @@ pub(crate) enum Command {
     ShowStudy,
     /// Shows the Database panel.
     ShowDatabase,
+    /// Shows the Maps space.
+    ShowMaps,
+    /// Shows the Players space.
+    ShowPlayers,
     /// Downloads the official database, or its update.
     DbDownload,
     /// Adds the active build order to the user's database.
@@ -140,7 +144,7 @@ pub(crate) enum Command {
 }
 
 /// Commands with a fixed menu ID, in ID order from [`FIRST_ID`].
-const FIXED: [Command; 66] = [
+const FIXED: [Command; 68] = [
     Command::New,
     Command::Open,
     Command::Save,
@@ -181,6 +185,8 @@ const FIXED: [Command; 66] = [
     Command::StudyExport,
     Command::ShowStudy,
     Command::ShowDatabase,
+    Command::ShowMaps,
+    Command::ShowPlayers,
     Command::DbDownload,
     Command::DbAddMine,
     Command::DbAddToStudy,
@@ -323,6 +329,8 @@ impl Command {
             Command::StudyExport => t.cmd_study_export.into(),
             Command::ShowStudy => t.cmd_show_study.into(),
             Command::ShowDatabase => t.cmd_show_database.into(),
+            Command::ShowMaps => t.cmd_show_maps.into(),
+            Command::ShowPlayers => t.cmd_show_players.into(),
             Command::DbDownload => t.cmd_db_download.into(),
             Command::DbAddMine => t.cmd_db_add_mine.into(),
             Command::DbAddToStudy => t.cmd_db_add_to_study.into(),
@@ -455,6 +463,8 @@ pub(crate) struct State {
     /// The view actually shown (columns when the common one is not possible).
     pub shown: ViewMode,
     pub has_doc: bool,
+    /// The active document is a map file: there is nothing to save or print.
+    pub is_map_file: bool,
     pub sidebar: bool,
     pub recent: Vec<PathBuf>,
     pub can_undo: bool,
@@ -520,6 +530,7 @@ fn radio(command: Command, checked: bool) -> Entry {
 fn entries(menu: Menu, st: &State) -> Vec<Entry> {
     let o = &st.options;
     let t = s::tr();
+    let has_game = st.has_doc && !st.is_map_file;
     match menu {
         Menu::File => vec![
             item(Command::New),
@@ -528,10 +539,10 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
             Entry::Separator,
             item(Command::ChangeFolder),
             Entry::Separator,
-            Entry::Item { command: Command::Save, checked: false, radio: false, enabled: st.has_doc },
-            Entry::Item { command: Command::SaveAs, checked: false, radio: false, enabled: st.has_doc },
+            Entry::Item { command: Command::Save, checked: false, radio: false, enabled: has_game },
+            Entry::Item { command: Command::SaveAs, checked: false, radio: false, enabled: has_game },
             Entry::Separator,
-            on(Command::Print, st.has_doc),
+            on(Command::Print, has_game),
             on(Command::PrintPreview, false),
             Entry::Separator,
             Entry::Item { command: Command::NewWindow, checked: false, radio: false, enabled: st.has_doc },
@@ -604,11 +615,13 @@ fn entries(menu: Menu, st: &State) -> Vec<Entry> {
             let mut limits: Vec<Entry> =
                 (0..TIME_LIMITS.len()).map(|i| radio(Command::TimeLimit(i), o.step_limit == 0 && o.time_limit == TIME_LIMITS[i])).collect();
             limits.push(Entry::Separator);
-            limits.push(on(Command::Range, st.has_doc));
+            limits.push(on(Command::Range, has_game));
             vec![
                 check(Command::Explorer, st.sidebar),
                 Entry::Item { command: Command::Editor, checked: st.editor && st.is_bo, radio: false, enabled: st.is_bo },
                 item(Command::Refresh),
+                item(Command::ShowMaps),
+                item(Command::ShowPlayers),
                 Entry::Separator,
                 radio(Command::View(ViewMode::Common), common),
                 radio(Command::View(ViewMode::Separate), !common),

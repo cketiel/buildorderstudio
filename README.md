@@ -24,6 +24,7 @@
 - [Features](#features)
 - [Getting started](#getting-started)
 - [Usage](#usage)
+- [The `.bo` format](#the-bo-format)
 - [How it works](#how-it-works)
 - [Building from source](#building-from-source)
 - [Development tools](#development-tools)
@@ -40,20 +41,27 @@
 It brings everything a player needs to study them into one application: open, create, edit, save and
 print them.
 
-It works with two kinds of file:
+It opens four kinds of file:
 
 - **Replays (`.rep`)**: the recordings of games. Build Order Studio reads each player's build order from
   a replay and draws it on a timeline, so you can see exactly what was built and when.
 - **Build orders (`.bo`)**: the application's own format. A `.bo` is written from scratch or taken from
-  a replay, and edited step by step, with variations to answer what the opponent does.
+  a replay, and edited step by step, with variations to answer what the opponent does. It is plain text, and
+  [its structure is explained below](#the-bo-format).
+- **Maps (`.scx`, `.scm`)**: StarCraft's map files. Build Order Studio draws the map with its start positions and,
+  when it is one of the 125 it knows, tells the distances between them and how long each unit takes.
+- **Studies (`.bos`)**: repertoires of build orders organised by race and matchup, like a chess player's
+  opening repertoire. A whole study is shared as a single `.bosz` file.
 
-Build orders can be used one at a time or gathered into **studies**: repertoires organised by race and
-matchup, like a chess player's opening repertoire. And the **official database**,
+The **official database**,
 [Build Order Base](https://github.com/cketiel/buildorderbase), puts the known build orders within reach,
 with their aliases, their counters and a help page on how to play them.
 
 Use it to learn a new build order, compare your game with a pro's, prepare a repertoire for each
 matchup and take a printed sheet of the steps to your game.
+
+Two more areas complete it: the **Maps space**, with 125 known maps, their distances and how long each unit takes
+to cross them, and the **Players space**, with the rankings of the professionals and their latest games, ready to open.
 
 It is a native Windows application written in Rust: a single executable, no installer. The
 [manual](docs/MANUAL.md) explains every part of the application step by step.
@@ -77,6 +85,18 @@ It is a native Windows application written in Rust: a single executable, no inst
 - **Durations** on demand, in the colour of the kind of item: a dashed line while it is being made and a
   diamond where it is done. A cancelled or lost order shows its full planned time, an ✕ where it stopped
   and the rest in grey.
+- **The map of the game**: the other half of each tab. Every building on the tile where it was placed, the scouts
+  on their way and a time bar to play it, drawn with the graphics of the StarCraft installed on your PC (a
+  simplified map without it). Units wait at their rally points and everything carries its step number. **Distances**
+  tells how far every main and natural is from any start position, and how long any unit takes, walking or flying.
+  Map files (`.scx`, `.scm`) open too. Timeline and map share the moment and the selection, and fit side by side.
+- **The Maps space**: a gallery of the 125 known maps, or a table that sorts by any column, with a search by name or
+  author and filters by players, ladder and terrain. Each map opens large, beside its measured distances and its
+  information: author, description, start positions and ladder seasons. Its file is not needed, and ladder maps are
+  downloaded from the game's server without StarCraft open.
+- **The Players space**: the Korean professionals and the players of the Bombastic Starleague, with their country's flag,
+  ratings, all their nicks and their latest games on ShieldBattery and Battle.net: 1v1 at first, or 2v2, 3v3 and 4v4. A click opens the replay of a game, ready to read its build
+  order, or saves its `.rep`. Battle.net games need StarCraft open; everything else does not.
 - **The game's own data**: every useful setting of `units.dat`, `upgrades.dat` and `techdata.dat`
   (costs, times, supply, hit points, shields, armour, sizes, flags such as power, creep or two units per
   egg, upgrade levels, energy) is read from the installation into the program's tables, and the rules
@@ -110,7 +130,7 @@ It is a native Windows application written in Rust: a single executable, no inst
   Save dialog opens in the middle of the window and saves to a folder of the PC, a folder of the open
   study or your database. `.bo` files open in their own tab like replays.
   They are saved by default in your library, `Documents\Build Order Studio\Build orders`, which the explorer
-  shows below the replays folder. The format is described in [docs/FILE-FORMATS.md](docs/FILE-FORMATS.md).
+  shows below the replays folder. [The `.bo` format](#the-bo-format) is explained below.
 - **A build order editor**: next to an open `.bo`, a panel with three tabs. **Steps**, open by default, holds the players, the selected step as a card (its
   icon large, in the player's colour, beside its time, supply and note) and a palette with the race's
   units, buildings and research; clicking an item adds it after the selected step. **Properties** holds
@@ -151,7 +171,7 @@ It is a native Windows application written in Rust: a single executable, no inst
   research is drawn in the console's yellow with its level on the badge, and each player can take any
   of the game's 16 colours (the colour dot in the Steps tab). Races are shown by their worker's icon.
 - **Remembers** the language, the replays folder, the side bar and the recent files between sessions.
-- **A single executable** of about 3 MB, the sprites included: no installer, no runtime and no DLLs of its own.
+- **A single executable**, with the sprites, the maps and their distances included: no installer, no runtime and no DLLs of its own.
 - **Fast**: a replay on screen in under 100 ms, parsed in about half a millisecond, and smooth
   scrolling on every replay tested. See [docs/METRICS.md](docs/METRICS.md).
 - **Multilingual**: English and Spanish, with more languages on the way.
@@ -182,7 +202,7 @@ A `.bo` opens with the editor on the right (`F4` hides or shows it). Click a car
 change its time (`m:ss`) or write a note, add steps from the palette, and press `Ctrl+S` to save.
 `Ctrl+N` starts an empty build order: choose the race and add its steps one by one.
 
-You can also press `Ctrl+O` to open a replay from anywhere, drag replays onto the window, use
+You can also press `Ctrl+O` to open a replay or a map (`.scx`, `.scm`) from anywhere, drag files onto the window, use
 **Open with…** from File Explorer, or pass them on the command line:
 
 ```powershell
@@ -203,7 +223,7 @@ buildorderstudio.exe "C:\Replays\game.rep"
 | Keep only that filter or player | `Ctrl` + click |
 | Zoom | `Ctrl` + wheel, `+`, `-`, `0` |
 | Scroll | Wheel, arrows, `Page Up`, `Page Down`, `Home`, `End` |
-| Open a replay or build order, close its tab | `Ctrl+O`, `Ctrl+W` |
+| Open a replay, build order or map, close its tab | `Ctrl+O`, `Ctrl+W` |
 | Save a player's build order as `.bo` | `Ctrl+Shift+S` |
 | New build order, save it | `Ctrl+N`, `Ctrl+S` |
 | Undo, redo | `Ctrl+Z`, `Ctrl+Y` |
@@ -229,6 +249,62 @@ buildorderstudio.exe --lang es "C:\Replays\game.rep"
 | --- | --- |
 | `en` | English (default) |
 | `es` | Español |
+
+## The `.bo` format
+
+A `.bo` file holds a build order as plain text (UTF-8). It can be read and edited with any text editor, compared between
+versions and shared in a message. This one shows its main parts:
+
+```text
+BuildOrderStudio build-order 2
+origin = edited
+title = 2 Gate Zealot
+race = Protoss
+matchup = PvZ
+player = Protoss X
+map = Fighting Spirit
+tags = early, aggressive
+notes = Pressure before the natural finishes.
+
+[steps]
+# time  frame  supply  item  | note
+0:50    1197   8/9     Pylon @at(main)
+1:20    1916   9/17    Scouting
+1:22    1954   9/17    Gateway @at(main)
+1:47    2566   11/17   Gateway @at(main)
+2:03    2941   12/17   Zealot @done(Gateway)  | First Zealot to the natural
+2:13    3190   14/17   Zealot [cancelled 3300]
+
+[variation 1 "vs 9 Pool" from 4]
+trigger = 1:30 | Spawning Pool seen at 9 supply
+1:47    2566   11/17   Forge @at(natural)
+```
+
+| Part | What it holds |
+| --- | --- |
+| First line | The name of the format and its version |
+| Header | One `key = value` per line. `origin` says whether the build order is faithful to a replay (`replay`), was changed afterwards (`edited`) or was written by hand (`scratch`) |
+| `[steps]` | The steps, one per line: time, frame, supply used and available, item and, after a `\|`, an optional note |
+| `[opponent-steps]` | The steps of the other player, when the file holds both |
+| `[flights]`, `[opponent-flights]` | The Terran buildings that lifted off and landed |
+| `[variation …]` | Another line of play: its number, its name and the step it branches from, with what is seen of the opponent in `trigger` |
+| `[help en]` | The explanation of the build order in Markdown, one section per language |
+
+The `frame` is the exact moment of a step; the time beside it is for people and is written again on every save. Other
+details can follow the item:
+
+| Mark | Meaning |
+| --- | --- |
+| `@done(Gateway)`, `@pct(50 Lair)`, `@gas(100)`, `@min(300)` | What the step waits for: something finished or half done, or an amount of gas or minerals |
+| `@at(natural)` | Where the building goes, in words that are good on any map |
+| `@tile(8,37)`, `@rally(1184,3300)` | The exact tile of a building and the rally point of a unit, saved from a replay |
+| `[cancelled 3300]`, `[lost 14520]`, `[supply blocked]`… | What happened to that order in the game |
+
+The format has grown without leaving older files behind. **Version 1** has the steps, both players, the variations and the
+help; **version 2** adds the places, tiles and rally points. Build Order Studio reads both and writes the oldest version
+that holds everything in the file. It also keeps the keys and sections it does not know, so nothing is lost on saving.
+
+[docs/FILE-FORMATS.md](docs/FILE-FORMATS.md) has the complete reference, together with studies (`.bos`) and proposals (`.bop`).
 
 ## How it works
 
@@ -314,19 +390,21 @@ above, but it makes reading, debugging and profiling the code much easier.
 buildorderstudio/
 ├─ crates/
 │  ├─ replay/            Replay reader and build order extraction (no Windows dependencies)
-│  ├─ buildorder/        Build order files, studies, proposals, retiming and replay analysis
+│  ├─ buildorder/        Build order files, studies, proposals, retiming and corrections
 │  ├─ buildorder-store/  Build orders on disk: databases, study folders, replay identification
-│  ├─ engine/            Game simulator
-│  ├─ maps/              Ladder maps: recognising them and the travel times measured on them
+│  ├─ engine/            Game simulator, in development
+│  ├─ maps/              Known maps: recognising them, their cards, ground and measured distances
+│  ├─ players/           Known players and their accounts, rankings and recent games
 │  ├─ sc-data/           Reader of the game's own files, for the development tools
 │  └─ support/           Utilities: zip, SHA-256, JSON, text merge, message templates
 ├─ app/               Windows application: Win32 + Direct2D + DirectWrite
 │  ├─ build.rs        Icon, version information and manifest embedded in the executable
 │  └─ src/            app, platform (window, graphics, dialogs, network), ui, document, services, i18n
-├─ assets/            Application icon and unit icon atlas
-├─ docs/              Architecture, Rust guide, file formats, test corpus, metrics and screenshots
+├─ assets/            Application icon, unit icon atlas, sprites and flags
+├─ docs/              Manual, architecture, file formats, maps, engine notes, Rust guide, metrics and screenshots
 ├─ worker/            Key service for contributors without a GitHub account
-├─ scripts/           Asset generation, benchmarks and screenshots (PowerShell)
+├─ scripts/           Asset generation, benchmarks and screenshots (PowerShell and Python)
+├─ .github/           Continuous integration, releases and issue templates
 └─ tests/             Test corpus, downloaded locally (not versioned)
 ```
 
@@ -346,6 +424,7 @@ cargo run --release -p replay --example header -- tests\corpus\scr121_1v1_pvz_po
 | `scripts\bench-render.ps1` | Measures frames per second while scrolling through the whole corpus |
 | `scripts\capture-window.ps1` | Opens a replay (or the start page) and saves a screenshot of the window |
 | `scripts\make-icons.ps1` | Rebuilds the icon atlas and `app/src/ui/icon_map.rs` |
+| `scripts/make-flags.py` | Packs the flags of `assets/flags` into the file the executable embeds |
 | `scripts/match-icon.py` | Adapts an image to the style of the game icons (needs Pillow; see docs/ICONS.md) |
 | `scripts\make-app-icon.ps1` | Draws the application icon |
 | `scripts\make-reference.ps1` | Regenerates screp's reference output for the tests |
@@ -405,7 +484,12 @@ cargo test --workspace
 - [x] Map section in the replay viewer: start positions, scouting order, the replay's scout against the straight trip, where the enemy scout comes from, attack times
 - [x] Minimap in the Map section, on any map: start positions and, on the maps whose ways are recorded, the scouts' ways
 - [x] A build order on the map you choose: scouting and arrival times, and buildings by place
-- [ ] Map analyzer: the ground and the ways of every map of the season
+- [x] The big map: every building on its exact tile, drawn with the installed game's graphics, with a time bar and side by side with the timeline
+- [x] Distances from any start position to every main and natural, for any unit, on 125 maps, with the units at their rally points
+- [x] Open map files (`.scx`, `.scm`) to see the map and its distances
+- [x] Maps space: gallery and table of the known maps, each with its distances and information, and the download of the ladder's
+- [x] Players space: rankings, cards with every nick, and the latest games with their replays
+- [ ] Map analyzer: work out the ground ways of any map in the application
 - [x] Editing the variation tree from the Edit menu: add, move the branch point, promote, delete
 - [x] Editing the steps of a variation in its own column
 - [x] Changing an id everywhere from the editor panel

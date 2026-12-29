@@ -1,12 +1,15 @@
 # File formats and workspace
 
-Build Order Studio works with three kinds of files:
+Build Order Studio works with these files:
 
 | Extension | What it is | Build Order Studio |
 | --- | --- | --- |
 | `.rep` | A StarCraft replay | Reads it, never changes it |
 | `.bo` | One build order: one player's sequence of orders, with notes | Creates, edits and saves it |
 | `.bos` | A study: a repertoire of build orders organised in folders | Creates, edits and saves it |
+| `.bosz` | A study packed with all its build orders in one file, to share it | Creates and opens it |
+| `.scx`, `.scm` | A StarCraft map | Opens it, never changes it |
+| `.bop` | A proposal to the official database | Creates and imports it |
 
 ## How the window is organised
 
@@ -15,10 +18,10 @@ has as much room as it needs:
 
 | Area | What it holds |
 | --- | --- |
-| Activity bar, far left | Explorer and Study buttons; clicking the active one hides the side bar |
-| Side bar, resizable | **Explorer**: folders and files on disk. **Study**: the open study's tree |
+| Activity bar, far left | Explorer, Study, Database, Maps and Players buttons; clicking the active one hides the side bar |
+| Side bar, resizable | **Explorer**: folders and files on disk. **Study**: the open study's tree. **Database**: the build orders of the databases. **Maps** and **Players**: their search and filters |
 | Details below the tree | The selected file: map, matchup, length, date, players, and **Open in viewer** |
-| Document tabs | One tab per open replay or build order; `Ctrl+Tab` switches, middle click closes |
+| Document tabs | One tab per open replay, build order or map; `Ctrl+Tab` switches, middle click closes |
 | Start page | Recent files and the first actions: open a replay, browse the replays folder, new build order, studies |
 | Status bar | Hints, notices and timings |
 
@@ -115,7 +118,7 @@ opponent-color = red
   (`12/17*`) means the user typed it: it is kept, and the steps after it count from it.
 - What happened to an order in the game follows its item in brackets: `[cancelled <frame>]`,
   `[lost <frame>]` (a building placed again on the same spot later, so it was gone by that frame),
-  `[rejected]`, `[supply blocked]` or `[impossible]`. Steps without brackets went through.
+  `[rejected]`, `[supply blocked]`, `[no resources]` or `[impossible]`. Steps without brackets went through.
 - Items use the game's English names; a 3-level upgrade carries its level after the name
   (`Protoss Ground Weapons 2`). Completion times are not stored: they come from the game's
   production times. Saving from a replay keeps every order, with what happened to it, so the file shows
@@ -132,8 +135,16 @@ opponent-color = red
   from a 1v1 replay on a [known map](MAPS.md) gets the nearest of them, when its centre is within 20 tiles;
   other expansions have no name. Buildings made from another one or added to it (Lair, Sunken Colony, Machine
   Shop...) are where that one is.
-- A file with places is written as version 2 (`BuildOrderStudio build-order 2`), which applications before
-  the places do not open; they say it is a newer version. A file without them is still version 1.
+- **Tiles**: a building saved from a replay also keeps the exact tile of its top left corner, after its place:
+  `Hatchery @at(natural) @tile(8,37)`. Tiles are good only on their map, so the header says which one:
+  `map-id` (the map's [fingerprint](MAPS.md)), `start` and `enemy-start` (the start locations of the two
+  players, `x,y` in pixels). Changing a building's place in the editor removes its tile.
+- **Rally points**: a unit saved from a replay keeps where its building sent it, in pixels of the same map:
+  `Zealot @rally(1184,3300)`. A unit whose building had no rally point has none.
+- **Flights**: `[flights]` and `[opponent-flights]` keep the Terran buildings that lifted off and landed, one a line:
+  `<frame> lift <x>,<y>` (the tile left) and `<frame> land Barracks <x>,<y>` (the tile taken). They need `map-id` too.
+- A file with places or tiles is written as version 2 (`BuildOrderStudio build-order 2`), which applications
+  before them do not open; they say it is a newer version. A file without them is still version 1.
 - **Variations** are the ChessBase-like tree: other lines that branch off the main one.
 
   ```text
@@ -160,6 +171,10 @@ opponent-color = red
   - In the viewer, numbered badges mark where each variation branches off. Hovering one shows its
     first steps; clicking opens it beside the main line, aligned in time, and **‹ Main line** closes it.
 
+- **Database keys**: `id`, `alias`, `type`, `difficulty`, `counters` and the rest that a build order of a database has are
+  listed in [STUDIES-AND-DATABASE.md](STUDIES-AND-DATABASE.md).
+- **Unknown keys and sections** are kept when the file is saved again, so what another application or a newer version adds
+  is not lost.
 - **Help**: `[help <lang>]` sections hold the explanation of the build order in Markdown, one per
   language code (`[help es]`, `[help en]`), after the variations. Blank lines and headings are kept as
   written; a line starting with `[` is written `\[` so it is not read as a section head. The official
@@ -179,8 +194,6 @@ the game's costs and production times, a constant mining rate per worker (at mos
 minerals, 3 per finished gas building) and a larva every 342 frames. The result is an estimate: a
 replay gives the real times. The build order database marks such files with `timing = estimated`, and
 recalculates them with `buildorderstudio --retime <files>`, which opens no window.
-- Unknown keys and sections are kept when the file is saved again, so a newer version's additions are
-  not lost by an older one.
 
 ## `.bop`: a proposal to the official database
 

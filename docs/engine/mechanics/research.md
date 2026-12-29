@@ -23,7 +23,7 @@ and their effects.
 | RES-STA-002 | Some technologies are available without research. `techdata.dat` has a `researched` field; whether it marks them is *to be checked*. | Measurement |
 | RES-EFF-001 | Each level of a weapon's `damage_upgrade` adds `damage_bonus` to its damage. | PyMS |
 | RES-EFF-002 | Each level of a unit's `armor_upgrade` adds 1 to its armour. | PyMS hints; *to be checked* |
-| RES-EFF-003 | Upgrades that change speed, range, energy or other settings change them by amounts that are *to be checked*, upgrade by upgrade. | Measurement |
+| RES-EFF-003 | Upgrades that change speed do it by the amounts in [movement.md](movement.md#speeds); those that change range, energy, sight or capacity, by the amounts in `crates/replay/src/effects.rs`. Ranges, energy and sight were measured upgrade by upgrade on 2026-12-28; the capacities (Reaver, Carrier, Overlord) are *to be checked* in the game. | Measurement |
 | RES-EFF-004 | An upgrade or technology takes effect on the frame its research finishes. *To be checked*. | Measurement |
 
 ## Validation

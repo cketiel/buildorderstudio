@@ -59,12 +59,13 @@ toda la aplicación.
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Barra de actividad** (a la izquierda del todo): tres iconos que cambian el panel lateral entre
-  **Explorador**, **Estudio** y **Base de datos**.
+- **Barra de actividad** (a la izquierda del todo): cinco iconos que cambian el panel lateral entre
+  **Explorador**, **Estudio**, **Base de datos**, [**Mapas**](#el-espacio-mapas) y [**Jugadores**](#el-espacio-jugadores).
 - **Panel lateral**: muestra archivos, el estudio abierto o las bases de datos. Arriba tiene sus
   botones; abajo, un recuadro con los **detalles** del elemento seleccionado y el botón **Abrir en el
   visor**. `Ctrl+B` lo muestra u oculta, y su borde se arrastra para cambiar el ancho.
-- **Pestañas**: cada replay o build order abierto ocupa una pestaña. La `×` (o `Ctrl+W`) la cierra; un
+- **Pestañas**: cada replay o build order abierto ocupa una pestaña con dos mitades: su línea de tiempo y
+  su [mapa](#el-mapa-grande). La `×` (o `Ctrl+W`) la cierra; un
   punto `●` indica cambios sin guardar.
 - **Cabecera del documento**: el título, el enfrentamiento, la duración y el origen del build order;
   los botones **Guardar**, **Imprimir** y **Guardar como…**, y una ficha por jugador.
@@ -98,7 +99,7 @@ Hay varias maneras:
 1. En el **Explorador**, que muestra la carpeta de replays de StarCraft: selecciona un replay para ver
    sus detalles (mapa, enfrentamiento, duración, fecha y jugadores) y ábrelo con doble clic, `Intro` o
    **Abrir en el visor**.
-2. **Archivo → Abrir…** (`Ctrl+O`) para un replay de cualquier carpeta.
+2. **Archivo → Abrir…** (`Ctrl+O`) para un replay de cualquier carpeta. También abre [archivos de mapa](#archivos-de-mapa).
 3. Arrastrar uno o varios replays a la ventana.
 4. Desde el Explorador de archivos de Windows, con **Abrir con…**.
 
@@ -168,12 +169,12 @@ Rueda del ratón, flechas, `RePág`, `AvPág`, `Inicio` y `Fin`, o arrastrar la 
 
 El panel de la derecha de un replay muestra su **minimapa**, sea cual sea el mapa: el suelo, los minerales (azul)
 y los géiseres (verde), cada posición de salida (un anillo blanco) y dónde empezó cada jugador, en su color. En
-Fighting Spirit, KnockOut, Octagon y Radeon dibuja además los exploradores, en el color de su jugador: una línea
-continua para el camino entre las bases a las que fue el primer explorador, tal como lo andan las unidades del
+los mapas con trayectos medidos dibuja además los exploradores, en el color de su jugador: una línea
+continua para el camino entre las bases a las que fue cada explorador, tal como lo andan las unidades del
 juego, y en un 1v1 una línea discontinua para el camino directo hasta el rival, si el explorador no lo hizo. El
 replay registra clics, así que los pasos exactos del explorador no se conocen.
 
-Si el replay se jugó en un mapa de ladder de la temporada ([MAPS.md](MAPS.md)), el panel de la derecha muestra,
+Si el replay se jugó en uno de los mapas que conoce el programa ([MAPS.md](MAPS.md)), el panel de la derecha muestra,
 bajo **Mapa**, lo que dicen de la partida los tiempos de viaje medidos:
 
 - **Dónde empieza cada jugador**, como posición de reloj, y cómo están entre sí: en horizontal, en vertical o en
@@ -190,6 +191,156 @@ sigue andando desde antes de llegar a ella. Un trayecto que la medición no pudo
 fiable** o **por comprobar en el juego**, nunca una cifra. En un mapa que no está en la tabla, la sección lo
 dice.
 
+### El mapa grande
+
+Pulsa la mitad **Mapa** de la pestaña, el minimapa o **Ver en el mapa →** (o `M`). Es la misma partida, vista desde
+arriba:
+
+- **Edificios**: cada uno en la casilla donde se puso, a su tamaño real y en el color de su jugador. Mientras se
+  construye es translúcido, con borde discontinuo y una barra verde.
+- **Unidades**: cada soldado, hechicero, transporte u Overlord en el lugar al que se le envió al hacerlo: el punto de
+  reunión de su edificio o, si no tiene, junto a él. Los obreros no se muestran. A partir de una docena de unidades en
+  un mismo sitio se dibuja una de cada tipo, con cuántas hay.
+- **Número de paso**: cada edificio y cada unidad lleva el número de su tarjeta en la línea de tiempo.
+- **Exploradores**: el obrero avanza por su camino, en los mapas con rutas registradas, con cuándo salió, cuándo llega y
+  cuánto recorre. Lleva el número de su paso, y si hay dos exploradores se ven los dos. Al llegar desaparece del mapa,
+  porque el replay no dice qué hizo después: **haz clic en su línea** y aparece al final de ella, con su número y sus
+  datos; haz clic en otro sitio y se vuelve a ocultar. Si dos exploradores van por el mismo camino, cada clic pasa al
+  siguiente.
+- **Moverse**: la rueda acerca hacia el puntero, arrastrar mueve el mapa, y arriba a la derecha están los botones
+  `+`, `−` y el último, que muestra el mapa entero.
+- **Qué mostrar**: arriba, cada jugador, **Unidades**, **Exploración**, **Distancias**, **Nombres** y **Cuadrícula**.
+- **Detalles**: haz clic en un edificio o una unidad, o en una fila de la lista de la derecha (**Construido hasta…**,
+  con los mismos números), para ver cuándo empezó, cuándo
+  estuvo listo y su casilla. **← Ver en la línea de tiempo** lleva a su tarjeta; el doble clic en una tarjeta lleva
+  a su edificio.
+- **Barra de tiempo**: reproduce, arrastra a cualquier momento o cambia la velocidad. Cada marca es un edificio, en
+  el color de su jugador.
+
+**Lado a lado**, a la derecha de las pestañas, muestra a la vez la línea de tiempo y el mapa (también con
+`Ctrl`+clic en una mitad de la pestaña). Las dos comparten el momento y la selección.
+
+Con StarCraft: Remastered instalado, el mapa se dibuja con los gráficos del propio juego. Se leen de la instalación
+y no se copia nada. Sin él, el mapa es simplificado.
+
+Un replay registra órdenes, así que un edificio destruido por el rival sigue en el mapa salvo que algo posterior
+muestre que ya no estaba, y una unidad se queda donde se la envió al hacerla: el replay no dice adónde fue después ni
+cuándo murió.
+
+**Un build order guardado antes de que los archivos tuvieran las casillas** nombra su replay: si el replay está en la
+carpeta del build order o en la de replays, sus edificios y unidades van en su lugar exacto. Si no está, no se
+dibujan, y el mapa dice qué replay falta.
+
+#### Distancias
+
+**Distancias** abre un formulario junto al mapa para saber cuánto separa las mains y las naturals, y cuánto tarda una
+unidad:
+
+1. **Distancias desde**: el punto de vista. Cada botón es una posición de inicio, con su hora del reloj: primero las de
+   los jugadores, con su color y su nombre, y después las libres, en gris. Debajo se elige su **main** o su **natural**.
+2. **Hasta**: todas las demás mains y naturals del mapa, cada una con sus casillas y su tiempo. Haz clic en una para
+   dibujar su camino en el mapa; pasa el ratón por otra para compararla. **Intercambiar** va del segundo lugar al
+   primero.
+3. **La unidad**: elige la raza y la unidad. Las terrestres están en la primera fila, en ámbar; las que vuelan, en la
+   segunda, en celeste. El camino de una terrestre es una línea continua y el de una que vuela, discontinua. Si la
+   unidad tiene una mejora de velocidad, marca la casilla para verla con ella.
+4. **Exacto** o **Solo la velocidad**: el exacto lo cuenta todo (arranque, aceleración y giros); el otro es el largo del
+   camino a la velocidad máxima.
+5. **El resultado**: la velocidad de la unidad (píxeles por frame y casillas por segundo), el tiempo, el largo del
+   camino, cuánto añaden el arranque y los giros, y de dónde sale y adónde llega.
+
+Los tiempos son de juego en velocidad Fastest, con los frames entre paréntesis: `45,5 s (1083)`. Los lugares llevan sus
+coordenadas en píxeles, entre corchetes: `Main [288, 272]`; una casilla son 32 píxeles.
+
+Los trayectos se midieron antes en cada mapa: una sola unidad, con una orden de mover (o, por tierra, pasando por las
+naturals o por el centro cuando así es más rápido), hasta el borde de la base. Si un trayecto no tiene una medida
+fiable, el formulario usa el medido en sentido contrario y lo dice, o no muestra tiempo. En un mapa sin medir, las
+unidades que vuelan se calculan con su velocidad y las terrestres no tienen tiempos.
+
+#### Archivos de mapa
+
+Un archivo de mapa (`.scx` o `.scm`) se abre en su propia pestaña, desde el Explorador, con **Archivo → Abrir…** o
+arrastrándolo a la ventana. Muestra solo el mapa: el terreno, los recursos, las posiciones de inicio con sus
+coordenadas, la cuadrícula y las distancias. En un mapa sin medir se ven sus posiciones de inicio, sin naturals.
+
+#### El espacio Mapas
+
+El cuarto icono de la barra de actividad (o **Ver → Mostrar el espacio Mapas**) llena la ventana con los 125 mapas conocidos. Hay
+dos formas de verlos, arriba a la derecha:
+
+- **Galería**: la imagen de cada mapa con sus posiciones de inicio, su autor, su tamaño y a cuántas casillas están los dos mains
+  más cercanos, para una unidad que camina. Se ordenan por ladder (los de la temporada actual, los de temporadas anteriores y los
+  demás), por nombre o por la distancia entre mains. Con StarCraft instalado, las imágenes usan los gráficos del juego.
+- **Tabla**: una fila por mapa. Toca un título para ordenar por él, y otra vez para invertir el orden. En una ventana estrecha se
+  ocultan las columnas menos importantes.
+
+A la izquierda están el buscador, por nombre o autor, y los filtros por jugadores, ladder y terreno. Cada uno dice cuántos mapas
+quedarían con los demás filtros puestos. Debajo están los últimos mapas que abriste.
+
+Un clic abre un mapa: en grande a la izquierda y, a la derecha, una columna con dos pestañas. En una ventana estrecha la columna
+va debajo del mapa.
+
+- **Distancias**: el formulario de [distancias](#distancias). Sobre el mapa, un clic en un main o en una natural lo elige como
+  destino, y un clic derecho, como origen.
+- **Información**: la descripción que el autor escribió en el mapa, su ficha (nombre original, autor, tamaño, terreno, temporadas
+  de ladder y los dos mains más cercanos), las coordenadas de sus posiciones y su archivo, con **Copiar enlace**.
+
+La rueda acerca y aleja, y arrastrando se mueve el mapa; los botones que tiene encima también acercan, lo muestran entero y dibujan
+una **cuadrícula**, con una línea cada 8 casillas desde lejos y una por casilla desde cerca. Arriba:
+
+- **‹** y **›**, o Izquierda y Derecha, pasan al mapa anterior o al siguiente entre los encontrados.
+- **Abrir en una pestaña** lo deja en una pestaña, junto a tus replays, sin necesitar su archivo.
+- **Descargar** guarda el archivo donde elijas. Los mapas del ladder están en el servidor del juego y no hace falta tener StarCraft
+  abierto ni instalado. Los que nunca estuvieron en el ladder no tienen archivo que descargar.
+
+`Esc` o **‹ Todos los mapas** vuelve a los mapas, donde estaban. Con el teclado, las flechas eligen un mapa e `Intro` lo abre. Algunos
+mapas tienen varias ediciones con el mismo nombre: cada una es un mapa aparte, e Información dice cuál es.
+
+#### El espacio Jugadores
+
+El quinto icono de la barra de actividad, la copa (o **Ver → Mostrar el espacio Jugadores**), llena la ventana con un ranking.
+Arriba, a la izquierda, eliges cuál:
+
+- **Coreano**: los profesionales coreanos conocidos, por su puntuación 1v1 (MMR) en ShieldBattery, con su nombre real, sus
+  partidas y su porcentaje de victorias. Los que no tienen puntuación van al final.
+- **BSL**: los jugadores activos de la Bombastic Starleague, por su rating en ella, con la bandera de su país, su último cambio y su balance.
+
+Las dos últimas columnas dicen qué cuentas conocemos de cada uno en ShieldBattery y Battle.net. Las páginas son de 25: los
+botones del final, o Izquierda y Derecha, pasan de una a otra. En una ventana estrecha se ocultan las columnas menos importantes.
+
+A la izquierda están también el buscador y los filtros por raza y, en el ranking de la BSL, por región. El buscador encuentra a
+un jugador por su nombre, su nombre real o cualquiera de sus nicks conocidos. Si quien buscas no está, **Buscar el nick** mira
+quién lo tiene en los dos servidores; `Intro` hace lo mismo. Debajo quedan los jugadores **vistos hace poco**.
+
+Un clic en un jugador (o Arriba, Abajo e `Intro`) abre su **ficha**:
+
+- Un recuadro por servidor con su puntuación, su balance y sus nicks. Con el ratón sobre un nick de Battle.net se ve en qué
+  regiones existe.
+- Sus **partidas recientes**, de 25 en 25, en los dos servidores o en uno. Al abrir la ficha se ven las de dos jugadores
+  (**1v1**); los botones **2v2**, **3v3** y **4v4** muestran las de equipo, y **Todas**, cualquiera. Las 1v1 se filtran también por
+  la raza del rival; en las de equipo se ven las razas de los dos bandos, los rivales y los compañeros. Si no aparece ninguna
+  y quedan más por leer, **Buscar en partidas más antiguas** sigue con las anteriores.
+- **Abrir** abre el replay de una partida en una pestaña, y **Descargar .rep** guarda el archivo donde elijas. La copa de la
+  barra de actividad te devuelve a la ficha.
+
+En la ficha, Arriba y Abajo cambian de jugador, Izquierda y Derecha cambian de página, y `Esc` o **Volver al ranking** vuelven a
+la lista.
+
+Conviene saber:
+
+- **Las partidas de Battle.net necesitan StarCraft abierto** y dentro de Battle.net, porque la aplicación se las pregunta al
+  juego. La ficha lo avisa cuando está cerrado. Las de ShieldBattery y los rankings no lo necesitan.
+- Battle.net da las últimas 25 partidas de cada nick y guarda sus replays unos 30 días. Una partida cuyo replay
+  ya no se conserva, ahí o en ShieldBattery, se ve sin botones.
+- En algunas partidas de Battle.net el servidor no da la fecha ni dice quién solo miraba: un observador sale como un rival más.
+- Battle.net tampoco dice los equipos. El tipo de sus partidas se deduce de cuántos jugaron (dos, 1v1; cuatro, 2v2...), así que un
+  1v1 con observadores puede no salir en **1v1**: búscalo en **Todas**.
+- Una cuenta puede salir como **deducida** (tiene uno de los nicks de Battle.net del jugador) o **sin confirmar**. Un nick puede
+  ser de otra persona: cuando nada es seguro, la ficha dice que no conocemos sus cuentas.
+- **Qué se descarga**: nada hasta que abres el espacio. Entonces, los dos rankings, como mucho cada 12 horas o con el botón de
+  actualizar; y las partidas de un jugador cuando lo eliges. Solo se envía el nombre que se busca. Los rankings y los replays
+  que abres se guardan en `%APPDATA%\Build Order Studio\players`, que se puede borrar cuando quieras.
+
 ## 5. Build orders (.bo)
 
 ### Guardar el build order de un replay
@@ -200,7 +351,8 @@ dice.
 4. Elige **dónde**: en tu PC, en una carpeta del estudio abierto o en tu base de datos.
 5. Escribe el nombre y pulsa **Guardar**.
 
-Si fue un 1v1 en un mapa de la temporada, cada edificio guarda también su lugar (main, natural...).
+Si fue un 1v1 en un mapa de la temporada, cada edificio guarda también su lugar (main, natural...). En
+cualquier mapa guarda su casilla exacta, que se ve en el [mapa grande](#el-mapa-grande).
 
 El archivo nace **fiel al replay**: guarda las órdenes tal como ocurrieron. En cuanto lo cambias pasa a
 **editado**, y un build order escrito a mano es **escrito paso a paso**. El origen se ve en la cabecera.
@@ -241,7 +393,8 @@ El editor aparece a la derecha cuando el documento es un `.bo`. Tiene cuatro pes
 
 Haz clic en un jugador para editar sus pasos.
 
-**Paso.** Haz clic en una tarjeta del visor para seleccionarla. El panel muestra su imagen y sus campos:
+**Paso.** Haz clic en una tarjeta del visor para seleccionarla. El panel muestra su imagen, su número (el que se ve junto
+a la tarjeta: lo que ocultan los filtros no cuenta) y sus campos:
 
 | Campo | Qué es |
 | --- | --- |
@@ -285,7 +438,14 @@ Cada casilla dice si se puede pedir en ese momento:
 - **Gris con reloj**: espera a que termine un edificio.
 - **Gris con candado**: falta un requisito.
 
-Al pasar el ratón, el recuadro de abajo explica por qué y cuánto tarda. Un clic añade el paso. La
+Al pasar el ratón, el recuadro de abajo explica por qué, cuánto tarda y cómo es:
+
+- **Una unidad**: su velocidad sin mejoras, en píxeles por frame y casillas por segundo, y su tamaño.
+- **Una investigación**: lo que cambia, unidad por unidad, y en cuánto queda: la velocidad del Zealot con Leg
+  Enhancements, el alcance del Dragoon con Singularity Charge, o cuánto suma cada nivel de armas a cada ataque y el
+  ataque en el nivel 3.
+
+Un clic añade el paso. La
 última casilla de Unidades añade una **exploración**.
 
 **Recalcular tiempos** (**Edición → Recalcular tiempos**) vuelve a calcular el momento de cada paso con
@@ -293,7 +453,7 @@ las reglas de producción del juego: trabajadores, colas y desplazamientos.
 
 ### Pestaña Mapa
 
-Muestra el build order sobre un mapa de la temporada. Elige el **Mapa** y dónde empezáis **Tú** y el **Rival**,
+Muestra el build order sobre uno de los mapas que conoce el programa. Elige el **Mapa** y dónde empezáis **Tú** y el **Rival**,
 según el reloj; si eliges la base del otro, se intercambian. Empieza en el mapa que nombra el build order, si es
 uno de ellos.
 
@@ -304,8 +464,11 @@ uno de ellos.
   si sale de su main enseguida y sin mejoras de velocidad.
 - **Edificios por lugar**, y cuántos no lo tienen: se elige en la pestaña Pasos.
 
-El terreno y las líneas están registrados en Fighting Spirit, KnockOut, Octagon y Radeon; los demás mapas
-muestran sus bases y sus tiempos. Lo que elijas no cambia nada en el archivo.
+**Ver en el mapa →** abre el [mapa grande](#el-mapa-grande). Un build order guardado de un replay muestra sus casillas
+exactas; uno escrito a mano, cada edificio cerca de su lugar, marcado con `≈`.
+
+Unos pocos mapas no tienen registrado el terreno ni las líneas ([MAPS.md](MAPS.md)): muestran sus bases y sus
+tiempos. Lo que elijas no cambia nada en el archivo.
 
 ### Pestaña Propiedades
 
@@ -405,7 +568,8 @@ jugador. Las opciones de proponer cambios a la base oficial están deshabilitada
 
 ## 10. Imprimir
 
-Imprimir genera una hoja en blanco y negro pensada para jugar con ella al lado: el suministro primero,
+Imprimir genera una hoja en blanco y negro pensada para jugar con ella al lado: el número del paso, el mismo que
+en el visor, el suministro,
 el icono de cada elemento, su tecla (`Pylon (BP)`) y el tiempo del profesional como referencia.
 
 1. Pulsa **Imprimir** en la cabecera, o **Archivo → Imprimir…** (`Ctrl+P`).
@@ -424,7 +588,7 @@ Los comandos que no se pueden usar en ese momento aparecen deshabilitados.
 | Comando | Qué hace |
 | --- | --- |
 | Nuevo build order | Crea un build order vacío. |
-| Abrir… | Abre un replay o un build order. |
+| Abrir… | Abre un replay, un build order o un mapa. |
 | Archivos recientes | Los últimos archivos abiertos. |
 | Cambiar la carpeta de replays… | Elige la carpeta que muestra el Explorador. |
 | Guardar / Guardar como… | Guarda el documento activo. |
@@ -451,7 +615,7 @@ la base oficial están deshabilitadas por ahora.
 
 ### Ver
 
-Explorador, Editor del build order, Actualizar el explorador, vista común o separada, orientación,
+Explorador, Editor del build order, Actualizar el explorador, **Mostrar el espacio Mapas**, **Mostrar el espacio Jugadores**, vista común o separada, orientación,
 filtros, duraciones, colas y clics, exploración, límite de tiempo, **Hasta dónde…** y zoom.
 
 ### Idioma
@@ -482,6 +646,10 @@ contacto.
 | Duraciones, límite de tiempo | `D`, `T` |
 | Mostrar u ocultar un jugador | `1`–`8` |
 | Zoom | `Ctrl` + rueda, `+`, `−`, `0` |
+| Línea de tiempo o mapa | `M` |
+| En el mapa: reproducir o pausar | `Espacio` |
+| En el mapa: 5 segundos, 30 segundos | `←` `→`, `RePág` `AvPág` |
+| En el mapa: principio, final de la partida | `Inicio`, `Fin` |
 | Abrir los menús | `F10`, `Alt` + letra |
 | Lista de atajos | `F1` |
 
@@ -504,4 +672,5 @@ Los de un replay son las órdenes reales de la partida. **Recalcular tiempos** e
 reglas de producción del juego.
 
 **¿Necesito tener StarCraft instalado?**
-No. La aplicación trae dentro todo lo que necesita, incluidas las imágenes.
+No. La aplicación trae dentro todo lo que necesita. Si lo tienes, el mapa grande se dibuja con los gráficos del
+propio juego.

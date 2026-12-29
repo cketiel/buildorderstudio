@@ -24,6 +24,7 @@
 - [Características](#características)
 - [Primeros pasos](#primeros-pasos)
 - [Uso](#uso)
+- [El formato `.bo`](#el-formato-bo)
 - [Cómo funciona](#cómo-funciona)
 - [Compilar desde el código fuente](#compilar-desde-el-código-fuente)
 - [Herramientas de desarrollo](#herramientas-de-desarrollo)
@@ -40,21 +41,28 @@
 StarCraft: Remastered.** Reúne en una sola aplicación todo lo que un jugador necesita para estudiarlos:
 abrirlos, crearlos, editarlos, guardarlos e imprimirlos.
 
-Trabaja con dos tipos de archivo:
+Abre cuatro tipos de archivo:
 
 - **Replays (`.rep`)**: las grabaciones de las partidas. Build Order Studio lee de cada replay el build
   order de cada jugador y lo dibuja sobre una línea de tiempo, para ver con precisión qué se construyó
   y cuándo.
 - **Build orders (`.bo`)**: el formato propio de la aplicación. Un `.bo` se crea desde cero o a partir
-  de un replay, y se edita paso a paso, con variantes para responder a lo que haga el rival.
+  de un replay, y se edita paso a paso, con variantes para responder a lo que haga el rival. Es texto simple, y
+  [su estructura se explica más abajo](#el-formato-bo).
+- **Mapas (`.scx`, `.scm`)**: los archivos de mapa de StarCraft. Build Order Studio dibuja el mapa con sus posiciones de
+  inicio y, si es uno de los 125 que conoce, dice las distancias entre ellas y lo que tarda cada unidad.
+- **Estudios (`.bos`)**: repertorios de build orders organizados por raza y enfrentamiento, como el repertorio de
+  aperturas de un ajedrecista. Un estudio entero se comparte como un único archivo `.bosz`.
 
-Los build orders se pueden usar de uno en uno o reunir en **estudios**: repertorios organizados por raza
-y enfrentamiento, como el repertorio de aperturas de un ajedrecista. Y la **base de datos oficial**,
+La **base de datos oficial**,
 [Build Order Base](https://github.com/cketiel/buildorderbase), pone a tu alcance los build orders
 conocidos, con sus alias, sus counters y una página de ayuda que explica cómo jugarlos.
 
 Sirve para aprender un build order nuevo, comparar tu partida con la de un profesional, preparar un
 repertorio para cada enfrentamiento y llevar a la partida una hoja impresa con los pasos.
+
+Dos áreas más la completan: el **espacio Mapas**, con 125 mapas conocidos, sus distancias y lo que tarda cada unidad en
+recorrerlas, y el **espacio Jugadores**, con los rankings de los profesionales y sus últimas partidas, listas para abrir.
 
 Es una aplicación nativa de Windows, escrita en Rust: un solo ejecutable, sin instalación. El
 [manual](docs/MANUAL.es.md) explica cada parte de la aplicación paso a paso.
@@ -79,6 +87,19 @@ Es una aplicación nativa de Windows, escrita en Rust: un solo ejecutable, sin i
 - **Duraciones** a petición, con el color del tipo de elemento: una línea discontinua mientras se
   construye y un rombo donde termina. Una orden cancelada o perdida muestra todo el tiempo previsto, una
   ✕ donde se detuvo y el resto en gris.
+- **El mapa de la partida**: la otra mitad de cada pestaña. Cada edificio en la casilla donde se puso, los
+  exploradores en camino y una barra de tiempo para reproducirlo, con los gráficos del StarCraft instalado en tu PC
+  (sin él, un mapa simplificado). Las unidades esperan en su punto de reunión y todo lleva su número de paso.
+  **Distancias** dice a cuánto está cada main y cada natural desde cualquier posición de inicio, y cuánto tarda cualquier
+  unidad, por tierra o volando. También se abren archivos de mapa (`.scx`, `.scm`). Línea de tiempo y mapa comparten el momento y la selección, y caben lado a lado.
+- **El espacio Mapas**: una galería con los 125 mapas conocidos, o una tabla que se ordena por cualquier columna, con un
+  buscador por nombre o autor y filtros por jugadores, ladder y terreno. Cada mapa se abre en grande, junto a sus
+  distancias medidas y su información: autor, descripción, posiciones de inicio y temporadas de ladder. No hace falta su
+  archivo, y los del ladder se descargan del servidor del juego, sin abrir StarCraft.
+- **El espacio Jugadores**: los profesionales de Corea y los jugadores de la Bombastic Starleague, con la bandera de
+  su país, sus puntuaciones, todos sus nicks y sus últimas partidas en ShieldBattery y Battle.net: al principio los 1v1, y también
+  2v2, 3v3 y 4v4. Un clic abre el replay de una partida, listo para leer su
+  build order, o guarda su `.rep`. Las partidas de Battle.net necesitan StarCraft abierto; lo demás, no.
 - **Los datos del propio juego**: todo lo útil de `units.dat`, `upgrades.dat` y `techdata.dat` (costes,
   tiempos, suministro, vida, escudos, armadura, tamaños, banderas como energía psi, creep o dos unidades
   por huevo, niveles de mejora, energía) se lee de la instalación a las tablas del programa, y las reglas
@@ -114,8 +135,8 @@ Es una aplicación nativa de Windows, escrita en Rust: un solo ejecutable, sin i
   leer, comparar y compartir. El diálogo de guardar se abre en el centro de la ventana y guarda en una
   carpeta del PC, en una carpeta del estudio abierto o en tu base de datos. Los `.bo` se
   abren en su propia pestaña como los replays. Por defecto se guardan en tu biblioteca,
-  `Documentos\Build Order Studio\Build orders`, que el explorador muestra debajo de la carpeta de replays. El
-  formato está descrito en [docs/FILE-FORMATS.md](docs/FILE-FORMATS.md) (en inglés).
+  `Documentos\Build Order Studio\Build orders`, que el explorador muestra debajo de la carpeta de replays.
+  [El formato `.bo`](#el-formato-bo) se explica más abajo.
 - **Un editor de build orders**: junto a un `.bo` abierto, un panel con tres pestañas. **Pasos**, abierta por defecto, tiene los jugadores, el paso seleccionado
   como una ficha (su icono grande, del color del jugador, junto a su momento, suministro y nota) y una
   paleta con las unidades, edificios e investigaciones de la raza; al hacer clic en un elemento se añade
@@ -164,7 +185,7 @@ Es una aplicación nativa de Windows, escrita en Rust: un solo ejecutable, sin i
   pestaña Pasos). Las razas se muestran con el icono de su trabajador.
 - **Recuerda** el idioma, la carpeta de replays, la barra lateral y los archivos recientes entre
   sesiones.
-- **Un solo ejecutable** de alrededor de 3 MB, sprites incluidos: sin instalador, sin runtime y sin DLL propias.
+- **Un solo ejecutable**, con los sprites, los mapas y sus distancias incluidos: sin instalador, sin runtime y sin DLL propias.
 - **Rápido**: muestra un replay en menos de 100 ms, lo lee en alrededor de medio milisegundo y se
   desplaza con fluidez en todos los replays probados. Las cifras están en
   [docs/METRICS.md](docs/METRICS.md) (en inglés).
@@ -197,7 +218,7 @@ Un `.bo` se abre con el editor a la derecha (`F4` lo oculta o lo muestra). Haz c
 seleccionar su paso, cambia su momento (`m:ss`) o escribe una nota, añade pasos desde la paleta y pulsa
 `Ctrl+S` para guardar. `Ctrl+N` empieza un build order vacío: elige la raza y añade sus pasos uno a uno.
 
-También puedes pulsar `Ctrl+O` para abrir un replay de cualquier sitio, arrastrar replays a la ventana,
+También puedes pulsar `Ctrl+O` para abrir un replay o un mapa (`.scx`, `.scm`) de cualquier sitio, arrastrar archivos a la ventana,
 usar **Abrir con…** desde el Explorador de archivos o pasarlos en la línea de comandos:
 
 ```powershell
@@ -218,7 +239,7 @@ buildorderstudio.exe "C:\Replays\partida.rep"
 | Dejar solo ese filtro o jugador | `Ctrl` + clic |
 | Zoom | `Ctrl` + rueda, `+`, `-`, `0` |
 | Desplazarse | Rueda, flechas, `RePág`, `AvPág`, `Inicio`, `Fin` |
-| Abrir un replay o un build order, cerrar su pestaña | `Ctrl+O`, `Ctrl+W` |
+| Abrir un replay, un build order o un mapa, cerrar su pestaña | `Ctrl+O`, `Ctrl+W` |
 | Guardar el build order de un jugador como `.bo` | `Ctrl+Mayús+S` |
 | Nuevo build order, guardarlo | `Ctrl+N`, `Ctrl+S` |
 | Deshacer, rehacer | `Ctrl+Z`, `Ctrl+Y` |
@@ -244,6 +265,64 @@ buildorderstudio.exe --lang es "C:\Replays\partida.rep"
 | --- | --- |
 | `en` | English (por defecto) |
 | `es` | Español |
+
+## El formato `.bo`
+
+Un archivo `.bo` guarda un build order como texto simple (UTF-8). Se puede leer y editar con cualquier editor de texto,
+comparar entre versiones y enviar en un mensaje. Este muestra sus partes principales:
+
+```text
+BuildOrderStudio build-order 2
+origin = edited
+title = 2 Gate Zealot
+race = Protoss
+matchup = PvZ
+player = Protoss X
+map = Fighting Spirit
+tags = temprano, agresivo
+notes = Presiona antes de que termine la natural.
+
+[steps]
+# time  frame  supply  item  | note
+0:50    1197   8/9     Pylon @at(main)
+1:20    1916   9/17    Scouting
+1:22    1954   9/17    Gateway @at(main)
+1:47    2566   11/17   Gateway @at(main)
+2:03    2941   12/17   Zealot @done(Gateway)  | El primer Zealot, a la natural
+2:13    3190   14/17   Zealot [cancelled 3300]
+
+[variation 1 "vs 9 Pool" from 4]
+trigger = 1:30 | Se ve la Spawning Pool con 9 de suministro
+1:47    2566   11/17   Forge @at(natural)
+```
+
+| Parte | Qué contiene |
+| --- | --- |
+| Primera línea | El nombre del formato y su versión |
+| Cabecera | Una `clave = valor` por línea. `origin` dice si el build order es fiel a un replay (`replay`), se cambió después (`edited`) o se escribió a mano (`scratch`) |
+| `[steps]` | Los pasos, uno por línea: tiempo, frame, suministro usado y disponible, elemento y, tras una `\|`, una nota opcional |
+| `[opponent-steps]` | Los pasos del otro jugador, cuando el archivo guarda los dos |
+| `[flights]`, `[opponent-flights]` | Los edificios terran que despegaron y aterrizaron |
+| `[variation …]` | Otra línea de juego: su número, su nombre y el paso del que sale, con lo que se ve del rival en `trigger` |
+| `[help es]` | La explicación del build order en Markdown, una sección por idioma |
+
+El `frame` es el momento exacto del paso; el tiempo que lo acompaña es para las personas y se vuelve a escribir cada vez que
+se guarda. Tras el elemento pueden ir otros detalles:
+
+| Marca | Significado |
+| --- | --- |
+| `@done(Gateway)`, `@pct(50 Lair)`, `@gas(100)`, `@min(300)` | Lo que espera el paso: algo terminado o a la mitad, o una cantidad de gas o de minerales |
+| `@at(natural)` | Dónde va el edificio, con palabras que valen en cualquier mapa |
+| `@tile(8,37)`, `@rally(1184,3300)` | La casilla exacta de un edificio y el punto de reunión de una unidad, guardados de un replay |
+| `[cancelled 3300]`, `[lost 14520]`, `[supply blocked]`… | Lo que pasó con esa orden en la partida |
+
+El formato ha crecido sin dejar atrás los archivos antiguos. La **versión 1** tiene los pasos, los dos jugadores, las
+variantes y la ayuda; la **versión 2** añade los lugares, las casillas y los puntos de reunión. Build Order Studio lee las
+dos y escribe la más antigua en la que cabe todo lo que tiene el archivo. También conserva las claves y secciones que no
+conoce, así que no se pierde nada al guardar.
+
+[docs/FILE-FORMATS.md](docs/FILE-FORMATS.md) (en inglés) tiene la referencia completa, junto con los estudios (`.bos`) y las
+propuestas (`.bop`).
 
 ## Cómo funciona
 
@@ -329,19 +408,21 @@ requisitos de compilación, pero facilitan mucho leer, depurar y medir el códig
 buildorderstudio/
 ├─ crates/
 │  ├─ replay/            Lector de replays y extracción del build order (sin dependencias de Windows)
-│  ├─ buildorder/        Archivos de build order, estudios, propuestas, recálculo de tiempos y análisis de replays
+│  ├─ buildorder/        Archivos de build order, estudios, propuestas, recálculo de tiempos y correcciones
 │  ├─ buildorder-store/  Build orders en disco: bases de datos, carpetas de estudios, identificación de replays
-│  ├─ engine/            Simulador del juego
-│  ├─ maps/              Mapas de ladder: cómo reconocerlos y los tiempos de viaje medidos en ellos
+│  ├─ engine/            Simulador del juego, en desarrollo
+│  ├─ maps/              Mapas conocidos: cómo reconocerlos, sus fichas, su terreno y las distancias medidas
+│  ├─ players/           Jugadores conocidos y sus cuentas, rankings y partidas recientes
 │  ├─ sc-data/           Lector de los archivos del propio juego, para las herramientas de desarrollo
 │  └─ support/           Utilidades: zip, SHA-256, JSON, fusión de texto, plantillas de mensajes
 ├─ app/               Aplicación de Windows: Win32 + Direct2D + DirectWrite
 │  ├─ build.rs        Icono, información de versión y manifiesto incrustados en el ejecutable
 │  └─ src/            app, platform (ventana, gráficos, diálogos, red), ui, document, services, i18n
-├─ assets/            Icono de la aplicación y atlas de iconos de las unidades
-├─ docs/              Arquitectura, guía de Rust, corpus de prueba, mediciones y capturas
+├─ assets/            Icono de la aplicación, atlas de iconos de las unidades, sprites y banderas
+├─ docs/              Manual, arquitectura, formatos de archivo, mapas, notas del motor, guía de Rust, mediciones y capturas
 ├─ worker/            Servicio de claves para colaboradores sin cuenta de GitHub
-├─ scripts/           Generación de recursos, mediciones y capturas (PowerShell)
+├─ scripts/           Generación de recursos, mediciones y capturas (PowerShell y Python)
+├─ .github/           Integración continua, releases y plantillas de issues
 └─ tests/             Corpus de prueba, descargado en local (sin versionar)
 ```
 
@@ -361,6 +442,7 @@ cargo run --release -p replay --example header -- tests\corpus\scr121_1v1_pvz_po
 | `scripts\bench-render.ps1` | Mide los fotogramas por segundo recorriendo todo el corpus |
 | `scripts\capture-window.ps1` | Abre un replay (o la página de inicio) y guarda una captura de la ventana |
 | `scripts\make-icons.ps1` | Regenera el atlas de iconos y `app/src/ui/icon_map.rs` |
+| `scripts/make-flags.py` | Reúne las banderas de `assets/flags` en el archivo que lleva el ejecutable |
 | `scripts/match-icon.py` | Adapta una imagen al estilo de los iconos del juego (necesita Pillow; ver docs/ICONS.md) |
 | `scripts\make-app-icon.ps1` | Dibuja el icono de la aplicación |
 | `scripts\make-reference.ps1` | Regenera la salida de referencia de screp para los tests |
@@ -421,7 +503,12 @@ cargo test --workspace
 - [x] Sección Mapa en el visor de replays: posiciones de salida, orden de exploración, el explorador del replay frente al camino directo, de dónde viene el explorador rival, tiempos de ataque
 - [x] Minimapa en la sección Mapa, en cualquier mapa: posiciones de salida y, en los mapas con rutas registradas, los caminos de los exploradores
 - [x] Un build order sobre el mapa que elijas: tiempos de exploración y de llegada, y edificios por lugar
-- [ ] Analizador de mapas: el terreno y las rutas de todos los mapas de la temporada
+- [x] El mapa grande: cada edificio en su casilla exacta, con los gráficos del juego instalado, barra de tiempo y al lado de la línea de tiempo
+- [x] Distancias desde cualquier posición de inicio a cada main y natural, para cualquier unidad, en 125 mapas, con las unidades en su punto de reunión
+- [x] Abrir archivos de mapa (`.scx`, `.scm`) para ver el mapa y sus distancias
+- [x] Espacio Mapas: galería y tabla de los mapas conocidos, cada uno con sus distancias y su información, y la descarga de los del ladder
+- [x] Espacio Jugadores: rankings, fichas con todos los nicks y las últimas partidas con sus replays
+- [ ] Analizador de mapas: calcular en la aplicación las rutas terrestres de cualquier mapa
 - [x] Editar el árbol de variantes desde el menú Edición: añadir, mover el punto de salida, promover, borrar
 - [x] Editar los pasos de una variante en su propia columna
 - [x] Cambiar un id en todas partes desde el panel del editor

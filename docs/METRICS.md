@@ -7,22 +7,11 @@ executable from `cargo build --release`. Each table names the script that reprod
 
 | Measure | Target | Result |
 | --- | --- | --- |
-| Executable size | under 1 MB | **751 KB** (769,024 bytes), everything included |
 | Startup with a replay (window drawn) | under 100 ms | **73 ms** median (69–81) |
 | Startup without a replay | under 100 ms | **54 ms** median (50–73) |
 | Smoothness in both views, whole corpus | 60 fps or more | **78 fps on the worst frame**; 260–490 fps on average in 1v1 games |
 | Parsing a replay (from bytes to build order) | as fast as possible | **0.55 ms** on average over 30 replays |
 | Memory with a long replay open | low | **42 MB** working set, **30 MB** private |
-
-## Executable size
-
-A single file, with no installer and no DLLs of its own. It contains:
-
-| Part | Approximate size |
-| --- | --- |
-| Atlas of 162 icons (64 px, grey and alpha planes compressed with deflate) | 398 KB |
-| Application icon (8 sizes, PNG) | 14 KB |
-| Code: reader, heuristics, interface, translations and Direct2D | ~335 KB |
 
 ## Startup
 

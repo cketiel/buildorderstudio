@@ -58,12 +58,13 @@ the whole application.
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Activity bar** (far left): three icons that switch the side panel between **Explorer**, **Study**
-  and **Database**.
+- **Activity bar** (far left): five icons that switch the side panel between **Explorer**, **Study**,
+  **Database**, [**Maps**](#the-maps-space) and [**Players**](#the-players-space).
 - **Side panel**: shows files, the open study or the databases. Its buttons are at the top; at the
   bottom, a box with the **details** of the selected item and the **Open in viewer** button. `Ctrl+B`
   shows or hides it, and its edge can be dragged to change its width.
-- **Tabs**: each open replay or build order has a tab. The `×` (or `Ctrl+W`) closes it; a dot `●`
+- **Tabs**: each open replay or build order has a tab with two halves: its timeline and its
+  [map](#the-big-map). The `×` (or `Ctrl+W`) closes it; a dot `●`
   marks unsaved changes.
 - **Document header**: the title, matchup, length and origin of the build order; the **Save**,
   **Print** and **Save as…** buttons, and one chip per player.
@@ -95,7 +96,7 @@ There are several ways:
 
 1. In the **Explorer**, which shows StarCraft's replays folder: select a replay to see its details
    (map, matchup, length, date and players) and open it with a double click, `Enter` or **Open in viewer**.
-2. **File → Open…** (`Ctrl+O`) for a replay in any folder.
+2. **File → Open…** (`Ctrl+O`) for a replay in any folder. It also opens [map files](#map-files).
 3. Drag one or more replays onto the window.
 4. From Windows File Explorer, with **Open with…**.
 
@@ -164,13 +165,13 @@ Mouse wheel, arrows, `Page Up`, `Page Down`, `Home` and `End`, or drag the scrol
 ### The map
 
 The panel at the right of a replay shows its **minimap**, on any map: the ground, the minerals (blue) and geysers
-(green), every start location (a white ring) and where each player started, in its colour. On Fighting Spirit,
-KnockOut, Octagon and Radeon it also draws the scouts, in their player's colour: a solid line for the way between
-the bases the first scout was sent to, as the game's units walk it, and in a 1v1 a dashed line for the straight
+(green), every start location (a white ring) and where each player started, in its colour. On the maps
+whose trips were measured it also draws the scouts, in their player's colour: a solid line for the way between
+the bases each scout was sent to, as the game's units walk it, and in a 1v1 a dashed line for the straight
 trip to the enemy, when the scout did not make it. The replay records clicks, so the exact steps of the scout are
 not known.
 
-When the replay was played on a ladder map of the season ([MAPS.md](MAPS.md)), the panel at the right shows,
+When the replay was played on one of the maps the program knows ([MAPS.md](MAPS.md)), the panel at the right shows,
 under **Map**, what the measured travel times tell of the game:
 
 - **Where each player starts**, as a clock position, and how the two lie: horizontal, vertical or diagonal.
@@ -186,6 +187,151 @@ A time made of several trips, one after the other, is marked as approximate: a s
 walks on from short of it. A trip the measurement could not time shows **no reliable time** or **to be checked
 in the game**, never a number. On a map that is not in the table the section says so.
 
+### The big map
+
+Press the **Map** half of the tab, the minimap or **View on the map →** (or `M`). It is the same game, seen from above:
+
+- **Buildings**: each one on the tile where it was placed, at its real size and in its player's colour. While it is
+  being built it is translucent, with a dashed border and a green bar.
+- **Units**: each soldier, caster, transport or Overlord where it was sent when it was made: the rally point of its
+  building or, without one, beside it. Workers are not shown. From a dozen units in one place, one of each kind is
+  drawn with how many there are.
+- **Step numbers**: each building and unit has the number of its card in the timeline.
+- **Scouts**: the worker moves along its way, on the maps whose ways are recorded, with when it left, when it arrives
+  and how far it goes. It has the number of its step, and a second scout is shown too. When it arrives it leaves the
+  map, because the replay does not tell what it did next: **click its line** and it appears at the end, with its number
+  and its details; click anywhere else and it hides again. Where two scouts go the same way, each click gives the next.
+- **Moving around**: the wheel zooms towards the pointer, dragging moves the map, and the buttons `+`, `−` and
+  the last one, which shows the whole map, are at the top right.
+- **What to show**: at the top, each player, **Units**, **Scouting**, **Distances**, **Names** and **Grid**.
+- **Details**: click a building or a unit, or a row of the list at the right (**Built up to…**, with the same
+  numbers), to see when it started, when it was ready
+  and its tile. **← See in the timeline** goes to its card; double clicking a card goes to its building.
+- **Time bar**: play, drag to any moment or change the speed. Each mark is a building, in its player's colour.
+
+**Side by side**, at the right of the tabs, shows the timeline and the map at once (also `Ctrl`+click on a half
+of the tab). Both share the moment and the selection.
+
+With StarCraft: Remastered installed, the map is drawn with the game's own graphics. They are read from the
+installation and nothing is copied. Without it, the map is simplified.
+
+A replay records orders, so a building the enemy destroyed stays on the map unless something later shows that it
+was gone, and a unit stays where it was sent when it was made: the replay does not say where it went later, or when
+it died.
+
+**A build order saved before files kept the tiles** names its replay: if the replay is in the folder of the build
+order or in the replays folder, its buildings and units go in their exact places. If it is not there, they are not
+drawn, and the map says which replay is missing.
+
+#### Distances
+
+**Distances** opens a form beside the map to know how far apart the mains and the naturals are, and how long a unit
+takes:
+
+1. **Distances from**: whose point of view you take. Each button is a start position, by its clock number: first the
+   players', in their colour and with their name, then the free ones in grey. Below, choose its **main** or its
+   **natural**.
+2. **To**: every other main and natural of the map, each with its tiles and its time. Click one to draw its way on the
+   map; point at another to compare it. **Swap** goes from the second place to the first.
+3. **The unit**: choose the race and the unit. The ones that walk are in the first row, in amber; the ones that fly, in
+   the second, in light blue. The way of a ground unit is a solid line and that of a flyer a dashed one. If the unit has
+   a speed upgrade, tick the box to see it with it.
+4. **Exact** or **Top speed only**: exact counts everything (starting, speeding up and turning); the other one is the
+   length of the way at top speed.
+5. **The result**: the unit's speed (pixels a frame and tiles a second), the time, the length of the way, how much
+   starting and turning add, and where it leaves and arrives.
+
+Times are game time at Fastest speed, with the frames in brackets: `45.5 s (1083)`. Places carry their coordinates in
+pixels, in square brackets: `Main [288, 272]`; a tile is 32 pixels.
+
+Trips were measured beforehand on each map: one unit alone, with one move order (or, on the ground, through the
+naturals or the centre when that is faster), to the edge of the base. When a trip has no reliable measure, the form uses
+the one made the other way round and says so, or shows no time. On a map that has not been measured, units that fly are
+worked out from their speed, and ground units have no times.
+
+#### Map files
+
+A map file (`.scx` or `.scm`) opens in its own tab, from the Explorer, with **File → Open…** or by dragging it onto the
+window. It shows only the map: the ground, the resources, the start positions with their coordinates, the grid and the
+distances. On a map that has not been measured, only its start positions are shown, without naturals.
+
+#### The Maps space
+
+The fourth icon of the activity bar (or **View → Show the Maps space**) fills the window with the 125 known maps. There are two
+ways to see them, at the top right:
+
+- **Gallery**: the picture of each map with its start positions, its author, its size and how far apart the two nearest mains
+  are, in tiles for a unit that walks. They are sorted by the ladder (this season's, those of earlier seasons and the rest), by
+  name or by the distance between mains. With StarCraft installed the pictures use the game's own graphics.
+- **Table**: a row for each map. Click a title to sort by it, and again to turn the order round. A narrow window hides the least
+  important columns.
+
+On the left are the search, by name or author, and the filters by players, ladder and terrain. Each one tells how many maps it
+would leave with the others in use. Under them are the maps you opened last.
+
+A click opens a map: large on the left, with a column on the right that has two tabs. In a narrow window the column goes under
+the map.
+
+- **Distances**: the form of [distances](#distances). On the map, a click on a main or a natural makes it the destination, and a
+  right click, the origin.
+- **Information**: the description the author wrote in the map, its facts (original name, author, size, terrain, ladder seasons
+  and the two nearest mains), the coordinates of its places, and its file with **Copy the link**.
+
+The wheel zooms and dragging moves the map; the buttons over it also zoom, show it whole and draw a **grid**, with a line every 8
+tiles from afar and one for each tile from near. At the top:
+
+- **‹** and **›**, or Left and Right, go to the map before or after, among those found.
+- **Open in a tab** leaves it in a tab, next to your replays, without needing its file.
+- **Download** saves the file where you choose. Ladder maps are on the game's server: StarCraft does not have to be open, or
+  installed. Maps that were never on the ladder have no file to download.
+
+`Esc` or **‹ All maps** goes back to the maps, where they were. With the keyboard, the arrows choose a map and `Enter` opens it. Some
+maps have several editions with the same name: each is a map of its own, and Information says which one it is.
+
+#### The Players space
+
+The fifth icon of the activity bar, the cup (or **View → Show the Players space**), fills the window with a ranking. Choose
+which one at the top left:
+
+- **Korean**: the known Korean professionals, by their 1v1 rating (MMR) on ShieldBattery, with their real name, games and
+  percentage won. Those without a rating go last.
+- **BSL**: the active players of the Bombastic Starleague, by their rating in it, with their country's flag, last change and record.
+
+The last two columns tell which accounts of each one are known on ShieldBattery and Battle.net. There are 25 players a page: the
+buttons at the end, or Left and Right, go from one to another. A narrow window hides the least important columns.
+
+The search and the filters are on the left too: by race and, in the BSL ranking, by region. The search finds a player by name,
+real name or any of their known nicks. When the one you want is not there, **Look for the nick** looks for whoever has it on both
+servers; `Enter` does the same. The players **seen lately** stay below.
+
+A click on a player (or Up, Down and `Enter`) opens their **card**:
+
+- A box for each server with their rating, record and nicks. With the mouse over a Battle.net nick you see the regions it exists
+  in.
+- Their **latest games**, 25 a page, on both servers or on one. The card opens on the games of two players (**1v1**); the
+  **2v2**, **3v3** and **4v4** buttons show the team games, and **All**, any of them. The 1v1 games are also filtered by the rival's
+  race; the team games show the races of both sides, the rivals and the allies. When none is found and there are more to
+  read, **Look in older games** goes on with the earlier ones.
+- **Open** opens the replay of a game in a tab, and **Download .rep** saves the file where you choose. The cup of the activity bar
+  brings the card back.
+
+In the card, Up and Down change the player, Left and Right change the page, and `Esc` or **Back to the ranking** go back to the list.
+
+Good to know:
+
+- **Battle.net games need StarCraft open** and signed in to Battle.net, since the application asks the game for them. The card
+  says so when it is closed. ShieldBattery games and the rankings do not need it.
+- Battle.net gives the latest 25 games of each nick and keeps their replays for about 30 days. A game whose replay is no
+  longer kept, there or on ShieldBattery, is shown without buttons.
+- In some Battle.net games the server gives neither the date nor who was only watching: an observer appears as one more rival.
+- Battle.net does not tell the teams either. The type of its games is worked out from how many played (two, 1v1; four, 2v2...),
+  so a 1v1 with observers may not be under **1v1**: look for it in **All**.
+- An account can be marked as **worked out** (it has one of the player's Battle.net nicks) or **not confirmed**. Nicks can
+  belong to someone else: when nothing is certain, the card says that the accounts are not known.
+- **What is downloaded**: nothing until you open the space. Then, the two rankings, at most every 12 hours or with the refresh
+  button; and the games of a player when you choose them. Only the name looked for is sent. Rankings and the replays you
+  open are kept in `%APPDATA%\Build Order Studio\players`, which can be deleted at any time.
+
 ## 5. Build orders (.bo)
 
 ### Save a replay's build order
@@ -196,7 +342,8 @@ in the game**, never a number. On a map that is not in the table the section say
 4. Choose **where**: on your PC, in a folder of the open study or in your database.
 5. Type the name and press **Save**.
 
-If it was a 1v1 on a map of the season, each building also keeps its place (main, natural...).
+If it was a 1v1 on a map of the season, each building also keeps its place (main, natural...). On any map, it keeps its exact
+tile, which the [big map](#the-big-map) shows.
 
 The file starts **faithful to the replay**: it keeps the orders as they happened. As soon as you change
 it, it becomes **edited**; a build order written by hand is **written step by step**. The origin is shown
@@ -238,7 +385,8 @@ The editor appears on the right when the document is a `.bo`. It has four tabs.
 
 Click a player to edit their steps.
 
-**Step.** Click a card in the viewer to select it. The panel shows its image and its fields:
+**Step.** Click a card in the viewer to select it. The panel shows its image, its number (the one beside the card: what
+the filters hide does not count) and its fields:
 
 | Field | What it is |
 | --- | --- |
@@ -281,7 +429,13 @@ whether it can be ordered at that moment:
 - **Grey with an hourglass**: waiting for a building to finish.
 - **Grey with a padlock**: a requirement is missing.
 
-Pointing at a cell explains why in the box below, and how long it takes. A click adds the step. The
+Pointing at a cell explains why in the box below, how long it takes and what it is like:
+
+- **A unit**: its speed without upgrades, in pixels a frame and tiles a second, and its size.
+- **A research**: what it changes, unit by unit, and what it ends at: the Zealot's speed with Leg Enhancements, the
+  Dragoon's range with Singularity Charge, or how much a level of weapons adds to each attack and the attack at level 3.
+
+A click adds the step. The
 last cell of Units adds a **scout**.
 
 **Recalculate times** (**Edit → Recalculate times**) works out the time of every step again with the game's production
@@ -289,7 +443,7 @@ rules: workers, queues and walking.
 
 ### Map tab
 
-Shows the build order on a map of the season. Choose the **Map** and where **You** and the **Enemy** start, by
+Shows the build order on one of the maps the program knows. Choose the **Map** and where **You** and the **Enemy** start, by
 the clock; choosing the other player's base swaps the two. It starts with the map the build order names, if it
 is one of them.
 
@@ -300,8 +454,10 @@ is one of them.
   its main at once and without speed upgrades.
 - **Buildings by place**, and how many have none: choose it in the Steps tab.
 
-The ground and the lines are recorded for Fighting Spirit, KnockOut, Octagon and Radeon; the other maps show
-their bases and times. The choice changes nothing in the file.
+**View on the map →** opens the [big map](#the-big-map). A build order saved from a replay shows its exact tiles; one
+written by hand shows each building near its place, marked with `≈`.
+
+A few maps have no ground or lines recorded ([MAPS.md](MAPS.md)): they show their bases and times. The choice changes nothing in the file.
 
 ### Properties tab
 
@@ -397,7 +553,7 @@ player played. The options to propose changes to the official database are disab
 
 ## 10. Printing
 
-Printing makes a black-and-white sheet to play with beside you: supply first, each item's icon, its
+Printing makes a black-and-white sheet to play with beside you: the step's number, the same as in the viewer, supply, each item's icon, its
 hotkey (`Pylon (BP)`) and the pro's time as a reference.
 
 1. Press **Print** in the header, or **File → Print…** (`Ctrl+P`).
@@ -416,7 +572,7 @@ Commands that cannot be used at that moment are greyed out.
 | Command | What it does |
 | --- | --- |
 | New build order | Creates an empty build order. |
-| Open… | Opens a replay or a build order. |
+| Open… | Opens a replay, a build order or a map. |
 | Recent files | The last files opened. |
 | Change the replays folder… | Chooses the folder the Explorer shows. |
 | Save / Save as… | Saves the active document. |
@@ -442,7 +598,7 @@ disabled for now.
 
 ### View
 
-Explorer, Build order editor, Refresh the explorer, shared or separate view, orientation, filters,
+Explorer, Build order editor, Refresh the explorer, **Show the Maps space**, **Show the Players space**, shared or separate view, orientation, filters,
 durations, queues and clicks, scouting, time limit, **How far…** and zoom.
 
 ### Language
@@ -473,6 +629,10 @@ contact.
 | Durations, time limit | `D`, `T` |
 | Show or hide a player | `1`–`8` |
 | Zoom | `Ctrl` + wheel, `+`, `−`, `0` |
+| Timeline or map | `M` |
+| On the map: play or pause | `Space` |
+| On the map: 5 seconds, 30 seconds | `←` `→`, `Page Up` `Page Down` |
+| On the map: start, end of the game | `Home`, `End` |
 | Open the menus | `F10`, `Alt` + letter |
 | List of shortcuts | `F1` |
 
@@ -495,4 +655,4 @@ A replay's times are the game's real orders. **Recalculate times** estimates the
 rules.
 
 **Do I need StarCraft installed?**
-No. The application carries everything it needs, the images included.
+No. The application carries everything it needs. If you have it, the big map is drawn with the game's own graphics.

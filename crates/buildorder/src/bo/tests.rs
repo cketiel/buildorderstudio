@@ -25,6 +25,24 @@ fn a_later_gateway_pushes_its_zealot() {
     assert_eq!(pushed, []);
 }
 
+/// The build order a document shows as an example, in a block of text.
+fn example(document: &str) -> &str {
+    let from = document.find(MAGIC).expect("the document has an example");
+    let text = &document[from..];
+    &text[..text.find("```").expect("the block of the example ends")]
+}
+
+#[test]
+fn the_examples_of_the_documents_are_files_as_the_application_writes_them() {
+    let documents = [include_str!("../../../../README.md"), include_str!("../../../../README.es.md")];
+    for text in documents.map(|document| example(document).replace("\r\n", "\n")) {
+        assert_eq!(BoFile::parse(&text).unwrap().to_text(), text);
+    }
+    // The reference shows lines the application would write otherwise, as its columns.
+    let reference = BoFile::parse(example(include_str!("../../../../docs/FILE-FORMATS.md"))).unwrap();
+    assert_eq!((reference.sides(), reference.steps.len()), (2, 6));
+}
+
 #[test]
 fn help_sections_round_trip() {
     let text = "BuildOrderStudio build-order 1\ntitle = X\nrace = Zerg\n\n[steps]\n0:00    0      4/9     Drone\n\n\

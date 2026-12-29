@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/replay", "crates/support", "crates/buildorder", "crates/buildorder-store", "crates/sc-data", "crates/engine", "crates/maps", "crates/players", "app"]
 
 [workspace.package]
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT"

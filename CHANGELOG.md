@@ -7,41 +7,96 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-29
+
+Build orders move onto the map: every building, unit and scout on the tile where it was, exact distances on 125 maps, and two
+new spaces, Maps and Players.
+
+**Note on files:** a build order that keeps places on the map (such as one saved from a replay) is written as version 2 of the
+`.bo` format, which versions up to 0.4.0 do not open. Files without places do not change, and 0.5.0 opens both.
+
 ### Added
 
-- Travel times of the season's ladder maps (Aiolos, Attitude, Backrooms, Colorless Fate, Fighting Spirit, KnockOut,
-  Octagon, Odyssey:RE, Radeon): main to main, natural to natural and main to natural, for workers, the common early
-  units and the Overlord, with the moment a scout sees the enemy main. A replay finds its map by the map's terrain.
-  `buildorderstudio --map-times <file.rep>` shows them; [docs/MAPS.md](docs/MAPS.md) explains how they were
-  measured and checked. New crate: `maps`.
-- A **Map** section in the panel of a replay on one of those maps: where each player starts and how the two lie,
-  how long a worker takes to see each main and the fastest order to look for the enemy, when the replay's first
-  scout left, where it went and when it saw the enemy main against going straight, how long an enemy scout takes
-  to get into each main, and the attack times of a 1v1. The panel of a replay now scrolls.
-- **A build order on a map**: the editor's new Map tab puts a `.bo` on any map of the season, with the start
-  location you choose for each player. It shows when each scout sees the enemy's main, when the first unit of
-  each kind can be there, and the buildings by place, on the minimap (the ground and the scout's way on Fighting
-  Spirit, KnockOut, Octagon and Radeon).
-- **Places** in a build order: a building can say where it goes (main, natural, middle, enemy natural, enemy
-  main), in its step's Place field or in the file (`@at(natural)`). Saving a 1v1 replay on a map of the season
-  fills them in. A file with places is version 2 of the format, which earlier versions of the application do not
-  open; files without them do not change.
-- A **minimap** in the Map section, for a replay on any map: the ground, the resources, the start locations and
-  each player's own, in its colour. On Fighting Spirit, KnockOut, Octagon and Radeon it also draws the way of each
-  player's first scout from base to base and, in a 1v1, the straight trip to the enemy (dashed). It needs no
-  StarCraft installation.
-- [docs/RUST-GUIDE.md](docs/RUST-GUIDE.md): the rules of architecture, naming, types, errors, documentation, tests
-  and lints the code follows.
+#### The map of a game
+
+- **The big map**: every open replay or build order has two halves in its tab, the timeline and the **Map**. The map shows each
+  building on the tile where it was placed, at its size and in its player's colour, from the moment it is started: under
+  construction it is translucent, with its progress. It also shows the resources, the start locations and the scouts on their
+  way. The wheel zooms and dragging moves it; players, scouting, names and grid can be turned off.
+- With StarCraft: Remastered installed, the map is drawn with the game's own ground and buildings, read from the
+  installation. Without it, it is a simplified map.
+- A **time bar** under the map: play, pause, speed, and a mark for each building. The moment and the selection are shared with
+  the timeline, and **Side by side** shows both halves at once.
+- Terran buildings that lift off and land are followed, and buildings made from another one or added to it (Lair, Sunken
+  Colony, Comsat Station, Machine Shop...) are placed by the one they belong to.
+- **Units**: soldiers, casters, transports and Overlords appear at the rally point of the building that made them.
+- **Every scout**, the second one too. Once it arrives it leaves the map; clicking its line shows it again at the end of the
+  way, with its times and how far it went.
+- **Step numbers**, the same as on the cards of the timeline.
+- A **Map** section in the panel of a replay, with a **minimap** of any map. On a known one it also tells how the players lie,
+  how long a worker takes to see each main, the fastest order to look for the enemy, how the replay's first scout did against
+  going straight, how long an enemy scout takes to get into each main, and the attack times of a 1v1.
+
+#### Distances and maps
+
+- **125 known maps**, with their trips and their ground: the ladder's since 2018 and others that are often played. A replay
+  finds its map by the terrain. [docs/MAPS.md](docs/MAPS.md) explains how the times were measured and checked.
+- **Distances**: choose a start position and its main or natural, and see how far every other main and natural is and how long
+  a unit takes, with its speed upgrade or without it. Units that walk and units that fly are told apart by colour and line. The
+  time is exact (starting, speeding up and turning) or at top speed only. Times also tell their frames, and places their
+  coordinates in pixels.
+- **The Maps space**, the fourth of the side bar: the known maps in a gallery, drawn with the installed game's graphics, or in a
+  table that sorts by any column, with a search by name or author, filters by players, ladder and terrain, and the maps seen
+  recently.
+- **A map opened from the Maps space** is shown large beside its distances, whose places are chosen on the map itself (click:
+  destination; right click: origin), and its information: the author and the description the map gives, its facts, the
+  coordinates of its places and its link. A ladder map is downloaded with a button, without StarCraft, and any map can be left
+  in a tab without its file.
+- **Map files**: `.scx` and `.scm` files open in a tab, from the Explorer, **Open…** or by dragging them, and show the map, its
+  start positions and its distances.
+- `buildorderstudio --map-times <file.rep>` shows the times of a replay's map.
+
+#### Build orders on a map
+
+- The editor's new **Map** tab puts a `.bo` on any known map, with the start location you choose for each player. It shows when
+  each scout sees the enemy's main, when the first unit of each kind can be there, and the buildings by place.
+- **Places**: a building can say where it goes (main, natural, middle, enemy natural, enemy main), in its step's Place field or
+  in the file (`@at(natural)`). Saving a 1v1 replay on a known map fills them in.
+- A build order saved from a replay keeps the **exact tiles** (`@tile(x,y)`), the rally points (`@rally(x,y)`) and the map they
+  are for. One written by hand shows its buildings near the place each one names, marked as approximate.
+- The Steps tab tells the **speed and size** of each unit, and **what each research improves** and where it ends: the Zealot's
+  speed with Leg Enhancements, or the attack of each unit with its weapons at level 3.
+
+#### Players
+
+- **The Players space**, the fifth of the side bar: the Korean professionals by their ShieldBattery rating, and the active
+  players of the Bombastic Starleague by theirs, 25 a page, with the flag of their country, filters by race and region, a search
+  by name, real name or any known nick, and the players seen recently. Rankings are kept on the PC and can be read without a
+  connection.
+- **The card of a player**: their ratings, every nick of their Battle.net account and their latest games on both servers,
+  filtered by type of game (1v1 at first), by server and by the rival's race. Each game opens in the application with one click,
+  or its `.rep` is saved where you choose. Any other nick can be looked for too.
+- Battle.net games are read through StarCraft while it is open; the card says so when it is needed.
+
+#### Documentation
+
+- The README explains the structure of the [`.bo` format](README.md#the-bo-format), with an example.
+- [docs/RUST-GUIDE.md](docs/RUST-GUIDE.md): the rules of architecture, naming, types, errors, documentation, tests and lints the
+  code follows.
 
 ### Changed
 
 - The code follows the Rust guide: everything that reads or writes folders of build orders moved to a new crate,
   `buildorder-store`; unit, tech and upgrade ids are types of their own; every library returns typed errors;
   large modules are split by concept; every `unsafe` block explains why it is sound; Clippy's pedantic lints are
-  on for the whole workspace.
+  on for the whole workspace. New crates: `maps` and `players`.
 
 ### Fixed
 
+- A build order saved from a replay before files kept the tiles showed its buildings in made-up places. It now takes
+  the exact ones from its replay, if it is on this computer, and otherwise says which one is missing.
+- Steps are numbered as they are seen: cancelled, failed and filtered out ones take no number, and the viewer, the
+  editor, the map and the printed sheet give each step the same one.
 - The simulator gives the same result on every run: the workers sent to gas were picked in a random order.
 
 ## [0.4.0] - 2026-12-16
@@ -326,7 +381,7 @@ First version.
   placements and cancelled orders.
 - Shared timeline and separate column views, filters, time limit, zoom and order details on hover.
 - English and Spanish interface, chosen from the Windows display language or `--lang`.
-- Single executable of about 1.1 MB with its own icon and version information.
+- Single executable with its own icon and version information.
 - Menu bar with File, Study, View, Language and Help. New, Save, Print and the study commands have
   their place and show a notice until they are implemented. The language can be changed from the menu.
 - Horizontal orientation of the shared timeline (`O`), with several rows of cards per side.
@@ -393,7 +448,8 @@ First version.
 - Selecting a replay no longer opens it: it shows its details, and opens on request.
 - The toolbar buttons no longer show their shortcut letter; the menus do.
 
-[Unreleased]: https://github.com/cketiel/buildorderstudio/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/cketiel/buildorderstudio/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/cketiel/buildorderstudio/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/cketiel/buildorderstudio/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/cketiel/buildorderstudio/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/cketiel/buildorderstudio/compare/v0.1.0...v0.2.0

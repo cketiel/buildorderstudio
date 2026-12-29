@@ -33,7 +33,7 @@ fn a_replay_finds_its_bases_and_its_scouts() {
 
 #[test]
 fn a_map_that_is_not_in_the_table_gives_nothing() {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/corpus/scr121_1v1_pvz_polypoid.rep");
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/corpus/scr121_6p_ums_chinese_names.rep");
     let Ok(data) = std::fs::read(path) else { return };
-    assert_eq!(Game::from_replay(&data, Table::builtin()), Ok(None));
+    assert!(Game::from_replay(&data, Table::builtin()).unwrap().is_none());
 }

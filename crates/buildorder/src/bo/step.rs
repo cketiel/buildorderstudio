@@ -3,6 +3,7 @@
 use replay::build_order::{Item, Source, Status};
 use replay::data;
 use replay::header::Race;
+use replay::position::{Position, TilePosition};
 
 use super::names::source_of;
 use super::{Place, item_from_name, item_name};
@@ -35,6 +36,10 @@ pub struct Step {
     pub anchor: Option<Anchor>,
     /// Where the building goes, when it is said (`@at(natural)`).
     pub place: Option<Place>,
+    /// Its exact tile on the map of the file, when it comes from a replay (`@tile(12,34)`).
+    pub tile: Option<TilePosition>,
+    /// Where the unit goes when it is made, in pixels of the map of the file (`@rally(1200,340)`).
+    pub rally: Option<Position>,
 }
 
 impl Step {
@@ -52,6 +57,8 @@ impl Step {
             end_frame: None,
             anchor: None,
             place: None,
+            tile: None,
+            rally: None,
         }
     }
 
@@ -63,6 +70,17 @@ impl Step {
             Item::Building(id) => !data::ADDONS.contains(&id) && source_of(self.item, NO_RACE) == Source::Build,
             _ => false,
         }
+    }
+
+    /// The tile as written in a step line.
+    pub(super) fn tile_text(tile: TilePosition) -> String {
+        format!("@tile({},{})", tile.x, tile.y)
+    }
+
+    /// Reads what is between the brackets of [`Self::tile_text`].
+    pub(super) fn parse_tile(text: &str) -> Option<TilePosition> {
+        let (x, y) = text.split_once(',')?;
+        Some(TilePosition::new(x.trim().parse().ok()?, y.trim().parse().ok()?))
     }
 
     /// The order went through in the game: it counts for supply and for the

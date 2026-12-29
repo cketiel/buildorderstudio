@@ -9,16 +9,22 @@
 //! | `data/times.tsv` | map, route, origin, destination and unit |
 //! | `data/paths.tsv` | map, origin, destination and worker, for the maps whose paths were recorded |
 //!
+//! The maps that are not in the last two take their trips from [`Routes`].
+//!
 //! Lines starting with `#` are comments; each file's first comment names its columns.
 
 mod parse;
 
 use crate::MapId;
+use crate::routes::Routes;
 use replay::ids::UnitType;
 use replay::position::Position;
 use std::sync::OnceLock;
 
 pub use parse::Error;
+
+/// How many maps at the start of `maps.tsv` are of the current ladder season.
+const SEASON_MAPS: usize = 9;
 
 /// A map the table knows.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -182,9 +188,14 @@ impl Table {
         parse::tables(maps, bases, times, paths)
     }
 
-    /// Every known map, in the order of the table.
+    /// Every known map, in the order of the table: the season's, then the most played.
     pub fn maps(&self) -> &[KnownMap] {
         &self.maps
+    }
+
+    /// The maps of the current ladder season: the first of the table.
+    pub fn season(&self) -> &[KnownMap] {
+        &self.maps[..SEASON_MAPS.min(self.maps.len())]
     }
 
     /// The map with this fingerprint.
@@ -194,7 +205,8 @@ impl Table {
 
     /// Every trip measured on a map.
     pub fn travels(&self, id: MapId) -> impl Iterator<Item = &Travel> {
-        self.travels.iter().filter(move |t| t.map == id)
+        let other: &[Travel] = if self.travels.iter().any(|t| t.map == id) { &[] } else { Routes::of(id).map_or(&[], Routes::travels) };
+        self.travels.iter().filter(move |t| t.map == id).chain(other)
     }
 
     /// One trip: a unit from a base to another on a map.
@@ -204,7 +216,9 @@ impl Table {
 
     /// The way a worker goes from a main to another, when it was recorded.
     pub fn path(&self, id: MapId, from: u8, to: u8, unit: UnitType) -> Option<&Path> {
-        self.paths.iter().find(|p| p.map == id && p.from == from && p.to == to && p.unit == unit)
+        let other = || Routes::of(id).map_or(&[][..], Routes::paths);
+        let is_it = |p: &&Path| p.map == id && p.from == from && p.to == to && p.unit == unit;
+        self.paths.iter().find(is_it).or_else(|| other().iter().find(is_it))
     }
 }
 

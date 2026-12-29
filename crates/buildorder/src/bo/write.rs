@@ -4,6 +4,7 @@ use replay::build_order::Status;
 use std::fmt::Write as _;
 
 use super::supply::half;
+use super::tile_map::{position_text, write_flights};
 use crate::field::escape;
 
 use super::{BoFile, MAGIC, Step, VERSION_PLACES, Variation, clock, color_name, item_name, race_name};
@@ -39,6 +40,10 @@ impl BoFile {
             out += "\n[opponent-steps]\n";
             write_steps(&mut out, &o.steps);
         }
+        write_flights(&mut out, "flights", &self.flights);
+        if let Some(o) = &self.opponent {
+            write_flights(&mut out, "opponent-flights", &o.flights);
+        }
         for v in &self.variations {
             write_variation(&mut out, v);
         }
@@ -59,7 +64,8 @@ impl BoFile {
     fn needed_version(&self) -> u32 {
         let opponent = self.opponent.iter().flat_map(|o| &o.steps);
         let variations = self.variations.iter().flat_map(|v| v.steps.iter().chain(&v.opponent_steps));
-        let places = self.steps.iter().chain(opponent).chain(variations).any(|s| s.place.is_some());
+        let places =
+            self.steps.iter().chain(opponent).chain(variations).any(|s| s.place.is_some() || s.tile.is_some() || s.rally.is_some());
         if places { VERSION_PLACES } else { 1 }
     }
 }
@@ -99,7 +105,7 @@ fn write_help(out: &mut String, lang: &str, text: &str) {
     }
 }
 
-/// Writes step lines: `time frame supply item @anchor @at(place) [status] | note`.
+/// Writes step lines: `time frame supply item @anchor @at(place) @tile(x,y) @rally(x,y) [status] | note`.
 fn write_steps(out: &mut String, steps: &[Step]) {
     for st in steps {
         let manual = if st.manual_supply { "*" } else { "" };
@@ -110,6 +116,12 @@ fn write_steps(out: &mut String, steps: &[Step]) {
         }
         if let Some(place) = st.place {
             let _ = write!(line, " @at({})", place.name());
+        }
+        if let Some(tile) = st.tile {
+            let _ = write!(line, " {}", Step::tile_text(tile));
+        }
+        if let Some(at) = st.rally {
+            let _ = write!(line, " @rally({})", position_text(at));
         }
         if let Some(tag) = status_tag(st.status, st.end_frame) {
             let _ = write!(line, " [{tag}]");

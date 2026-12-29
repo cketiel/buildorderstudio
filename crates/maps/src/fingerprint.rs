@@ -20,8 +20,13 @@ pub struct MapId([u8; ID_BYTES]);
 
 impl MapId {
     /// The fingerprint with these bytes.
-    pub(crate) fn from_bytes(bytes: [u8; ID_BYTES]) -> MapId {
+    pub fn from_bytes(bytes: [u8; ID_BYTES]) -> MapId {
         MapId(bytes)
+    }
+
+    /// Its bytes.
+    pub fn to_bytes(self) -> [u8; ID_BYTES] {
+        self.0
     }
 
     /// The fingerprint of a map's `CHK` (from a map file or from a replay).

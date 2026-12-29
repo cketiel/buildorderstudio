@@ -31,6 +31,7 @@ pub mod commands;
 pub mod container;
 pub mod data;
 pub mod decompress;
+pub mod effects;
 // Generated, one entry per line: kept as the generator writes it.
 #[rustfmt::skip]
 pub mod game_tables;
@@ -39,6 +40,7 @@ pub mod header;
 pub mod ids;
 pub mod position;
 pub mod scout;
+mod selection;
 pub mod tech;
 pub mod text;
 

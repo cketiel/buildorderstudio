@@ -9,7 +9,7 @@
 //! (`repparser.go`, `repcmd/types.go`).
 
 use crate::ids::{TechType, UnitType, UpgradeType};
-use crate::position::TilePosition;
+use crate::position::{Position, TilePosition};
 
 /// Opcodes this crate and the simulator read.
 pub mod op {
@@ -230,6 +230,8 @@ pub enum Action {
     Land {
         /// The building that lands.
         unit: UnitType,
+        /// Top left tile.
+        tile: TilePosition,
     },
     /// Train a Terran or Protoss unit.
     Train(UnitType),
@@ -258,7 +260,10 @@ pub enum Action {
     /// Merge two Dark Templar.
     MergeDarkArchon,
     /// Lift a Terran building off.
-    LiftOff,
+    LiftOff {
+        /// The middle of the building.
+        at: Position,
+    },
     /// Leave the game, with the reason.
     LeaveGame(u8),
 }
@@ -274,7 +279,9 @@ impl RawCommand<'_> {
         let p = self.payload;
         let unit_at = |i: usize| self.u16_at(i).map(UnitType::new);
         Some(match self.op {
-            op::BUILD if *p.first()? == ORDER_BUILDING_LAND => Action::Land { unit: unit_at(5)? },
+            op::BUILD if *p.first()? == ORDER_BUILDING_LAND => {
+                Action::Land { unit: unit_at(5)?, tile: TilePosition::new(self.u16_at(1)?, self.u16_at(3)?) }
+            }
             op::BUILD => Action::Build { unit: unit_at(5)?, tile: TilePosition::new(self.u16_at(1)?, self.u16_at(3)?) },
             op::TRAIN => Action::Train(unit_at(0)?),
             op::UNIT_MORPH => Action::UnitMorph(unit_at(0)?),
@@ -289,7 +296,7 @@ impl RawCommand<'_> {
             op::CANCEL_ADDON => Action::CancelAddon,
             op::MERGE_ARCHON => Action::MergeArchon,
             op::MERGE_DARK_ARCHON => Action::MergeDarkArchon,
-            op::LIFT_OFF => Action::LiftOff,
+            op::LIFT_OFF => Action::LiftOff { at: Position { x: self.u16_at(0)?.into(), y: self.u16_at(2)?.into() } },
             op::LEAVE_GAME => Action::LeaveGame(*p.first()?),
             _ => return None,
         })

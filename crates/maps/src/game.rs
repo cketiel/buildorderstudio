@@ -33,11 +33,11 @@ pub struct Side {
     pub race: Race,
     /// Number of the base it started at, when the replay shows it.
     pub base: Option<u8>,
-    /// Its first scout, if it sent one.
-    pub scout: Option<Scout>,
+    /// The scouts it sent, in order.
+    pub scouts: Vec<Scout>,
 }
 
-/// The first worker a player sent to look for the enemy.
+/// A worker a player sent to look for the enemy.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Scout {
     /// Frame it was sent away.
@@ -128,9 +128,9 @@ impl<'t> Game<'t> {
             .zip(scouting)
             .map(|(player, scouting)| {
                 let base = scouting.base().and_then(|at| base_near(map, at));
-                let scout =
-                    scouting.found.first().map(|&left| Scout { left, visits: visits(map, base, scouting.trail.iter().map(|m| m.target)) });
-                Side { slot_index: player.slot_index, race: player.race, base, scout }
+                let sent = scouting.found.iter().zip(&scouting.trails);
+                let scouts = sent.map(|(&left, trail)| Scout { left, visits: visits(map, base, trail.iter().map(|m| m.target)) }).collect();
+                Side { slot_index: player.slot_index, race: player.race, base, scouts }
             })
             .collect();
         Game { table, map, sides }
@@ -209,9 +209,9 @@ impl<'t> Game<'t> {
         best
     }
 
-    /// A scout of the replay against the straight trip to the enemy's main.
+    /// The first scout of the replay against the straight trip to the enemy's main.
     pub fn review(&self, side: &Side, enemy: u8) -> Option<ScoutReview> {
-        let (from, scout) = (side.base?, side.scout.as_ref()?);
+        let (from, scout) = (side.base?, side.scouts.first()?);
         let unit = replay::data::worker(side.race);
         let seen = scout
             .visits
@@ -358,7 +358,7 @@ mod tests {
     #[test]
     fn a_scout_that_went_straight_matches_the_straight_trip() {
         let g = game("Radeon");
-        let side = Side { slot_index: 0, race: Race::Protoss, base: Some(1), scout: Some(Scout { left: 1000, visits: vec![2, 3] }) };
+        let side = Side { slot_index: 0, race: Race::Protoss, base: Some(1), scouts: vec![Scout { left: 1000, visits: vec![2, 3] }] };
         let straight = g.review(&side, 2).unwrap();
         assert_eq!(straight.seen, straight.straight);
         let detour = g.review(&side, 3).unwrap();

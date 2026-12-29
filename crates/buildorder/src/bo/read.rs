@@ -5,6 +5,7 @@ use replay::build_order::Status;
 use crate::field::unescape;
 
 use super::supply::parse_half;
+use super::tile_map::{parse_flight, parse_position};
 use super::{Anchor, BoFile, Error, MAGIC, Origin, Place, Step, VERSION, Variation, color_from_name, item_from_name, race_from_name};
 
 /// The part of the file a line belongs to.
@@ -13,6 +14,9 @@ enum Section {
     Header,
     Steps,
     OpponentSteps,
+    /// The buildings lifted off and landed.
+    Flights,
+    OpponentFlights,
     /// A variation, by its id.
     Variation(String),
     /// What the opponent does in a variation, by the variation's id.
@@ -72,6 +76,11 @@ impl Reader {
                 let step = parse_step(line, number)?;
                 self.file.opponent_mut().steps.push(step);
             }
+            Section::Flights => self.file.flights.push(parse_flight(line).ok_or(Error::BadStep(number))?),
+            Section::OpponentFlights => {
+                let flight = parse_flight(line).ok_or(Error::BadStep(number))?;
+                self.file.opponent_mut().flights.push(flight);
+            }
             Section::Variation(_) | Section::VariationOpponent(_) => self.variation_line(line, number)?,
         }
         Ok(())
@@ -92,6 +101,10 @@ impl Reader {
             Section::Steps
         } else if name == "opponent-steps" {
             Section::OpponentSteps
+        } else if name == "flights" {
+            Section::Flights
+        } else if name == "opponent-flights" {
+            Section::OpponentFlights
         } else {
             self.keep(raw);
             Section::Unknown
@@ -219,13 +232,17 @@ fn parse_step(line: &str, number: usize) -> Result<Step, Error> {
     let (supply_x2, cap_x2) = (parse_half(used).ok_or_else(bad)?, parse_half(cap).ok_or_else(bad)?);
     let mut rest = parts.collect::<Vec<_>>().join(" ");
     // What the step waits for and where it goes: "Hatchery @done(Spawning Pool) @at(natural)".
-    let (mut anchor, mut place) = (None, None);
+    let (mut anchor, mut place, mut tile, mut rally) = (None, None, None, None);
     while let Some(at) = rest.find('@')
         && let Some(close) = rest[at..].find(')')
     {
         let mark = &rest[at..=(at + close)];
         if let Some(name) = mark.strip_prefix("@at(").and_then(|m| m.strip_suffix(')')) {
             place = Some(Place::from_name(name).ok_or_else(bad)?);
+        } else if let Some(text) = mark.strip_prefix("@tile(").and_then(|m| m.strip_suffix(')')) {
+            tile = Some(Step::parse_tile(text).ok_or_else(bad)?);
+        } else if let Some(text) = mark.strip_prefix("@rally(").and_then(|m| m.strip_suffix(')')) {
+            rally = Some(parse_position(text).ok_or_else(bad)?);
         } else {
             anchor = Some(Anchor::parse(mark).ok_or_else(bad)?);
         }
@@ -244,7 +261,7 @@ fn parse_step(line: &str, number: usize) -> Result<Step, Error> {
         Some(tag) => parse_status_tag(tag).ok_or_else(bad)?,
         None => (Status::Ok, None),
     };
-    Ok(Step { supply_x2, cap_x2, manual_supply, note, status, end_frame, anchor, place, ..Step::new(frame, item, level) })
+    Ok(Step { supply_x2, cap_x2, manual_supply, note, status, end_frame, anchor, place, tile, rally, ..Step::new(frame, item, level) })
 }
 
 /// Reads a variation's section head: `variation 2.1 "vs 2 Gateway" from 4`.

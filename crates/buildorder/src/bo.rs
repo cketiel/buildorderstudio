@@ -20,6 +20,7 @@
 
 use std::fmt;
 
+use replay::build_order::Flight;
 use replay::header::Race;
 
 use crate::field::{escape, unescape};
@@ -34,6 +35,7 @@ mod read;
 mod rules;
 mod step;
 mod supply;
+mod tile_map;
 mod variation;
 mod view;
 mod write;
@@ -50,6 +52,7 @@ pub use place::Place;
 pub use rules::{StepMove, VariationMoves};
 pub use step::{Anchor, Step};
 pub use supply::{SupplyWarning, parse_supply, supply_text};
+pub use tile_map::TileMap;
 pub use variation::{Variation, variation_title};
 
 pub(crate) use supply::supply_delta;
@@ -59,7 +62,7 @@ const MAGIC: &str = "BuildOrderStudio build-order";
 /// Newest version of the format: it is read, and so are the older ones. A file is written in the oldest one
 /// that holds it, so an older application still opens it when it can.
 pub const VERSION: u32 = 2;
-/// The version that added the places of the steps.
+/// The version that added the places and the tiles of the steps.
 const VERSION_PLACES: u32 = 2;
 /// File extension.
 pub const EXTENSION: &str = "bo";
@@ -139,6 +142,8 @@ pub struct BoFile {
     pub notes: String,
     /// Its steps, in time order.
     pub steps: Vec<Step>,
+    /// Its buildings lifted off and landed, in time order (only from a replay).
+    pub flights: Vec<Flight>,
     /// Colour of the player (palette index, see [`COLORS`]).
     pub color: Option<u32>,
     /// The other player of the game, if the file holds both: its name

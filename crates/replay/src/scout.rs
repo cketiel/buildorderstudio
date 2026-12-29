@@ -23,6 +23,7 @@
 use crate::commands::{ORDER_BUILDING_LAND, RawCommand, op};
 use crate::ids::UnitType;
 use crate::position::{Position, TILE_SIZE, TilePosition};
+use crate::selection::{Selection, add_new};
 
 /// Scouts are looked for only in the first 6 minutes (Fastest: 42 ms a frame).
 const EARLY_FRAMES: u32 = 6 * 60 * 1000 / 42;
@@ -32,17 +33,6 @@ const START_FRAMES: u32 = 10 * 1000 / 42;
 
 /// The order "move", as a targeted order carries it.
 const ORDER_MOVE: u8 = 0x06;
-
-/// Bytes of a unit tag in a selection, before and since 1.21.
-const SHORT_TAG: usize = 2;
-const LONG_TAG: usize = 4;
-
-/// What a hotkey command does with its group.
-mod hotkey {
-    pub(super) const ASSIGN: u8 = 0;
-    pub(super) const RECALL: u8 = 1;
-    pub(super) const ADD: u8 = 2;
-}
 
 /// A move to the ground given to a single unit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,8 +46,7 @@ pub struct GroundMove {
 /// Per-player tracker, fed with every command of that player.
 #[derive(Debug, Default, Clone)]
 pub struct Scouting {
-    selection: Vec<u16>,
-    groups: [Vec<u16>; 10],
+    selection: Selection,
     producers: Vec<u16>,
     /// Units sent to a unit (minerals, gas): workers.
     miners: Vec<u16>,
@@ -74,20 +63,14 @@ pub struct Scouting {
     scouts: Vec<u16>,
     /// Moves to the ground given to a single unit, in order.
     pub moves: Vec<GroundMove>,
-    /// Moves given to the first scout, from the one that sent it away.
-    pub trail: Vec<GroundMove>,
+    /// Moves given to each scout of `found`, from the one that sent it away.
+    pub trails: Vec<Vec<GroundMove>>,
 }
 
 /// Scouts reported per player.
 pub const MAX_SCOUTS: usize = 2;
 /// A second scout leaves before 3:00; later, units sent far are an attack.
 const SECOND_SCOUT_FRAMES: u32 = 3 * 60 * 1000 / 42;
-
-/// Tags of a select command, each of `size` bytes; the first two tell the unit.
-fn tags(cmd: &RawCommand, size: usize) -> Vec<u16> {
-    let count = cmd.payload.first().copied().map_or(0, usize::from);
-    (0..count).filter_map(|i| cmd.u16_at(1 + i * size)).collect()
-}
 
 /// An order with a target on the map.
 struct TargetedOrder {
@@ -121,19 +104,17 @@ impl Scouting {
     /// `far` is the distance, in pixels, beyond which a target counts as far.
     pub fn feed(&mut self, cmd: &RawCommand, far: u32) {
         if cmd.frame <= START_FRAMES {
-            add_new(&mut self.starting, &self.selection);
+            add_new(&mut self.starting, self.selection.units());
         }
+        self.selection.feed(cmd);
         match cmd.op {
-            op::SELECT => self.selection = tags(cmd, SHORT_TAG),
-            op::SELECT_121 => self.selection = tags(cmd, LONG_TAG),
-            op::SELECT_ADD => add_new(&mut self.selection, &tags(cmd, SHORT_TAG)),
-            op::SELECT_ADD_121 => add_new(&mut self.selection, &tags(cmd, LONG_TAG)),
-            op::SELECT_REMOVE => remove(&mut self.selection, &tags(cmd, SHORT_TAG)),
-            op::SELECT_REMOVE_121 => remove(&mut self.selection, &tags(cmd, LONG_TAG)),
-            op::HOTKEY => self.hotkey(cmd.payload),
             // The selected units are producers.
-            op::TRAIN | op::TRAIN_FIGHTER | op::TECH | op::UPGRADE | op::BUILDING_MORPH => add_new(&mut self.producers, &self.selection),
-            op::UNIT_MORPH if cmd.u16_at(0) != Some(UnitType::DRONE.raw()) => self.not_workers.extend(self.selection.iter().copied()),
+            op::TRAIN | op::TRAIN_FIGHTER | op::TECH | op::UPGRADE | op::BUILDING_MORPH => {
+                add_new(&mut self.producers, self.selection.units());
+            }
+            op::UNIT_MORPH if cmd.u16_at(0) != Some(UnitType::DRONE.raw()) => {
+                self.not_workers.extend(self.selection.units().iter().copied());
+            }
             op::BUILD if self.base.is_none() && cmd.payload.first() != Some(&ORDER_BUILDING_LAND) => {
                 if let (Some(x), Some(y)) = (cmd.u16_at(1), cmd.u16_at(3)) {
                     self.base = Some(TilePosition::new(x, y).center());
@@ -146,23 +127,12 @@ impl Scouting {
         }
     }
 
-    fn hotkey(&mut self, payload: &[u8]) {
-        let &[action, group, ..] = payload else { return };
-        let group = usize::from(group) % self.groups.len();
-        match action {
-            hotkey::ASSIGN => self.groups[group].clone_from(&self.selection),
-            hotkey::RECALL => self.selection.clone_from(&self.groups[group]),
-            hotkey::ADD => add_new(&mut self.groups[group], &self.selection),
-            _ => {}
-        }
-    }
-
     fn order(&mut self, cmd: &RawCommand, is_move: bool, far: u32) {
         let Some(order) = TargetedOrder::read(cmd, is_move) else { return };
         let frame = cmd.frame;
         if order.unit != 0 {
             // A right click on a unit: the first one marks the base.
-            self.miners.extend(self.selection.iter().copied());
+            self.miners.extend(self.selection.units().iter().copied());
             if self.base.is_none() {
                 self.base = Some(order.target);
             }
@@ -170,22 +140,22 @@ impl Scouting {
         }
         if frame < START_FRAMES {
             // Moved to the ground in the first seconds: an Overlord or a rally.
-            self.not_workers.extend(self.selection.iter().copied());
+            self.not_workers.extend(self.selection.units().iter().copied());
             return;
         }
-        if order.is_move && self.selection.len() == 1 && frame <= EARLY_FRAMES {
+        if order.is_move && self.selection.units().len() == 1 && frame <= EARLY_FRAMES {
             let ground = GroundMove { frame, target: order.target };
             self.moves.push(ground);
-            if !self.scouts.is_empty() && self.scouts.first() == self.selection.first() {
-                self.trail.push(ground);
+            if let Some(scout) = self.scouts.iter().position(|scout| self.selection.units().first() == Some(scout)) {
+                self.trails[scout].push(ground);
             }
         }
         let limit = if self.found.is_empty() { EARLY_FRAMES } else { SECOND_SCOUT_FRAMES };
-        if self.found.len() >= MAX_SCOUTS || !order.is_move || frame > limit || self.selection.len() != 1 {
+        if self.found.len() >= MAX_SCOUTS || !order.is_move || frame > limit || self.selection.units().len() != 1 {
             return;
         }
         let Some(base) = self.base else { return };
-        let unit = self.selection[0];
+        let unit = self.selection.units()[0];
         // A scout sent somewhere else is still the same scout.
         if self.scouts.contains(&unit) {
             return;
@@ -196,26 +166,11 @@ impl Scouting {
             return;
         }
         if !order.target.is_within(base, far) {
-            if self.scouts.is_empty() {
-                self.trail.push(GroundMove { frame, target: order.target });
-            }
+            self.trails.push(vec![GroundMove { frame, target: order.target }]);
             self.found.push(frame);
             self.scouts.push(unit);
         }
     }
-}
-
-/// Adds the units a list does not have yet.
-fn add_new(list: &mut Vec<u16>, units: &[u16]) {
-    for unit in units {
-        if !list.contains(unit) {
-            list.push(*unit);
-        }
-    }
-}
-
-fn remove(list: &mut Vec<u16>, units: &[u16]) {
-    list.retain(|unit| !units.contains(unit));
 }
 
 /// The larger side of a map, in pixels. A map is at least 64 tiles wide.

@@ -4,6 +4,7 @@ use super::*;
 use replay::build_order::{Item, Status};
 use replay::data::{self, Kind};
 use replay::ids::{UnitType, UpgradeType};
+use replay::position::{Position, TilePosition};
 
 #[test]
 fn a_later_gateway_pushes_its_zealot() {
@@ -209,6 +210,20 @@ fn places_are_kept_and_raise_the_version() {
     }
     let bad = text.replace("natural", "moon");
     assert_eq!(BoFile::parse(&bad), Err(Error::BadStep(3)));
+}
+
+#[test]
+fn tiles_are_kept_with_their_map() {
+    let text = "BuildOrderStudio build-order 2\nmap-id = 341d08ab7c26f300\nstart = 288,272\n\n[steps]\n2:00 2857 12/18 Barracks @at(main) @tile(12,34)\n";
+    let mut f = BoFile::parse(text).unwrap();
+    assert_eq!(f.steps[0].tile, Some(TilePosition::new(12, 34)));
+    let mut on = f.tile_map().unwrap();
+    assert_eq!((on.map.as_str(), on.start, on.enemy_start), ("341d08ab7c26f300", Position { x: 288, y: 272 }, None));
+    on.enemy_start = Some(Position { x: 3808, y: 3792 });
+    f.set_tile_map(&on);
+    let again = BoFile::parse(&f.to_text()).unwrap();
+    assert_eq!((again.tile_map(), &again), (Some(on), &f));
+    assert_eq!(BoFile::parse(&text.replace("12,34", "12")), Err(Error::BadStep(6)));
 }
 
 #[test]

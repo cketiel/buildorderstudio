@@ -20,6 +20,14 @@ impl UnitType {
     pub const GOLIATH: UnitType = UnitType(3);
     /// Siege Tank.
     pub const SIEGE_TANK: UnitType = UnitType(5);
+    /// Siege Tank in siege mode.
+    pub const SIEGE_TANK_SIEGED: UnitType = UnitType(30);
+    /// Interceptor, which attacks for its Carrier.
+    pub const INTERCEPTOR: UnitType = UnitType(73);
+    /// Scarab, which attacks for its Reaver.
+    pub const SCARAB: UnitType = UnitType(85);
+    /// Spider Mine of a Vulture.
+    pub const SPIDER_MINE: UnitType = UnitType(13);
     /// SCV.
     pub const SCV: UnitType = UnitType(7);
     /// Wraith.

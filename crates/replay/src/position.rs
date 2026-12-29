@@ -13,6 +13,12 @@ pub struct Position {
 }
 
 impl Position {
+    /// The tile it is in.
+    pub fn tile(self) -> TilePosition {
+        let tile = |pixel: u32| u16::try_from(pixel / TILE_SIZE).unwrap_or(u16::MAX);
+        TilePosition { x: tile(self.x), y: tile(self.y) }
+    }
+
     /// Square of the straight distance to another position.
     pub fn distance_squared(self, other: Position) -> u64 {
         u64::from(self.x.abs_diff(other.x)).pow(2) + u64::from(self.y.abs_diff(other.y)).pow(2)
@@ -37,6 +43,11 @@ impl TilePosition {
     /// The tile in a column and a row.
     pub const fn new(x: u16, y: u16) -> Self {
         TilePosition { x, y }
+    }
+
+    /// The top left pixel of the tile.
+    pub fn corner(self) -> Position {
+        Position { x: u32::from(self.x) * TILE_SIZE, y: u32::from(self.y) * TILE_SIZE }
     }
 
     /// The pixel in the middle of the tile.

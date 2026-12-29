@@ -44,12 +44,37 @@ pub struct UnitStats {
     pub ground_weapon: u8,
     /// Weapon against air units (130 = none).
     pub air_weapon: u8,
+    /// Hits of an attack on ground units, at most.
+    pub ground_hits: u8,
+    /// Hits of an attack on air units, at most.
+    pub air_hits: u8,
+    /// The unit on top of it that has its weapons (228 = none).
+    pub turret: UnitType,
     /// Points for making it.
     pub build_score: u32,
     /// Points for destroying it.
     pub destroy_score: u32,
     /// Only in Brood War.
     pub brood_war: bool,
+}
+
+/// One entry of `weapons.dat`.
+#[derive(Debug)]
+pub struct WeaponStats {
+    /// Damage of a hit, without upgrades.
+    pub damage: u16,
+    /// Damage each level of its upgrade adds to a hit.
+    pub bonus: u16,
+    /// The upgrade that raises its damage.
+    pub upgrade: UpgradeType,
+    /// Frames between two attacks.
+    pub cooldown: u8,
+    /// Projectiles or strikes of an attack, each with that damage.
+    pub factor: u8,
+    /// Nearest it reaches, in pixels.
+    pub min_range: u32,
+    /// Farthest it reaches, in pixels.
+    pub max_range: u32,
 }
 
 /// One entry of `upgrades.dat`: each level costs `base + (level − 1) × factor`.

@@ -32,8 +32,12 @@ use crate::tech::{Missing, check, counts_as};
 
 mod economy;
 mod model;
+mod rally;
+mod sites;
 
 use model::State;
+use rally::Rallies;
+pub use sites::{Site, center, sites, start_hall, tile_of};
 
 /// Duration of one frame at Fastest speed, in milliseconds.
 pub const MS_PER_FRAME: u32 = 42;
@@ -142,8 +146,11 @@ pub struct Event {
     pub end_frame: Option<u32>,
     /// The author's note on the step, for build orders written by hand; empty in a replay.
     pub note: String,
-    /// Where a building was placed (its top left tile); only in a replay, and not for add-ons or morphs.
+    /// Where a building was placed (its top left tile), when it is known; not for morphs, which stay where they
+    /// were (see [`sites`]).
     pub tile: Option<TilePosition>,
+    /// Where a unit goes when it is made: the rally point of its building, when it has one and it is known.
+    pub rally: Option<Position>,
 }
 
 impl Event {
@@ -164,6 +171,7 @@ impl Event {
             end_frame: None,
             note: String::new(),
             tile: None,
+            rally: None,
         }
     }
 
@@ -189,6 +197,32 @@ impl Event {
     }
 }
 
+/// A Terran building lifted off or landed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Flight {
+    /// Frame of the order.
+    pub frame: u32,
+    /// What was ordered.
+    pub action: FlightAction,
+}
+
+/// What a [`Flight`] is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FlightAction {
+    /// The building whose middle is there lifts off.
+    LiftOff {
+        /// Its middle.
+        at: Position,
+    },
+    /// A building of a kind lands.
+    Land {
+        /// The kind.
+        building: UnitType,
+        /// Its top left tile.
+        tile: TilePosition,
+    },
+}
+
 /// Build order of one player.
 #[derive(Debug, Clone)]
 pub struct PlayerBuild {
@@ -196,6 +230,8 @@ pub struct PlayerBuild {
     pub player: Player,
     /// Its orders, in time order.
     pub events: Vec<Event>,
+    /// Its buildings lifted off and landed, in time order.
+    pub flights: Vec<Flight>,
     /// Frame the player left the game at, if recorded.
     pub left_frame: Option<u32>,
     /// Events before this index are the steps a variation shares with the
@@ -263,19 +299,22 @@ pub fn build(format: Format, header: Header, command_data: &[u8]) -> BuildOrder 
     // The moves of each player's workers, to time a building placed far from the base.
     let near = natural_distance(header.map_width, header.map_height);
     let mut moves: Vec<Scouting> = header.players.iter().map(|p| Scouting::new(p.race == Race::Zerg)).collect();
+    let mut rallies: Vec<Rallies> = header.players.iter().map(|_| Rallies::default()).collect();
     let mut iter = commands(command_data);
     for cmd in iter.by_ref() {
         let Some(i) = index.of(cmd.player) else { continue };
         moves[i].feed(&cmd, u32::MAX);
+        let maker = rallies[i].feed(&cmd);
         let Some(action) = cmd.action() else { continue };
         let walk = match action {
             Action::Build { tile, .. } => build_walk(&moves[i], cmd.frame, tile, near),
             _ => BUILD_WALK_FRAMES,
         };
         states[i].apply(cmd.frame, action, check_requirements, walk);
+        states[i].made_by(maker);
     }
 
-    let mut all: Vec<PlayerBuild> = states.into_iter().map(State::finish).collect();
+    let mut all: Vec<PlayerBuild> = states.into_iter().zip(&rallies).map(|(state, rallies)| state.finish(rallies)).collect();
     if check_requirements {
         all.iter_mut().for_each(restore_needed);
     }
@@ -342,7 +381,7 @@ pub fn assemble(
 }
 
 /// Follows the scouts of every player of the header, in its order: where each base is, when the scouts
-/// left and where the first one was sent.
+/// left and where each one was sent.
 pub fn scouting(header: &Header, command_data: &[u8]) -> Vec<Scouting> {
     let far = far_distance(header.map_width, header.map_height);
     let index = PlayerIndex::new(header);

@@ -9,7 +9,8 @@ use crate::ids::{UnitType, UpgradeType};
 use crate::position::TilePosition;
 
 use super::economy::{Cost, Economy, cost_of};
-use super::{Event, Item, LARVA_FRAMES, MAX_LARVA, PlayerBuild, START_SUPPLY_X2, Source, Status};
+use super::rally::{Maker, Rallies};
+use super::{Event, Flight, FlightAction, Item, LARVA_FRAMES, MAX_LARVA, PlayerBuild, START_SUPPLY_X2, Source, Status};
 
 /// Window within which a building placement counts as repeated (about 10 s).
 const BUILD_REPEAT_FRAMES: u32 = 240;
@@ -94,9 +95,13 @@ pub(super) struct State {
     /// Research in progress.
     researching: Vec<Research>,
     left_frame: Option<u32>,
+    /// Buildings lifted off and landed.
+    flights: Vec<Flight>,
     economy: Economy,
     /// What each event paid, parallel to `events`.
     paid: Vec<Cost>,
+    /// Who makes each unit, parallel to `events`.
+    makers: Vec<Option<Maker>>,
     /// Level ordered last of each upgrade.
     levels: HashMap<UpgradeType, u8>,
 }
@@ -116,8 +121,10 @@ impl State {
             pending_supply: Vec::new(),
             researching: Vec::new(),
             left_frame: None,
+            flights: Vec::new(),
             economy: Economy::new(),
             paid: Vec::new(),
+            makers: Vec::new(),
             levels: HashMap::new(),
         };
         // Starting main building.
@@ -131,11 +138,26 @@ impl State {
     }
 
     /// The build order the commands left.
-    pub(super) fn finish(mut self) -> PlayerBuild {
+    pub(super) fn finish(mut self, rallies: &Rallies) -> PlayerBuild {
+        for (event, maker) in self.events.iter_mut().zip(&self.makers) {
+            event.rally = maker.and_then(|maker| rallies.at(maker, event.done_frame));
+        }
         // Steps in the order production started (a stable sort keeps the
         // order of the clicks for the same moment).
         self.events.sort_by_key(|e| e.frame);
-        PlayerBuild { player: self.player, events: self.events, left_frame: self.left_frame, shared: 0, reference: false }
+        PlayerBuild {
+            player: self.player,
+            events: self.events,
+            flights: self.flights,
+            left_frame: self.left_frame,
+            shared: 0,
+            reference: false,
+        }
+    }
+
+    /// Says who makes the unit of the command just applied, if it gave an event.
+    pub(super) fn made_by(&mut self, maker: Option<Maker>) {
+        self.makers.resize(self.events.len(), maker);
     }
 
     /// Supply available at `frame`, adding the providers that have finished.
@@ -185,7 +207,14 @@ impl State {
                 self.left_frame.get_or_insert(frame);
                 return;
             }
-            Action::Land { .. } | Action::LiftOff => return,
+            Action::Land { unit, tile } => {
+                self.flights.push(Flight { frame, action: FlightAction::Land { building: unit, tile } });
+                return;
+            }
+            Action::LiftOff { at } => {
+                self.flights.push(Flight { frame, action: FlightAction::LiftOff { at } });
+                return;
+            }
         };
 
         // Only known items of the kind the command expects.
@@ -230,7 +259,7 @@ impl State {
             level,
             supply_x2: self.used_x2,
             supply_cap_x2: self.supply_cap_x2(frame),
-            tile: pos.filter(|_| !is_addon(item)),
+            tile: pos,
             ..Event::new(start, item, source)
         };
         let mut producer = None;

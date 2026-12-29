@@ -200,7 +200,7 @@ fn scouting_ways(game: &Game<'_>, bo: &BuildOrder) -> Vec<Way> {
     for (k, &(side, base, color)) in players.iter().enumerate() {
         let worker = data::worker(side.race);
         let enemy = if players.len() == 2 { players.get(1 - k).map(|e| e.1) } else { None };
-        let visits = side.scout.as_ref().map_or(&[][..], |s| s.visits.as_slice());
+        let visits = side.scouts.first().map_or(&[][..], |s| s.visits.as_slice());
         // What came after finding the enemy is no longer scouting.
         let upto = visits.iter().position(|&v| Some(v) == enemy).map_or(visits.len(), |at| at + 1);
         let mut at = base;

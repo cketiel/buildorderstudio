@@ -30,6 +30,7 @@ pub fn parse(data: &[u8]) -> replay::Result<BuildOrder> {
             PlayerBuild {
                 player: p.clone(),
                 events,
+                flights: Vec::new(),
                 left_frame: owner.and_then(|o| game.world()[o].left_frame),
                 shared: 0,
                 reference: false,

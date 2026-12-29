@@ -1,10 +1,13 @@
 //! Build orders saved from a replay.
 
-use replay::build_order::{BuildOrder, Item, PlayerBuild};
+use replay::build_order::{BuildOrder, Event, Item, PlayerBuild};
 use replay::data;
 use replay::position::TilePosition;
 
 use super::{BoFile, Origin, Place, Step, default_name};
+
+/// How far from its order in the replay a step can be to take its position: about ten seconds.
+const SAME_ORDER_FRAMES: u32 = 240;
 
 impl BoFile {
     /// The build order of one player of a replay, faithful to it: every
@@ -46,6 +49,8 @@ impl BoFile {
                     end_frame: e.end_frame,
                     anchor: None,
                     place: None,
+                    tile: None,
+                    rally: None,
                 })
                 .collect(),
             ..Default::default()
@@ -56,7 +61,27 @@ impl BoFile {
     /// if it has one.
     pub fn set_places(&mut self, player: &PlayerBuild, place_of: impl Fn(TilePosition) -> Option<Place>) {
         for (step, event) in self.steps.iter_mut().zip(&player.events) {
-            step.place = event.tile.and_then(&place_of);
+            step.place = event.tile.filter(|_| step.goes_somewhere()).and_then(&place_of);
+        }
+    }
+
+    /// Keeps where everything of `player` went: the tile of each building, the rally point of each unit and
+    /// the buildings that flew. The steps come from that player's replay, and may have been changed since: each
+    /// takes its position from the nearest order of the same thing. The file has to say which map they are for
+    /// ([`BoFile::set_tile_map`]).
+    pub fn set_positions(&mut self, player: &PlayerBuild) {
+        self.flights.clone_from(&player.flights);
+        let mut used = vec![false; player.events.len()];
+        for step in &mut self.steps {
+            let near = |e: &Event| e.frame.abs_diff(step.frame);
+            let same = |(i, e): &(usize, &Event)| !used[*i] && e.item == step.item && near(e) <= SAME_ORDER_FRAMES;
+            // An order with the same outcome first: a placement repeated is not the one that was built.
+            let best = player.events.iter().enumerate().filter(same).min_by_key(|(_, e)| (e.status != step.status, near(e)));
+            if let Some((i, event)) = best {
+                used[i] = true;
+                step.tile = event.tile;
+                step.rally = event.rally;
+            }
         }
     }
 

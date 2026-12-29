@@ -130,6 +130,8 @@ impl BoFile {
                 status: s.status,
                 end_frame: s.end_frame,
                 note: s.note.clone(),
+                tile: s.tile,
+                rally: s.rally,
                 ..Event::new(s.frame, s.item, source_of(s.item, race))
             })
             .collect();
@@ -143,6 +145,6 @@ impl BoFile {
             name: name.to_owned(),
             color: self.color,
         };
-        PlayerBuild { player, events, left_frame: None, shared: 0, reference: false }
+        PlayerBuild { player, events, flights: self.flights.clone(), left_frame: None, shared: 0, reference: false }
     }
 }

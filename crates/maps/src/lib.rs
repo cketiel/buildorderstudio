@@ -8,8 +8,11 @@
 //!
 //! | Module | Purpose |
 //! | --- | --- |
+//! | [`card`] | [`Card`]: author, description and ladder file of a known map |
 //! | [`fingerprint`] | [`MapId`]: the fingerprint of a map's `CHK` |
 //! | [`game`] | [`Game`]: a replay on its map, and the times that matter to it |
+//! | [`map_file`] | [`MapFile`]: a map file (`.scm`, `.scx`), without a game |
+//! | [`routes`] | [`Routes`]: every trip between the mains and the naturals of a map, unit by unit |
 //! | [`table`] | [`Table`]: the known maps, their bases and the travel times and paths between them |
 //! | [`terrain`] | [`Terrain`]: any map seen from above, to draw it |
 //!
@@ -18,13 +21,21 @@
 //! simulation could not measure faithfully is kept, without a time, as [`Outcome::Unreliable`] or
 //! [`Outcome::Unreached`].
 
+pub mod card;
 mod chk;
 pub mod fingerprint;
 pub mod game;
+pub mod map_file;
+mod mpq;
+mod pack;
+pub mod routes;
 pub mod table;
 pub mod terrain;
 
+pub use card::{Card, LadderFile};
 pub use fingerprint::MapId;
 pub use game::{Game, Relation, Scout, ScoutReview, Search, Side, Sighting};
+pub use map_file::MapFile;
+pub use routes::{Routes, Spot, Stop, Walk, landing};
 pub use table::{Base, Error, KnownMap, Outcome, Route, Table, Travel, Waypoints};
-pub use terrain::Terrain;
+pub use terrain::{GEYSER, Neutral, Terrain};

@@ -1,0 +1,16 @@
+[package]
+name = "players"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Known players: their accounts, the rankings they are in and their recent games, read from the servers' answers"
+publish = false
+
+[dependencies]
+replay = { path = "../replay" }
+support = { path = "../support" }
+
+[lints]
+workspace = true

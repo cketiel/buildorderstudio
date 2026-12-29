@@ -1,33 +1,76 @@
-//! Decodes the DDS textures of the sprites (DXT1 and DXT5).
+//! Decodes the DDS textures of the HD graphics (DXT1 and DXT5).
 
 use crate::bytes::{u16_at, u32_at};
-use crate::image::Image;
+
+/// Bytes of a pixel: red, green, blue and alpha.
+pub const PIXEL: usize = 4;
+/// Longest side of a texture that is read: the largest of the game has 8192 pixels.
+const MAX_SIDE: usize = 16384;
+
+/// An RGBA image, row by row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Image {
+    /// Pixels of a row.
+    pub width: usize,
+    /// Rows.
+    pub height: usize,
+    /// The pixels, [`PIXEL`] bytes each.
+    pub pixels: Vec<u8>,
+}
+
+impl Image {
+    /// A transparent image.
+    pub fn new(width: usize, height: usize) -> Self {
+        Image { width, height, pixels: vec![0; width * height * PIXEL] }
+    }
+
+    /// The colour of a pixel, which must be inside the image.
+    pub fn pixel(&self, x: usize, y: usize) -> [u8; PIXEL] {
+        let at = self.offset(x, y);
+        std::array::from_fn(|i| self.pixels[at + i])
+    }
+
+    /// Changes a pixel, which must be inside the image.
+    pub fn set_pixel(&mut self, x: usize, y: usize, color: [u8; PIXEL]) {
+        let at = self.offset(x, y);
+        self.pixels[at..at + PIXEL].copy_from_slice(&color);
+    }
+
+    fn offset(&self, x: usize, y: usize) -> usize {
+        (y * self.width + x) * PIXEL
+    }
+}
 
 /// First bytes of a DDS file.
-pub(crate) const SIGNATURE: &[u8] = b"DDS ";
+const SIGNATURE: &[u8] = b"DDS ";
 /// Bytes before the pixels.
 pub(crate) const HEADER_SIZE: usize = 128;
 
 type Rgb = [u8; 3];
 
 /// Decodes a texture. `None` if it is not a DDS or it ends too soon.
-pub(crate) fn decode(file: &[u8]) -> Option<Image> {
+pub fn decode(file: &[u8]) -> Option<Image> {
     if !file.starts_with(SIGNATURE) {
         return None;
     }
-    let mut image = Image::new(u32_at(file, 16)? as usize, u32_at(file, 12)? as usize);
+    let (width, height) = (u32_at(file, 16)? as usize, u32_at(file, 12)? as usize);
+    if width > MAX_SIDE || height > MAX_SIDE {
+        return None;
+    }
     let has_alpha = format(file)? != b"DXT1";
     let block_size = if has_alpha { 16 } else { 8 };
     let blocks = file.get(HEADER_SIZE..)?.chunks_exact(block_size);
-    let columns = image.width.div_ceil(4);
-    if blocks.len() < columns * image.height.div_ceil(4) {
+    let columns = width.div_ceil(4);
+    let count = columns * height.div_ceil(4);
+    if blocks.len() < count {
         return None;
     }
-    for (i, block) in blocks.take(columns * image.height.div_ceil(4)).enumerate() {
+    let mut image = Image::new(width, height);
+    for (i, block) in blocks.take(count).enumerate() {
         let (left, top) = (i % columns * 4, i / columns * 4);
         for (k, color) in decode_block(block, has_alpha)?.into_iter().enumerate() {
             let (x, y) = (left + k % 4, top + k / 4);
-            if x < image.width && y < image.height {
+            if x < width && y < height {
                 image.set_pixel(x, y, color);
             }
         }
@@ -36,7 +79,7 @@ pub(crate) fn decode(file: &[u8]) -> Option<Image> {
 }
 
 /// The four letters that name the compression.
-pub(crate) fn format(file: &[u8]) -> Option<&[u8]> {
+pub fn format(file: &[u8]) -> Option<&[u8]> {
     file.get(84..88)
 }
 
@@ -91,4 +134,34 @@ fn weighted(a: u8, b: u8, weight_a: u32, weight_b: u32) -> u8 {
 fn rgb565(color: u16) -> Rgb {
     let channel = |shift: u16, max: u16| u8::try_from(u32::from((color >> shift) & max) * 255 / u32::from(max)).unwrap_or(u8::MAX);
     [channel(11, 31), channel(5, 63), channel(0, 31)]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A texture of one block.
+    fn texture(kind: [u8; 4], width: u8, block: &[u8]) -> Vec<u8> {
+        let mut file = vec![0; HEADER_SIZE];
+        file[..4].copy_from_slice(SIGNATURE);
+        (file[12], file[16]) = (4, width);
+        file[84..88].copy_from_slice(&kind);
+        file.extend_from_slice(block);
+        file
+    }
+
+    #[test]
+    fn a_block_has_two_colours_and_two_between() {
+        // White and black, with the first four pixels one of each.
+        let image = decode(&texture(*b"DXT1", 4, &[0xff, 0xff, 0, 0, 0b1110_0100, 0, 0, 0])).unwrap();
+        assert_eq!([0, 1, 2, 3].map(|x| image.pixel(x, 0)[0]), [255, 0, 170, 85]);
+        assert_eq!(image.pixel(0, 1), [255; 4]);
+    }
+
+    #[test]
+    fn a_damaged_texture_gives_nothing() {
+        assert_eq!(decode(b"PNG"), None);
+        assert_eq!(decode(b"DDS "), None);
+        assert_eq!(decode(&texture(*b"DXT1", 8, &[0; 8])), None, "two blocks, and one in the file");
+    }
 }

@@ -2,18 +2,25 @@
 //!
 //! - [`casc`]: the CASC storage of StarCraft: Remastered (`docs/engine/formats/casc.md`).
 //! - [`dat`], [`iscript`], [`tbl`]: the files inside it, from bytes to types.
+//! - [`dds`], [`anim`]: the HD graphics; [`tileset`] and [`sprite`] give the pictures of a map and of what is
+//!   on it.
 //! - [`md5`]: MD5, to check every extracted file against its content key.
 //!
 //! Only [`casc`] touches the disk: the storage holds gigabytes and is read piece by piece. The other
-//! modules take bytes and return values.
+//! modules take bytes, or an open storage, and return values.
 
 #![forbid(unsafe_code)]
 
+pub mod anim;
+mod bytes;
 pub mod casc;
 pub mod dat;
+pub mod dds;
 pub mod iscript;
 pub mod md5;
+pub mod sprite;
 pub mod tbl;
+pub mod tileset;
 
 /// Errors of the readers.
 #[derive(Debug)]

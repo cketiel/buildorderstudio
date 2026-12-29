@@ -4,10 +4,9 @@ use std::path::Path;
 
 use replay::ids::UnitType;
 use sc_data::Result;
+use sc_data::anim::Anim;
 use sc_data::casc::{DEFAULT_INSTALLATION, Storage};
 use sc_data::dat::{self, Dat, flingy, sprites, units};
-
-use crate::anim::Anim;
 
 /// The game's files that lead from a unit to its sprite.
 pub(crate) struct GameSprites {

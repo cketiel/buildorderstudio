@@ -11,16 +11,14 @@ use std::error::Error;
 
 use replay::ids::UnitType;
 
-mod anim;
 mod bytes;
-mod dds;
 mod image;
 mod pack;
 mod sprites;
 
-use anim::{DIFFUSE, TEAM_COLOR};
-use image::Image;
-use pack::Pack;
+use pack::{Pack, is_inside};
+use sc_data::anim::{DIFFUSE, TEAM_COLOR};
+use sc_data::dds::{self, Image};
 use sprites::GameSprites;
 
 const USAGE: &str = "usage: sprite_png <unit id> <frame> <player 0-7> <out.png> | build <out file> <size> | measure <size>";
@@ -46,7 +44,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         [unit, frame, player, path] => {
             let color = PLAYER_COLORS.get(player.parse::<usize>()?).ok_or(USAGE)?;
             let image = render(UnitType::new(unit.parse()?), frame.parse()?, *color)?;
-            std::fs::write(path, image.to_png()?)?;
+            std::fs::write(path, image::to_png(&image)?)?;
         }
         _ => return Err(USAGE.into()),
     }
@@ -68,7 +66,7 @@ fn render(unit: UnitType, frame_index: usize, team: [u8; 3]) -> Result<Image, Bo
     }
     let diffuse = anim.layer(DIFFUSE).ok_or("the sprite has no colours")?;
     let mask = anim.layer(TEAM_COLOR);
-    let frame = anim.frame(frame_index).filter(|f| f.is_inside(&diffuse)).ok_or("the sprite has no such frame")?;
+    let frame = anim.frame(frame_index).filter(|f| is_inside(*f, &diffuse)).ok_or("the sprite has no such frame")?;
     let mut out = Image::new(frame.width, frame.height);
     for y in 0..frame.height {
         for x in 0..frame.width {

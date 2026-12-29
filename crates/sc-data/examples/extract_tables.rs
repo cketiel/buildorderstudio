@@ -1,4 +1,4 @@
-//! Writes `crates/replay/src/game_tables.rs`: every setting of `units.dat`, `upgrades.dat` and
+//! Writes `crates/replay/src/game_tables.rs`: every setting of `units.dat`, `weapons.dat`, `upgrades.dat` and
 //! `techdata.dat` that a build order can use, read from the installation, with the unit names of
 //! `stat_txt.tbl`. Run it again after a game patch.
 //!
@@ -16,8 +16,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     let out = args.next().unwrap_or_else(|| "crates/replay/src/game_tables.rs".into());
     let storage = Storage::open(Path::new(&root))?;
     let u = storage.read("arr/units.dat")?;
+    let w = storage.read("arr/weapons.dat")?;
     let g = storage.read("arr/upgrades.dat")?;
-    let t = storage.read("arr/techdata.dat")?;
+    let techs = storage.read("arr/techdata.dat")?;
     let names = sc_data::tbl::parse(&storage.read("rez/stat_txt.tbl")?)?;
     // The value of a column that starts at `off` and has `size` bytes per entry.
     let rd = |b: &[u8], off: usize, size: usize, i: usize| {
@@ -28,14 +29,14 @@ fn main() -> Result<(), Box<dyn Error>> {
     writeln!(o, "//! Generated: do not edit by hand. Offsets and meanings: `docs/engine/formats/dat.md`.")?;
     writeln!(o, "//!\n//! Times are in frames (42 ms at Fastest); hit points are whole points (the file keeps 1/256).\n")?;
     writeln!(o, "#![expect(clippy::unreadable_literal, reason = \"generated: the numbers are written as the game keeps them\")]\n")?;
-    writeln!(o, "use super::game_types::{{TechStats, UnitFlags, UnitStats, UpgradeStats}};")?;
+    writeln!(o, "use super::game_types::{{TechStats, UnitFlags, UnitStats, UpgradeStats, WeaponStats}};")?;
     writeln!(o, "use super::ids::{{TechType, UnitType, UpgradeType}};\n")?;
     writeln!(o, "/// Every entry of `units.dat`, by unit ID.\npub static UNITS: [UnitStats; 228] = [")?;
     for id in 0..228 {
         let name = names.get(id).map_or(String::new(), |n| n.replace('\\', "\\\\").replace('"', "\\\""));
         writeln!(
             o,
-            "    UnitStats {{ id: UnitType::new({id}), name: \"{name}\", hit_points: {}, shields: {}, has_shields: {}, armor: {}, armor_upgrade: {}, sight: {}, size: {}, flags: UnitFlags::from_bits(0x{:04x}_{:04x}), place: ({}, {}), extent: [{}, {}, {}, {}], minerals: {}, gas: {}, time: {}, supply_required_x2: {}, supply_provided_x2: {}, ground_weapon: {}, air_weapon: {}, build_score: {}, destroy_score: {}, brood_war: {} }},",
+            "    UnitStats {{ id: UnitType::new({id}), name: \"{name}\", hit_points: {}, shields: {}, has_shields: {}, armor: {}, armor_upgrade: {}, sight: {}, size: {}, flags: UnitFlags::from_bits(0x{:04x}_{:04x}), place: ({}, {}), extent: [{}, {}, {}, {}], minerals: {}, gas: {}, time: {}, supply_required_x2: {}, supply_provided_x2: {}, ground_weapon: {}, air_weapon: {}, ground_hits: {}, air_hits: {}, turret: UnitType::new({}), build_score: {}, destroy_score: {}, brood_war: {} }},",
             rd(&u, 3156, 4, id) / 256,
             rd(&u, 2700, 2, id),
             rd(&u, 2472, 1, id) != 0,
@@ -58,9 +59,26 @@ fn main() -> Result<(), Box<dyn Error>> {
             rd(&u, 16912, 1, id),
             rd(&u, 5892, 1, id),
             rd(&u, 6348, 1, id),
+            rd(&u, 6120, 1, id),
+            rd(&u, 6576, 1, id),
+            rd(&u, 228, 2, id),
             rd(&u, 17824, 2, id),
             rd(&u, 18280, 2, id),
             rd(&u, 19192, 1, id) != 0,
+        )?;
+    }
+    writeln!(o, "];\n\n/// Every entry of `weapons.dat`, by weapon ID.\npub static WEAPONS: [WeaponStats; 130] = [")?;
+    for id in 0..130 {
+        writeln!(
+            o,
+            "    WeaponStats {{ damage: {}, bonus: {}, upgrade: UpgradeType::new({}), cooldown: {}, factor: {}, min_range: {}, max_range: {} }},",
+            rd(&w, 3640, 2, id),
+            rd(&w, 3900, 2, id),
+            rd(&w, 2210, 1, id),
+            rd(&w, 4160, 1, id),
+            rd(&w, 4290, 1, id),
+            rd(&w, 1170, 4, id),
+            rd(&w, 1690, 4, id),
         )?;
     }
     writeln!(o, "];\n\n/// Every entry of `upgrades.dat`, by upgrade ID.\npub static UPGRADES: [UpgradeStats; 61] = [")?;
@@ -84,12 +102,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         writeln!(
             o,
             "    TechStats {{ id: TechType::new({id}), minerals: {}, gas: {}, time: {}, energy: {}, race: {}, brood_war: {} }},",
-            rd(&t, 0, 2, id),
-            rd(&t, 88, 2, id),
-            rd(&t, 176, 2, id),
-            rd(&t, 264, 2, id),
-            rd(&t, 704, 1, id),
-            rd(&t, 792, 1, id) != 0,
+            rd(&techs, 0, 2, id),
+            rd(&techs, 88, 2, id),
+            rd(&techs, 176, 2, id),
+            rd(&techs, 264, 2, id),
+            rd(&techs, 704, 1, id),
+            rd(&techs, 792, 1, id) != 0,
         )?;
     }
     writeln!(o, "];")?;

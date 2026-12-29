@@ -3,8 +3,9 @@
 use std::error::Error;
 
 use replay::ids::UnitType;
+use sc_data::anim::{Anim, DIFFUSE, Frame, TEAM_COLOR};
+use sc_data::dds::Image;
 
-use crate::anim::{Anim, DIFFUSE, TEAM_COLOR};
 use crate::bytes::{u16_at, u32_at};
 use crate::sprites::GameSprites;
 
@@ -99,10 +100,15 @@ fn shared_image(game: &GameSprites, sd: &[u8], mut image: usize) -> usize {
     image
 }
 
+/// Whether the frame is not empty and is inside its texture.
+pub(crate) fn is_inside(frame: Frame, texture: &Image) -> bool {
+    frame.width > 0 && frame.x + frame.width <= texture.width && frame.y + frame.height <= texture.height
+}
+
 fn thumbnail(anim: &Anim, size: u16) -> Option<Thumbnail> {
     let frame = anim.frame(if anim.frame_count() > TURNED_FRAME { TURNED_FRAME } else { 0 })?;
     let diffuse = anim.layer(DIFFUSE)?;
-    if !frame.is_inside(&diffuse) {
+    if !is_inside(frame, &diffuse) {
         return None;
     }
     // Some sprites (the Archons) have no team colour.
